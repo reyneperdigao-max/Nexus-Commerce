@@ -2022,6 +2022,7 @@ export function useNexusState(user: User | null) {
     totalSales: number,
     salesCount: number,
     extras?: {
+      closedAt?: string;
       revenue?: number;
       capitalRecovery?: number;
       netProfit?: number;
@@ -2034,15 +2035,16 @@ export function useNexusState(user: User | null) {
   ) => {
     if (!uid) return;
     const id = crypto.randomUUID();
+    const { closedAt: customClosedAt, ...restExtras } = extras || {};
     const newClosing = sanitizeClosingForFirestore(
       {
         id,
-        closedAt: new Date().toISOString(),
+        closedAt: customClosedAt || new Date().toISOString(),
         periodName,
         profit,
         totalSales,
         salesCount,
-        ...(extras || {}),
+        ...restExtras,
       },
       id
     );

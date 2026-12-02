@@ -180,7 +180,8 @@ export function computeOpenCycleMetrics(
   sales: Sale[],
   installments: Installment[],
   lastClosingDate: string,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  options?: { treatFullMonthAsEnded?: boolean }
 ): CycleFinancialMetrics {
   const validSaleIds = new Set(sales.map((s) => s.id));
   const salesById = new Map(sales.map((s) => [s.id, s]));
@@ -229,15 +230,17 @@ export function computeOpenCycleMetrics(
   const averageTicket = salesCount > 0 ? Number((salesVolume / salesCount).toFixed(2)) : 0;
 
   // Pendências do Ciclo: parcelas vencidas dentro do mês de referência em atraso antes do fechamento
-  const today = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate(),
-    0,
-    0,
-    0,
-    0
-  );
+  const overdueCutoff = options?.treatFullMonthAsEnded
+    ? new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 1, 0, 0, 0, 0)
+    : new Date(
+        referenceDate.getFullYear(),
+        referenceDate.getMonth(),
+        referenceDate.getDate(),
+        0,
+        0,
+        0,
+        0
+      );
 
   const fullyPaidSaleIds = new Set<string>();
   sales.forEach((s) => {
@@ -252,7 +255,7 @@ export function computeOpenCycleMetrics(
     if (inst.status === 'Pago' || !inst.dueDate) return false;
     if (!isSameMonthAndYear(inst.dueDate, referenceDate)) return false;
     const due = parseDateToMidnight(inst.dueDate);
-    return due.getTime() < today.getTime();
+    return due.getTime() < overdueCutoff.getTime();
   });
 
   const pendingOverdueAmount = Number(

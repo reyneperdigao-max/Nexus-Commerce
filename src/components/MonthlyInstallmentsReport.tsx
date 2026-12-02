@@ -48,6 +48,7 @@ import {
 import { downloadClosingAsPDF } from '../lib/pdfGenerator';
 
 interface ClosingExtrasPayload {
+  closedAt?: string;
   revenue?: number;
   capitalRecovery?: number;
   netProfit?: number;
@@ -162,6 +163,7 @@ export function MonthlyInstallmentsReport({
   const initialMonthStr = `${currentYear}-${String(currentMonthNum).padStart(2, '0')}`;
 
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonthStr);
+  const [closingMonth, setClosingMonth] = useState<string>(initialMonthStr);
   const [activeTab, setActiveTab] = useState<'installments' | 'closings'>(initialTab || 'installments');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'paid' | 'overdue'>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -169,7 +171,13 @@ export function MonthlyInstallmentsReport({
     `${MONTH_NAMES[currentMonthNum - 1]} de ${currentYear}`
   );
   const [closeConfirmPreview, setCloseConfirmPreview] = useState<
-    (CycleFinancialMetrics & { periodVal: string; timestampIso: string }) | null
+    (CycleFinancialMetrics & {
+      periodVal: string;
+      timestampIso: string;
+      targetMonthKey: string;
+      targetMonthLabel: string;
+      isRetroactive: boolean;
+    }) | null
   >(null);
   const [detailClosingSummary, setDetailClosingSummary] = useState<ResolvedClosingSummary | null>(null);
   const [downloadingClosingId, setDownloadingClosingId] = useState<string | null>(null);
@@ -193,12 +201,132 @@ export function MonthlyInstallmentsReport({
   // 3. MÉTRICAS DO CICLO ABERTO (Fechamento de Caixa - Padrão Nexus Private)
   const lastClosingDate = useMemo(() => {
     if (!closings || closings.length === 0) return '';
-    return closings.reduce((latest, c) => c.closedAt > latest ? c.closedAt : latest, '');
+    return closings.reduce((latest, c) => (c.closedAt > latest ? c.closedAt : latest), '');
   }, [closings]);
 
+  const [closingYear, closingMonthIndex] = useMemo(() => {
+    const parts = closingMonth.split('-').map(Number);
+    const y = parts[0] || currentYear;
+    const m = (parts[1] || currentMonthNum) - 1;
+    return [y, m];
+  }, [closingMonth, currentYear, currentMonthNum]);
+
+  const isPastClosingMonth = closingMonth < initialMonthStr;
+
+  const handleSelectClosingMonth = (ym: string) => {
+    setClosingMonth(ym);
+    const parts = ym.split('-').map(Number);
+    const y = parts[0];
+    const m = parts[1];
+    if (y && m && MONTH_NAMES[m - 1]) {
+      setClosingPeriodName(`${MONTH_NAMES[m - 1]} de ${y}`);
+    }
+  };
+
+  const closingMonthOptions = useMemo(() => {
+    const keys = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(currentYear, currentMonthNum - 1 - i, 1);
+      keys.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    sales.forEach((s) => {
+      const ym = getYearMonthKey(s.createdAt || s.date);
+      if (ym && ym <= initialMonthStr) keys.add(ym);
+    });
+    installments.forEach((inst) => {
+      if (inst.status === 'Pago') {
+        const ym = getYearMonthKey(inst.paidAt || inst.dueDate);
+        if (ym && ym <= initialMonthStr) keys.add(ym);
+      }
+    });
+    closings.forEach((c) => {
+      const ym = getYearMonthKey(c.closedAt);
+      if (ym && ym <= initialMonthStr) keys.add(ym);
+    });
+
+    const closedKeys = new Set(closings.map((c) => getYearMonthKey(c.closedAt)).filter(Boolean));
+
+    return Array.from(keys)
+      .sort((a, b) => b.localeCompare(a))
+      .map((key) => {
+        const [y, m] = key.split('-').map(Number);
+        const monthName = MONTH_NAMES[(m || 1) - 1] || '';
+        const isCurrent = key === initialMonthStr;
+        const isClosed = closedKeys.has(key);
+        return {
+          key,
+          label: `${monthName} de ${y}`,
+          isCurrent,
+          isClosed,
+        };
+      });
+  }, [currentYear, currentMonthNum, initialMonthStr, sales, installments, closings]);
+
+  const effectiveLastClosingForSelectedMonth = useMemo(() => {
+    if (!closings || closings.length === 0) return '';
+    return closings
+      .filter((c) => {
+        const ym = getYearMonthKey(c.closedAt);
+        return !ym || ym <= closingMonth;
+      })
+      .reduce((latest, c) => (c.closedAt > latest ? c.closedAt : latest), '');
+  }, [closings, closingMonth]);
+
+  const closingReferenceDate = useMemo(() => {
+    if (closingMonth === initialMonthStr) {
+      return new Date();
+    }
+    return new Date(closingYear, closingMonthIndex + 1, 0, 23, 59, 59, 999);
+  }, [closingMonth, initialMonthStr, closingYear, closingMonthIndex]);
+
   const openCycle = useMemo(() => {
-    return computeOpenCycleMetrics(sales, installments, lastClosingDate);
-  }, [sales, installments, lastClosingDate]);
+    return computeOpenCycleMetrics(
+      sales,
+      installments,
+      effectiveLastClosingForSelectedMonth,
+      closingReferenceDate,
+      { treatFullMonthAsEnded: isPastClosingMonth }
+    );
+  }, [
+    sales,
+    installments,
+    effectiveLastClosingForSelectedMonth,
+    closingReferenceDate,
+    isPastClosingMonth,
+  ]);
+
+  const existingClosingsInSelectedMonth = useMemo(() => {
+    return closings.filter((c) => getYearMonthKey(c.closedAt) === closingMonth);
+  }, [closings, closingMonth]);
+
+  const unclosedPreviousMonth = useMemo(() => {
+    const prevDate = new Date(currentYear, currentMonthNum - 2, 1);
+    const prevYear = prevDate.getFullYear();
+    const prevMonthIdx = prevDate.getMonth();
+    const prevKey = `${prevYear}-${String(prevMonthIdx + 1).padStart(2, '0')}`;
+    const alreadyClosed = closings.some((c) => getYearMonthKey(c.closedAt) === prevKey);
+    if (alreadyClosed) return null;
+
+    const prevBoundary = closings
+      .filter((c) => {
+        const ym = getYearMonthKey(c.closedAt);
+        return !ym || ym <= prevKey;
+      })
+      .reduce((latest, c) => (c.closedAt > latest ? c.closedAt : latest), '');
+
+    const prevRef = new Date(prevYear, prevMonthIdx + 1, 0, 23, 59, 59, 999);
+    const metrics = computeOpenCycleMetrics(sales, installments, prevBoundary, prevRef, {
+      treatFullMonthAsEnded: true,
+    });
+    if (metrics.faturamentoTotal <= 0 && metrics.salesCount <= 0) return null;
+
+    return {
+      key: prevKey,
+      label: `${MONTH_NAMES[prevMonthIdx]} de ${prevYear}`,
+      faturamento: metrics.faturamentoTotal,
+      netProfit: metrics.netProfit,
+    };
+  }, [currentYear, currentMonthNum, closings, sales, installments]);
 
   const resolvedClosings = useMemo(() => {
     if (!closings || closings.length === 0) return [];
@@ -1327,34 +1455,125 @@ export function MonthlyInstallmentsReport({
         <div className="flex flex-col gap-6">
           {/* Painel Principal: Resumo Financeiro Completo do Ciclo */}
           <div className="glass-card p-5 sm:p-6 border border-gold/25 bg-[#0d111a]/95 flex flex-col gap-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/[0.07]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/[0.07]">
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-gold">
-                  Consolidação de Caixa · Ciclo Atual
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-gold">
+                    Consolidação de Caixa · {MONTH_NAMES[closingMonthIndex]} de {closingYear}
+                  </span>
+                  {isPastClosingMonth && (
+                    <span className="px-2 py-0.5 rounded-md bg-gold/15 border border-gold/35 text-gold text-[10px] font-bold uppercase tracking-wider">
+                      Fechamento Retroativo
+                    </span>
+                  )}
+                </div>
                 <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
                   Resumo Financeiro Completo do Ciclo
                 </h3>
                 <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-                  Analise a separação entre retorno do capital investido e lucro líquido realizado antes de encerrar.
-                  Ao fechar o caixa, os resultados são arquivados e o faturamento mensal do Painel é zerado para o novo ciclo.
+                  {isPastClosingMonth
+                    ? `Visualizando o movimento completo de ${MONTH_NAMES[closingMonthIndex]} de ${closingYear}. O fechamento arquiva este mês no histórico sem zerar o caixa do mês atual.`
+                    : 'Analise a separação entre retorno do capital investido e lucro líquido realizado antes de encerrar. Ao fechar o caixa, os resultados são arquivados e o faturamento mensal do Painel é zerado para o novo ciclo.'}
                 </p>
               </div>
 
-              <div className="px-4 py-2.5 rounded-xl bg-[#07090e] border border-gold/25 shrink-0 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-gold/10 border border-gold/30 text-gold flex items-center justify-center shrink-0">
-                  <Clock size={15} />
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                {/* Caixinha Seletora de Mês de Fechamento */}
+                <div className="px-3.5 py-2 rounded-xl bg-[#07090e] border border-gold/40 flex items-center gap-2.5 shadow-inner">
+                  <div className="w-8 h-8 rounded-lg bg-gold/15 border border-gold/30 text-gold flex items-center justify-center shrink-0">
+                    <Calendar size={15} />
+                  </div>
+                  <div className="flex flex-col min-w-[175px] flex-1">
+                    <label
+                      htmlFor="closingMonthSelect"
+                      className="text-[10px] uppercase tracking-wider font-bold text-zinc-400 block"
+                    >
+                      Mês de Fechamento
+                    </label>
+                    <select
+                      id="closingMonthSelect"
+                      value={closingMonth}
+                      onChange={(e) => handleSelectClosingMonth(e.target.value)}
+                      className="bg-transparent text-xs font-bold text-gold outline-none cursor-pointer pr-2 mt-0.5 [color-scheme:dark]"
+                    >
+                      {closingMonthOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key} className="bg-[#0d111a] text-white">
+                          {opt.label}
+                          {opt.isCurrent ? ' (Mês atual)' : opt.isClosed ? ' (Já fechado)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {isPastClosingMonth && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectClosingMonth(initialMonthStr)}
+                      title="Voltar ao mês atual"
+                      className="h-7 px-2.5 rounded-lg bg-gold/15 hover:bg-gold/25 border border-gold/35 text-gold text-[10px] font-bold uppercase cursor-pointer transition-colors shrink-0"
+                    >
+                      Atual
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">Status do Caixa</span>
-                  <span className="text-xs font-semibold text-gold block mt-0.5 tabular-figure">
-                    {lastClosingDate
-                      ? `Último Fechamento: ${new Date(lastClosingDate).toLocaleDateString('pt-BR')}`
-                      : 'Ciclo Inicial Aberto'}
-                  </span>
+
+                <div className="px-3.5 py-2 rounded-xl bg-[#07090e] border border-white/[0.1] shrink-0 flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.1] text-zinc-300 flex items-center justify-center shrink-0">
+                    <Clock size={15} />
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">Status do Caixa</span>
+                    <span className="text-xs font-semibold text-zinc-200 block mt-0.5 tabular-figure">
+                      {lastClosingDate
+                        ? `Último: ${new Date(lastClosingDate).toLocaleDateString('pt-BR')}`
+                        : 'Ciclo Inicial Aberto'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {/* Aviso inteligente se o mês anterior ainda não foi fechado */}
+            {!isPastClosingMonth && unclosedPreviousMonth && (
+              <div className="p-3.5 rounded-xl bg-gold/[0.08] border border-gold/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-gold/15 border border-gold/35 text-gold flex items-center justify-center shrink-0">
+                    <Calendar size={15} />
+                  </div>
+                  <div className="text-xs">
+                    <strong className="text-gold block">
+                      Caixa em aberto de {unclosedPreviousMonth.label}
+                    </strong>
+                    <span className="text-zinc-300 tabular-figure">
+                      Movimentação de {money(unclosedPreviousMonth.faturamento)} (Lucro:{' '}
+                      {money(unclosedPreviousMonth.netProfit)}) ainda sem fechamento arquivado.
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSelectClosingMonth(unclosedPreviousMonth.key)}
+                  className="h-8 px-3.5 rounded-lg bg-gold hover:brightness-110 text-[#07090e] text-xs font-bold shrink-0 cursor-pointer transition-all"
+                >
+                  Selecionar {unclosedPreviousMonth.label}
+                </button>
+              </div>
+            )}
+
+            {/* Aviso caso o mês selecionado já tenha fechamento arquivado */}
+            {existingClosingsInSelectedMonth.length > 0 && (
+              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.1] flex items-center justify-between gap-3 text-xs text-zinc-300">
+                <span>
+                  Este mês já possui{' '}
+                  <strong className="text-white">
+                    {existingClosingsInSelectedMonth.length}{' '}
+                    {existingClosingsInSelectedMonth.length === 1
+                      ? 'fechamento arquivado'
+                      : 'fechamentos arquivados'}
+                  </strong>
+                  . Os valores abaixo exibem apenas movimentações posteriores ao fechamento registrado.
+                </span>
+              </div>
+            )}
 
             {/* 4 Cards Executivos: Faturamento, Retorno de Capital, Lucro Realizado e Ticket Médio */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
@@ -1502,7 +1721,7 @@ export function MonthlyInstallmentsReport({
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedMonth(initialMonthStr);
+                    setSelectedMonth(closingMonth);
                     setStatusFilter('overdue');
                     handleTabChange('installments');
                   }}
@@ -1523,7 +1742,7 @@ export function MonthlyInstallmentsReport({
                       Pendências do Ciclo: Nenhuma Parcela em Atraso no Mês
                     </h4>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
-                      Todas as parcelas vencidas dentro do mês vigente estão em dia até o momento.
+                      Todas as parcelas vencidas em {MONTH_NAMES[closingMonthIndex]} de {closingYear} estão quitadas.
                     </p>
                   </div>
                 </div>
@@ -1544,7 +1763,7 @@ export function MonthlyInstallmentsReport({
                   type="text"
                   value={closingPeriodName}
                   onChange={(e) => setClosingPeriodName(e.target.value)}
-                  placeholder="Ex: Novembro de 2026"
+                  placeholder={`Ex: ${MONTH_NAMES[closingMonthIndex]} de ${closingYear}`}
                   className="h-10 px-3.5 bg-[#07090e] border border-white/[0.12] rounded-xl outline-none text-xs font-medium text-white focus:border-gold min-w-[220px]"
                 />
               </div>
@@ -1552,18 +1771,31 @@ export function MonthlyInstallmentsReport({
               <button
                 type="button"
                 onClick={() => {
-                  const periodVal =
-                    closingPeriodName.trim() || `${MONTH_NAMES[currentMonthNum - 1]} de ${currentYear}`;
+                  const targetLabel = `${MONTH_NAMES[closingMonthIndex]} de ${closingYear}`;
+                  const periodVal = closingPeriodName.trim() || targetLabel;
+                  const lastDayOfSelected = new Date(closingYear, closingMonthIndex + 1, 0).getDate();
+                  const timestampIso = isPastClosingMonth
+                    ? `${closingYear}-${String(closingMonthIndex + 1).padStart(2, '0')}-${String(
+                        lastDayOfSelected
+                      ).padStart(2, '0')}T23:59:59`
+                    : new Date().toISOString();
                   setCloseConfirmPreview({
                     ...openCycle,
                     periodVal,
-                    timestampIso: new Date().toISOString(),
+                    timestampIso,
+                    targetMonthKey: closingMonth,
+                    targetMonthLabel: targetLabel,
+                    isRetroactive: isPastClosingMonth,
                   });
                 }}
                 className="h-10 px-5 bg-gold hover:brightness-110 text-[#07090e] font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(243,186,47,0.2)]"
               >
                 <Layers size={15} />
-                <span>Fechar Caixa e Zerar Painel</span>
+                <span>
+                  {isPastClosingMonth
+                    ? `Fechar Caixa de ${MONTH_NAMES[closingMonthIndex]}`
+                    : 'Fechar Caixa e Zerar Painel'}
+                </span>
               </button>
             </div>
           </div>
@@ -1840,7 +2072,15 @@ export function MonthlyInstallmentsReport({
               </div>
 
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-400">Data e Hora do Fechamento</span>
+                <span className="text-zinc-400">Mês de Referência</span>
+                <strong className="text-gold font-semibold">
+                  {closeConfirmPreview.targetMonthLabel}
+                  {closeConfirmPreview.isRetroactive ? ' (Retroativo)' : ''}
+                </strong>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-400">Data e Hora do Registro</span>
                 <strong className="text-zinc-200 tabular-figure">
                   {new Date(closeConfirmPreview.timestampIso).toLocaleString('pt-BR', {
                     dateStyle: 'short',
@@ -1895,8 +2135,9 @@ export function MonthlyInstallmentsReport({
             )}
 
             <p className="text-[11px] text-zinc-400 leading-relaxed">
-              Nenhum contrato, cliente ou parcela será apagado. Apenas o indicador de faturamento do mês no
-              Painel Principal será zerado para o início do próximo ciclo.
+              {closeConfirmPreview.isRetroactive
+                ? 'Este fechamento será gravado com a data de encerramento do mês selecionado. Nenhum contrato, cliente ou movimento do mês atual será zerado.'
+                : 'Nenhum contrato, cliente ou parcela será apagado. Apenas o indicador de faturamento do mês no Painel Principal será zerado para o início do próximo ciclo.'}
             </p>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
@@ -1917,6 +2158,7 @@ export function MonthlyInstallmentsReport({
                     payload.salesVolume,
                     payload.salesCount,
                     {
+                      closedAt: payload.timestampIso,
                       revenue: payload.faturamentoTotal,
                       capitalRecovery: payload.capitalRecovery,
                       netProfit: payload.netProfit,
@@ -1928,9 +2170,12 @@ export function MonthlyInstallmentsReport({
                     }
                   );
                   setCloseConfirmPreview(null);
+                  setClosingMonth(initialMonthStr);
                   setClosingPeriodName(`${MONTH_NAMES[currentMonthNum - 1]} de ${currentYear}`);
                   showToast(
-                    `Ciclo "${payload.periodVal}" fechado com sucesso! Painel zerado para o novo período.`,
+                    payload.isRetroactive
+                      ? `Ciclo retroativo "${payload.periodVal}" fechado e arquivado com sucesso!`
+                      : `Ciclo "${payload.periodVal}" fechado com sucesso! Painel zerado para o novo período.`,
                     'success'
                   );
                 }}
