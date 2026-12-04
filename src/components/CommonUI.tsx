@@ -18,6 +18,7 @@ import {
 import { isSameMonthAndYear, parseDateToMidnight } from '../lib/dateUtils';
 import { calculateSaleInvestment } from '../lib/investmentUtils';
 import { Product, Sale, Installment, Closing } from '../types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export function Logo({ className = '', showText = true }: { className?: string; showText?: boolean }) {
   return (
@@ -124,6 +125,7 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <PWAInstallButton variant="compact" />
         {onQuickNewSale && (
           <button
             type="button"

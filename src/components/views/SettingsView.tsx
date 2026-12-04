@@ -9,6 +9,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Settings } from '../../types';
+import { PWAInstallButton } from '../PWAInstallButton';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -424,6 +425,8 @@ export function SettingsView({
                       <div className="w-4 h-4 bg-[#000000] rounded-full ml-auto" />
                     </div>
                   </div>
+
+                  <PWAInstallButton variant="card" />
 
                   <div className="p-5 border border-red-500/20 rounded-2xl bg-red-500/[0.03] flex flex-col gap-4">
                     <div>
