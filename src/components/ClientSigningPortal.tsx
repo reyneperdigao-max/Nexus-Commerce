@@ -20,6 +20,7 @@ import {
 } from '../lib/signatureService';
 import { db } from '../lib/firebase';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { LogoEmblem } from './CommonUI';
 
 interface ClientSigningPortalProps {
   saleId: string;
@@ -356,9 +357,7 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
         {/* Topo Institucional */}
         <header className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-6 bg-[#0E1014] border border-[#23272F] rounded-3xl backdrop-blur-md shadow-2xl">
           <div className="flex items-center gap-3 text-center sm:text-left">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] flex items-center justify-center font-black text-xl shadow-[0_4px_16px_rgba(255,255,255,0.14)]">
-              <ShieldCheck size={26} />
-            </div>
+            <LogoEmblem sizeClass="w-11 h-11 sm:w-12 sm:h-12" />
             <div>
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#D1D5DB] block">
                 Portal Seguro de Assinatura Digital
@@ -435,14 +434,17 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
         <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
           
           {/* Cabeçalho do Documento */}
-          <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-            <div>
-              <h2 className="text-base sm:text-lg font-black uppercase text-zinc-900 tracking-tight">
-                {companyName}
-              </h2>
-              <p className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">
-                Instrumento Particular de Compromisso de Venda e Confissão de Dívida
-              </p>
+          <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div className="flex items-center gap-3">
+              <LogoEmblem sizeClass="w-11 h-11 sm:w-12 sm:h-12" tone="paper" />
+              <div>
+                <h2 className="text-base sm:text-lg font-black uppercase text-zinc-900 tracking-tight">
+                  {companyName}
+                </h2>
+                <p className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">
+                  Instrumento Particular de Compromisso de Venda e Confissão de Dívida
+                </p>
+              </div>
             </div>
             <div className="text-left sm:text-right">
               <span className="font-mono font-bold text-xs text-slate-900 block">

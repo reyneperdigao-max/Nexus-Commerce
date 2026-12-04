@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   Settings as SettingsIcon,
   Menu,
@@ -20,42 +21,65 @@ import { calculateSaleInvestment } from '../lib/investmentUtils';
 import { Product, Sale, Installment, Closing } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
+export function LogoEmblem({
+  sizeClass = 'w-9 h-9 sm:w-10 sm:h-10',
+  tone = 'dark',
+}: {
+  sizeClass?: string;
+  tone?: 'dark' | 'paper';
+}) {
+  const uid = useId().replace(/:/g, '');
+  const silverId = `ncSilver_${uid}`;
+  const bgId = `ncBg_${uid}`;
+
+  return (
+    <div className={`relative ${sizeClass} flex items-center justify-center shrink-0`}>
+      <svg
+        viewBox="0 0 100 100"
+        className={`w-full h-full ${
+          tone === 'paper'
+            ? 'drop-shadow-[0_2px_6px_rgba(0,0,0,0.22)]'
+            : 'drop-shadow-[0_4px_14px_rgba(255,255,255,0.14)]'
+        }`}
+      >
+        <defs>
+          <linearGradient id={silverId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={tone === 'paper' ? '#E4E4E7' : '#FFFFFF'} />
+            <stop offset="50%" stopColor={tone === 'paper' ? '#A1A1AA' : '#D1D5DB'} />
+            <stop offset="100%" stopColor={tone === 'paper' ? '#3F3F46' : '#6B7280'} />
+          </linearGradient>
+          <radialGradient id={bgId} cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stopColor="#1B1F27" />
+            <stop offset="55%" stopColor="#090B0E" />
+            <stop offset="100%" stopColor="#000000" />
+          </radialGradient>
+        </defs>
+        <polygon
+          points="50,3 93,26 93,74 50,97 7,74 7,26"
+          fill={`url(#${bgId})`}
+          stroke={`url(#${silverId})`}
+          strokeWidth={tone === 'paper' ? '5' : '4'}
+          strokeLinejoin="round"
+        />
+        <polygon
+          points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5"
+          fill="none"
+          stroke={tone === 'paper' ? 'rgba(228,228,231,0.35)' : 'rgba(255,255,255,0.14)'}
+          strokeWidth="1.2"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="absolute text-xs sm:text-[13px] font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E5E7EB] to-[#9CA3AF] bg-clip-text text-transparent select-none">
+        NC
+      </span>
+    </div>
+  );
+}
+
 export function Logo({ className = '', showText = true }: { className?: string; showText?: boolean }) {
   return (
     <div className={`flex items-center gap-3 ${className} overflow-hidden`}>
-      <div className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_4px_14px_rgba(255,255,255,0.14)]">
-          <defs>
-            <linearGradient id="ncHeaderSilver" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="50%" stopColor="#D1D5DB" />
-              <stop offset="100%" stopColor="#6B7280" />
-            </linearGradient>
-            <radialGradient id="ncBgGloss" cx="35%" cy="28%" r="72%">
-              <stop offset="0%" stopColor="#1B1F27" />
-              <stop offset="55%" stopColor="#090B0E" />
-              <stop offset="100%" stopColor="#000000" />
-            </radialGradient>
-          </defs>
-          <polygon
-            points="50,3 93,26 93,74 50,97 7,74 7,26"
-            fill="url(#ncBgGloss)"
-            stroke="url(#ncHeaderSilver)"
-            strokeWidth="4"
-            strokeLinejoin="round"
-          />
-          <polygon
-            points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5"
-            fill="none"
-            stroke="rgba(255,255,255,0.14)"
-            strokeWidth="1.2"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span className="absolute text-xs sm:text-[13px] font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E5E7EB] to-[#9CA3AF] bg-clip-text text-transparent">
-          NC
-        </span>
-      </div>
+      <LogoEmblem />
       {showText && (
         <div className="flex flex-col min-w-0">
           <h2 className="text-sm sm:text-[15px] font-bold text-white tracking-tight leading-tight shrink-0 whitespace-nowrap">

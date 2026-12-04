@@ -25,6 +25,7 @@ import { extractDueDay, formatLocalDateBR, getLocalDateString, parseDateSafe, pa
 import { getSystemSellerName } from '../lib/pdfGenerator';
 import { SignatureAuditModal } from './SignatureAuditModal';
 import { ShareSigningLinkModal } from './ShareSigningLinkModal';
+import { LogoEmblem } from './CommonUI';
 
 interface AppModalsProps {
   products: Product[];
@@ -695,17 +696,20 @@ export function AppModals(props: AppModalsProps) {
 
                     return (
                       <div className="max-w-[720px] mx-auto flex flex-col gap-3.5 leading-normal">
-                        <div className="border-b-2 border-slate-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                          <div>
-                            <span className="text-[9.5px] font-black uppercase text-zinc-900 tracking-widest block">
-                              {company}
-                            </span>
-                            <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900">
-                              Contrato de Compra e Venda
-                            </h1>
-                            <span className="text-[9px] text-slate-500 font-semibold">
-                              Instrumento Particular de Compromisso de Venda e Confissão de Dívida
-                            </span>
+                        <div className="border-b-2 border-slate-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                          <div className="flex items-center gap-3">
+                            <LogoEmblem sizeClass="w-11 h-11 sm:w-12 sm:h-12" tone="paper" />
+                            <div>
+                              <span className="text-[9.5px] font-black uppercase text-zinc-900 tracking-widest block">
+                                {company}
+                              </span>
+                              <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900">
+                                Contrato de Compra e Venda
+                              </h1>
+                              <span className="text-[9px] text-slate-500 font-semibold">
+                                Instrumento Particular de Compromisso de Venda e Confissão de Dívida
+                              </span>
+                            </div>
                           </div>
                           <div className="text-left sm:text-right">
                             <div className="px-2.5 py-0.5 bg-slate-100 border border-slate-200 rounded-md font-mono text-[10px] font-black text-slate-900 inline-block">

@@ -66,11 +66,41 @@ export function createContractPDFDoc(
   const width = 182;
   let y = 16;
 
-  // 1. Cabeçalho Institucional
+  // 1. Cabeçalho Institucional com Logo NC
+  const logoCx = left + 7.2;
+  const logoCy = 20.3;
+  const drawHexagon = (radius: number) => {
+    for (let i = 0; i < 6; i++) {
+      const rad = ((-90 + i * 60) * Math.PI) / 180;
+      const px = logoCx + radius * Math.cos(rad);
+      const py = logoCy + radius * Math.sin(rad);
+      if (i === 0) doc.moveTo(px, py);
+      else doc.lineTo(px, py);
+    }
+    doc.close();
+  };
+
+  doc.setFillColor(9, 11, 14);
+  doc.setDrawColor(82, 82, 91);
+  doc.setLineWidth(1.05);
+  drawHexagon(7.3);
+  doc.fillStroke();
+
+  doc.setDrawColor(212, 212, 216);
+  doc.setLineWidth(0.45);
+  drawHexagon(6.6);
+  doc.stroke();
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(244, 244, 245);
+  doc.text('NC', logoCx, logoCy + 1.35, { align: 'center' });
+
+  const headerTextLeft = left + 17.2;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(24, 24, 27); // Zinc 900
-  doc.text(companyName, left, y);
+  doc.text(companyName, headerTextLeft, y);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
@@ -80,7 +110,7 @@ export function createContractPDFDoc(
   y += 6.5;
   doc.setFontSize(16.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('CONTRATO DE COMPRA E VENDA', left, y);
+  doc.text('CONTRATO DE COMPRA E VENDA', headerTextLeft, y);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
@@ -89,7 +119,7 @@ export function createContractPDFDoc(
 
   y += 5;
   doc.setFontSize(8.8);
-  doc.text('Instrumento Particular de Compromisso de Venda e Confissão de Dívida', left, y);
+  doc.text('Instrumento Particular de Compromisso de Venda e Confissão de Dívida', headerTextLeft, y);
 
   y += 4;
   doc.setDrawColor(15, 23, 42);
@@ -1018,13 +1048,31 @@ export function buildContractHTML(sale: Sale, settings: Settings, installments?:
       <div>
         <!-- Cabeçalho Institucional -->
         <div style="border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-            <div>
-              <span style="font-size: 11px; font-weight: 900; color: #18181b; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
-              <h1 style="font-size: 16.5px; font-weight: 900; text-transform: uppercase; margin: 2px 0; color: #0f172a; letter-spacing: 0.2px;">
-                Contrato de Compra e Venda
-              </h1>
-              <span style="font-size: 9.5px; color: #64748b; font-weight: 600;">Instrumento Particular de Compromisso de Venda e Confissão de Dívida</span>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <svg width="42" height="42" viewBox="0 0 100 100" style="flex-shrink: 0;">
+                <defs>
+                  <linearGradient id="ncContractPdfSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#E4E4E7" />
+                    <stop offset="50%" stop-color="#A1A1AA" />
+                    <stop offset="100%" stop-color="#3F3F46" />
+                  </linearGradient>
+                  <radialGradient id="ncContractPdfBg" cx="35%" cy="28%" r="72%">
+                    <stop offset="0%" stop-color="#1B1F27" />
+                    <stop offset="100%" stop-color="#000000" />
+                  </radialGradient>
+                </defs>
+                <polygon points="50,3 93,26 93,74 50,97 7,74 7,26" fill="url(#ncContractPdfBg)" stroke="url(#ncContractPdfSilver)" stroke-width="5" stroke-linejoin="round" />
+                <polygon points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5" fill="none" stroke="rgba(228,228,231,0.35)" stroke-width="1.4" stroke-linejoin="round" />
+                <text x="50" y="59" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="31" letter-spacing="-1" fill="#F4F4F5">NC</text>
+              </svg>
+              <div>
+                <span style="font-size: 11px; font-weight: 900; color: #18181b; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
+                <h1 style="font-size: 16.5px; font-weight: 900; text-transform: uppercase; margin: 2px 0; color: #0f172a; letter-spacing: 0.2px;">
+                  Contrato de Compra e Venda
+                </h1>
+                <span style="font-size: 9.5px; color: #64748b; font-weight: 600;">Instrumento Particular de Compromisso de Venda e Confissão de Dívida</span>
+              </div>
             </div>
             <div style="text-align: right; font-size: 9.5px;">
               <div style="background-color: #f1f5f9; padding: 3px 8px; border-radius: 4px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: 800; color: #0f172a; display: inline-block;">
