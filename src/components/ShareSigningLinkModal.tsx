@@ -68,20 +68,20 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col text-slate-100 max-h-[92vh]">
+      <div className="bg-[#0E1014] border border-[#23272F] rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col text-zinc-100 max-h-[92vh]">
         
         {/* Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border-b border-slate-800 flex items-start justify-between shrink-0">
+        <div className="p-5 sm:p-6 bg-gradient-to-r from-[#121418] via-[#0E1014] to-[#0E1014] border-b border-[#23272F] flex items-start justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center shrink-0">
               <Link2 size={24} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-white/[0.08] text-[#E5E7EB] border border-white/[0.15]">
                   Assinatura Eletrônica
                 </span>
-                <span className="text-[10px] text-slate-400 font-mono">
+                <span className="text-[10px] text-zinc-400 font-mono">
                   CT-{(sale.id || '').substring(0, 8).toUpperCase()}
                 </span>
               </div>
@@ -92,7 +92,7 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-all cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-[#23272F] text-zinc-300 flex items-center justify-center transition-all cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -100,25 +100,25 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
 
         {/* Informações da Operação */}
         <div className="p-5 sm:p-6 space-y-5 text-xs overflow-y-auto">
-          <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-[#000000] border border-[#23272F] flex items-center justify-between">
             <div>
-              <span className="text-[10px] text-slate-500 font-bold uppercase block">Comprador</span>
+              <span className="text-[10px] text-zinc-500 font-bold uppercase block">Comprador</span>
               <strong className="text-sm font-bold text-white uppercase">{sale.client}</strong>
-              <span className="text-[10px] text-slate-400 block mt-0.5">
+              <span className="text-[10px] text-zinc-400 block mt-0.5">
                 {sale.productName}
                 {sale.productImei ? ` • IMEI ${sale.productImei}` : ''} • {money(sale.total)}
               </span>
             </div>
 
             <div className="text-right">
-              <span className="text-[10px] text-slate-500 font-bold uppercase block">Status</span>
+              <span className="text-[10px] text-zinc-500 font-bold uppercase block">Status</span>
               {isSigned ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
                   <ShieldCheck size={12} />
                   Assinado
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/30">
+                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#E5E7EB] bg-white/[0.08] px-2.5 py-1 rounded-full border border-white/[0.15]">
                   <PenTool size={11} />
                   Pendente
                 </span>
@@ -128,15 +128,15 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
 
           {/* Seletor de Link quando rodando no domínio privado de desenvolvimento */}
           {inDevPreview && (
-            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2">
+            <div className="p-3 rounded-2xl bg-white/[0.04] border border-[#23272F] space-y-2">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setLinkMode('public')}
                   className={`flex-1 py-1.5 px-2.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                     linkMode === 'public'
-                      ? 'bg-amber-500 text-slate-950 shadow'
-                      : 'bg-slate-900/80 text-slate-300 hover:text-white'
+                      ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] shadow'
+                      : 'bg-[#000000] text-zinc-300 hover:text-white border border-[#23272F]'
                   }`}
                 >
                   Link Público (Cliente)
@@ -146,14 +146,14 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
                   onClick={() => setLinkMode('preview')}
                   className={`flex-1 py-1.5 px-2.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                     linkMode === 'preview'
-                      ? 'bg-amber-500 text-slate-950 shadow'
-                      : 'bg-slate-900/80 text-slate-300 hover:text-white'
+                      ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] shadow'
+                      : 'bg-[#000000] text-zinc-300 hover:text-white border border-[#23272F]'
                   }`}
                 >
                   Link de Teste (Seu Navegador)
                 </button>
               </div>
-              <p className="text-[10px] text-amber-200/80 leading-relaxed">
+              <p className="text-[10px] text-zinc-300 leading-relaxed">
                 {linkMode === 'public'
                   ? 'Use o Link Público para enviar ao cliente no WhatsApp (lembre-se de compartilhar/publicar o app no AI Studio para manter a versão mais recente ativa no link público).'
                   : 'Use o Link de Teste apenas neste mesmo navegador onde você está logado no AI Studio.'}
@@ -163,7 +163,7 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
 
           {/* Campo com o Link Exato */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
               Link Único de Acesso do Cliente
             </label>
             <div className="flex items-center gap-2">
@@ -171,18 +171,18 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
                 type="text"
                 readOnly
                 value={signingUrl}
-                className="w-full h-11 bg-slate-950 border border-slate-800 rounded-xl px-3 font-mono text-[11px] text-amber-300 outline-none select-all"
+                className="w-full h-11 bg-[#000000] border border-[#23272F] rounded-xl px-3 font-mono text-[11px] text-[#E5E7EB] outline-none select-all"
               />
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="h-11 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                className="h-11 px-4 rounded-xl bg-[#121418] hover:bg-white/[0.1] border border-[#23272F] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
               >
                 {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
                 <span>{copied ? 'Copiado!' : 'Copiar'}</span>
               </button>
             </div>
-            <p className="text-[10px] text-slate-500 leading-relaxed">
+            <p className="text-[10px] text-zinc-500 leading-relaxed">
               O cliente pode abrir este link direto em qualquer celular ou computador para assinar com o dedo ou mouse. Não exige login do sistema.
             </p>
           </div>
@@ -205,7 +205,7 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
                 onClose();
                 onSignOnDevice(sale);
               }}
-              className="w-full py-3.5 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.14)] active:scale-[0.98] transition-all cursor-pointer"
             >
               <PenTool size={15} />
               <span>Assinar Agora no Aparelho (Presencial)</span>
@@ -215,7 +215,7 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
               href={previewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-3 rounded-2xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-3 rounded-2xl bg-[#121418] hover:bg-white/[0.08] text-zinc-200 border border-[#23272F] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <ExternalLink size={14} />
               <span>Abrir Link em Nova Aba</span>
@@ -228,7 +228,7 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
                   onClose();
                   onViewAudit(sale);
                 }}
-                className="w-full py-3 rounded-2xl bg-slate-800/80 hover:bg-slate-700 text-emerald-400 border border-emerald-500/20 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-3 rounded-2xl bg-[#121418] hover:bg-white/[0.08] text-emerald-400 border border-emerald-500/25 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <ShieldCheck size={15} />
                 <span>Ver Certificado & Auditoria Jurídica</span>
@@ -239,7 +239,7 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
               <button
                 type="button"
                 onClick={() => onResetSignature(sale)}
-                className="w-full py-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] text-[#E5E7EB] border border-[#23272F] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <RotateCcw size={15} />
                 <span>Refazer Assinatura (Liberar Novo Aceite)</span>
@@ -249,11 +249,11 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-950/60 border-t border-slate-800 flex justify-end shrink-0">
+        <div className="p-4 bg-[#000000]/60 border-t border-[#23272F] flex justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl text-slate-400 hover:text-white font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-xl text-zinc-400 hover:text-white font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
           >
             Fechar
           </button>

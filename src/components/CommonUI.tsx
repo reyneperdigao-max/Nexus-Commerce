@@ -23,22 +23,35 @@ export function Logo({ className = '', showText = true }: { className?: string; 
   return (
     <div className={`flex items-center gap-3 ${className} overflow-hidden`}>
       <div className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_4px_14px_rgba(243,186,47,0.22)]">
+        <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_4px_14px_rgba(255,255,255,0.14)]">
+          <defs>
+            <linearGradient id="ncHeaderSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="50%" stopColor="#D1D5DB" />
+              <stop offset="100%" stopColor="#6B7280" />
+            </linearGradient>
+            <radialGradient id="ncBgGloss" cx="35%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="#1B1F27" />
+              <stop offset="55%" stopColor="#090B0E" />
+              <stop offset="100%" stopColor="#000000" />
+            </radialGradient>
+          </defs>
           <polygon
             points="50,3 93,26 93,74 50,97 7,74 7,26"
-            fill="#0d111a"
-            stroke="url(#ncHeaderGold)"
+            fill="url(#ncBgGloss)"
+            stroke="url(#ncHeaderSilver)"
             strokeWidth="4"
+            strokeLinejoin="round"
           />
-          <defs>
-            <linearGradient id="ncHeaderGold" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fde68a" />
-              <stop offset="50%" stopColor="#f3ba2f" />
-              <stop offset="100%" stopColor="#b48112" />
-            </linearGradient>
-          </defs>
+          <polygon
+            points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5"
+            fill="none"
+            stroke="rgba(255,255,255,0.14)"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
         </svg>
-        <span className="absolute text-xs sm:text-[13px] font-extrabold tracking-tight text-gold">
+        <span className="absolute text-xs sm:text-[13px] font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E5E7EB] to-[#9CA3AF] bg-clip-text text-transparent">
           NC
         </span>
       </div>
@@ -47,7 +60,7 @@ export function Logo({ className = '', showText = true }: { className?: string; 
           <h2 className="text-sm sm:text-[15px] font-bold text-white tracking-tight leading-tight shrink-0 whitespace-nowrap">
             Nexus <span className="text-zinc-400 font-semibold">Commerce</span>
           </h2>
-          <span className="text-[10px] text-gold/85 font-medium tracking-wide shrink-0 whitespace-nowrap mt-0.5">
+          <span className="text-[10px] text-[#9CA3AF] font-medium tracking-wide shrink-0 whitespace-nowrap mt-0.5">
             Gestão Financeira
           </span>
         </div>
@@ -76,7 +89,7 @@ export function Topbar({
   onQuickNewSale?: () => void;
 }) {
   return (
-    <header className="h-14 sm:h-16 bg-[#07090e]/85 backdrop-blur-xl border-b border-white/[0.08] px-3 sm:px-8 flex items-center justify-between sticky top-0 z-40">
+    <header className="h-14 sm:h-16 bg-[#000000]/90 backdrop-blur-xl border-b border-[#23272F] px-3 sm:px-8 flex items-center justify-between sticky top-0 z-40">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         {/* Mobile menu button */}
         <button
@@ -115,7 +128,7 @@ export function Topbar({
           <button
             type="button"
             onClick={onQuickNewSale}
-            className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-gold text-[#07090e] hover:brightness-110 font-bold text-xs tracking-tight transition-all cursor-pointer whitespace-nowrap shadow-[0_4px_14px_rgba(243,186,47,0.22)] active:scale-95"
+            className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] hover:brightness-95 font-bold text-xs tracking-tight transition-all cursor-pointer whitespace-nowrap shadow-[0_4px_16px_rgba(255,255,255,0.14)] active:scale-95"
           >
             <Plus size={14} strokeWidth={2.5} />
             <span>Nova Operação</span>
@@ -128,8 +141,8 @@ export function Topbar({
             onClick={onToggleHideDashboardValues}
             className={`h-9 px-2.5 sm:px-3 border rounded-lg flex items-center gap-2 text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
               hideDashboardValues
-                ? 'bg-gold/15 border-gold/40 text-gold'
-                : 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.16] hover:bg-white/[0.06] text-zinc-300 hover:text-white'
+                ? 'bg-white/[0.1] border-white/[0.25] text-white'
+                : 'bg-[#0E1014] border-[#23272F] hover:border-white/[0.2] hover:bg-[#121418] text-zinc-300 hover:text-white'
             }`}
             title={hideDashboardValues ? 'Exibir valores financeiros' : 'Ocultar valores financeiros'}
             aria-label={hideDashboardValues ? 'Exibir valores financeiros' : 'Ocultar valores financeiros'}
@@ -142,7 +155,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onOpenSettings}
-          className="w-9 h-9 bg-white/[0.03] border border-white/[0.08] hover:border-white/[0.16] hover:bg-white/[0.06] rounded-lg flex items-center justify-center text-zinc-300 hover:text-gold transition-all group cursor-pointer"
+          className="w-9 h-9 bg-[#0E1014] border border-[#23272F] hover:border-white/[0.25] hover:bg-[#121418] rounded-lg flex items-center justify-center text-zinc-300 hover:text-white transition-all group cursor-pointer"
           title="Configurações do Sistema"
           aria-label="Configurações do Sistema"
         >
@@ -316,14 +329,14 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('clients')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#131824] hover:border-amber-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
+          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-[#D1D5DB]/40 transition-colors duration-200 cursor-pointer min-h-[154px]"
           title="Editar valor pago nos aparelhos na aba Clientes"
         >
           <div className="flex items-center justify-between w-full gap-2">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-500/10 border border-amber-500/25 text-amber-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/[0.08] border border-white/[0.14] text-[#E5E7EB] shrink-0">
               <Briefcase size={18} />
             </div>
-            <span className="text-[11px] font-medium text-amber-300/90 tabular-figure">
+            <span className="text-[11px] font-medium text-[#D1D5DB] tabular-figure">
               {activeCostedCount} {activeCostedCount === 1 ? 'ativo' : 'ativos'}
             </span>
           </div>
@@ -345,7 +358,7 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('sales')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#131824] hover:border-blue-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
+          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-blue-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
         >
           <div className="flex items-center justify-between w-full gap-2">
             <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
@@ -392,7 +405,7 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#131824] hover:border-emerald-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
+          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-emerald-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
           title="Acessar Relatórios Mensais e Fechamento de Caixa"
         >
           <div className="flex items-center justify-between w-full gap-2">
@@ -428,7 +441,7 @@ export function DashboardStats({
           <div className="mt-4 w-full">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-400">Faturamento Realizado</span>
-              {lastClosingDate && <span className="text-[10px] font-medium text-gold">Ciclo aberto</span>}
+              {lastClosingDate && <span className="text-[10px] font-medium text-[#9CA3AF]">Ciclo aberto</span>}
             </div>
             <strong className="text-2xl sm:text-[26px] font-bold block text-emerald-400 tracking-tight tabular-figure mt-0.5">
               {displayMoney(currentProfit)}
@@ -446,7 +459,7 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('sales')}
-          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#131824] hover:border-emerald-400/35 transition-colors cursor-pointer"
+          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#121418] hover:border-emerald-400/35 transition-colors cursor-pointer"
         >
           <div className="min-w-0">
             <span className="text-[11px] font-medium text-zinc-400 block truncate">Adimplência</span>
@@ -481,7 +494,7 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('sales', 'Todos')}
-          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#131824] hover:border-gold/35 transition-colors cursor-pointer"
+          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#121418] hover:border-white/[0.25] transition-colors cursor-pointer"
         >
           <div className="min-w-0">
             <span className="text-[11px] font-medium text-zinc-400 block truncate">Contratos Ativos</span>
@@ -492,7 +505,7 @@ export function DashboardStats({
               {sales.length} totais na base
             </span>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/25 text-gold flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.14] text-[#E5E7EB] flex items-center justify-center shrink-0">
             <Layers size={17} />
           </div>
         </button>
@@ -503,8 +516,8 @@ export function DashboardStats({
           onClick={() => onNavigate('sales', 'Hoje')}
           className={`glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
             dueTodayCount > 0
-              ? 'border-purple-400/30 hover:border-purple-400/50 hover:bg-[#131824]'
-              : 'hover:border-white/[0.16] hover:bg-[#131824]'
+              ? 'border-purple-400/30 hover:border-purple-400/50 hover:bg-[#121418]'
+              : 'hover:border-white/[0.2] hover:bg-[#121418]'
           }`}
         >
           <div className="min-w-0">
@@ -533,8 +546,8 @@ export function DashboardStats({
           onClick={() => onNavigate('sales', 'Atrasados')}
           className={`glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
             overdueCount > 0
-              ? 'border-red-500/35 hover:border-red-500/55 hover:bg-[#131824]'
-              : 'hover:border-emerald-400/35 hover:bg-[#131824]'
+              ? 'border-red-500/35 hover:border-red-500/55 hover:bg-[#121418]'
+              : 'hover:border-emerald-400/35 hover:bg-[#121418]'
           }`}
         >
           <div className="min-w-0">

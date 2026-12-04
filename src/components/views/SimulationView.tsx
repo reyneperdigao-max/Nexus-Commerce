@@ -94,7 +94,7 @@ export function SimulationView({
           <div className="glass-card p-5 sm:p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-gold/10 border border-gold/25 text-gold flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center shrink-0">
                   <Calculator size={17} />
                 </div>
                 <div>
@@ -138,20 +138,20 @@ export function SimulationView({
               </div>
 
               {/* Valor À Vista */}
-              <div className="p-4 rounded-xl bg-gold/[0.04] border border-gold/25 flex flex-col gap-2">
+              <div className="p-4 rounded-xl bg-white/[0.04] border border-[#23272F] flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-gold flex items-center gap-1.5">
+                  <label className="text-xs font-semibold text-[#E5E7EB] flex items-center gap-1.5">
                     <BadgeDollarSign size={14} />
                     Valor À Vista do Produto (R$)
                   </label>
-                  <span className="text-[10px] font-medium text-gold/80">Preço Base</span>
+                  <span className="text-[10px] font-medium text-[#9CA3AF]">Preço Base</span>
                 </div>
                 <input
                   type="number"
                   step="0.01"
                   value={simCashPrice || ''}
                   onChange={(e) => onSimCashPriceChange(Number(e.target.value))}
-                  className="h-12 bg-[#07090e] border border-gold/30 rounded-xl px-4 font-bold text-lg text-gold outline-none focus:border-gold tabular-figure"
+                  className="h-12 bg-[#000000] border border-[#23272F] rounded-xl px-4 font-bold text-lg text-white outline-none focus:border-[#D1D5DB]/70 tabular-figure"
                   placeholder="0,00"
                 />
                 <p className="text-[11px] text-zinc-400">
@@ -203,7 +203,7 @@ export function SimulationView({
                     onFocus={() => setIsEditingPmt(true)}
                     onBlur={() => setIsEditingPmt(false)}
                     onChange={(e) => onSimPmtChange(e.target.value)}
-                    className="fintech-input w-full pr-20 font-bold text-amber-200 tabular-figure"
+                    className="fintech-input w-full pr-20 font-bold text-[#E5E7EB] tabular-figure"
                     placeholder="0,00"
                   />
                   <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-zinc-500 pointer-events-none">
@@ -243,7 +243,7 @@ export function SimulationView({
           {/* Atalhos Rápidos de Taxa */}
           <div className="glass-card p-4 sm:p-5 flex flex-col gap-3">
             <h3 className="text-xs font-semibold text-zinc-300 flex items-center gap-2">
-              <Zap size={14} className="text-gold" />
+              <Zap size={14} className="text-[#E5E7EB]" />
               Atalhos Rápidos de Taxa Mensal
             </h3>
             <div className="grid grid-cols-4 gap-2">
@@ -254,8 +254,8 @@ export function SimulationView({
                   onClick={() => setSimRate(rate)}
                   className={`h-10 rounded-xl text-xs font-semibold border transition-all cursor-pointer tabular-figure ${
                     simRate === rate
-                      ? 'bg-gold text-[#07090e] border-gold'
-                      : 'bg-white/[0.03] border-white/[0.08] text-zinc-300 hover:border-gold/35 hover:text-white'
+                      ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
+                      : 'bg-white/[0.03] border-[#23272F] text-zinc-300 hover:border-white/30 hover:text-white'
                   }`}
                 >
                   {rate === 0 ? '0%' : `${rate}%`}
@@ -271,8 +271,8 @@ export function SimulationView({
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-gold uppercase tracking-wider">Proposta Comercial</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[11px] text-zinc-400">
+                  <span className="text-xs font-semibold text-[#D1D5DB] uppercase tracking-wider">Proposta Comercial</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-[#23272F] text-[11px] text-zinc-400">
                     {new Date().toLocaleDateString('pt-BR')}
                   </span>
                 </div>
@@ -280,26 +280,26 @@ export function SimulationView({
                   {simProductName || 'Simulação de Venda Personalizada'}
                 </h2>
               </div>
-              <div className="w-11 h-11 rounded-xl bg-gold/10 border border-gold/25 text-gold flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center shrink-0">
                 <Zap size={20} />
               </div>
             </div>
 
             {/* Cards Comparativos */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="p-4 sm:p-5 rounded-xl bg-gold/[0.04] border border-gold/25 flex flex-col justify-between gap-3">
+              <div className="p-4 sm:p-5 rounded-xl bg-white/[0.04] border border-[#23272F] flex flex-col justify-between gap-3">
                 <div>
-                  <span className="text-[11px] font-medium text-gold/85 block mb-1">Valor À Vista</span>
-                  <strong className="text-2xl font-bold text-gold block tabular-figure tracking-tight">
+                  <span className="text-[11px] font-medium text-[#D1D5DB] block mb-1">Valor À Vista</span>
+                  <strong className="text-2xl font-bold text-white block tabular-figure tracking-tight">
                     {money(effectiveCash)}
                   </strong>
                 </div>
-                <span className="text-[11px] text-zinc-400 pt-2 border-t border-gold/15">
+                <span className="text-[11px] text-zinc-400 pt-2 border-t border-white/[0.08]">
                   Pagamento imediato
                 </span>
               </div>
 
-              <div className="p-4 sm:p-5 rounded-xl bg-[#07090e]/70 border border-white/[0.08] flex flex-col justify-between gap-3">
+              <div className="p-4 sm:p-5 rounded-xl bg-[#000000]/75 border border-[#23272F] flex flex-col justify-between gap-3">
                 <div>
                   <span className="text-[11px] font-medium text-zinc-400 block mb-1">Parcelamento ({n}x)</span>
                   <strong className="text-2xl font-bold text-white block tabular-figure tracking-tight">
@@ -329,14 +329,14 @@ export function SimulationView({
             </div>
 
             {/* Detalhamento */}
-            <div className="p-4 sm:p-5 rounded-xl bg-[#07090e]/60 border border-white/[0.07] flex flex-col gap-3">
+            <div className="p-4 sm:p-5 rounded-xl bg-[#000000]/70 border border-[#23272F] flex flex-col gap-3">
               <h3 className="text-xs font-semibold text-zinc-300 pb-2 border-b border-white/[0.06]">
                 Demonstrativo Comparativo de Condições
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
                   <span className="text-[11px] text-zinc-500 block">Preço À Vista</span>
-                  <strong className="text-sm font-bold text-gold tabular-figure">{money(effectiveCash)}</strong>
+                  <strong className="text-sm font-bold text-white tabular-figure">{money(effectiveCash)}</strong>
                 </div>
                 <div>
                   <span className="text-[11px] text-zinc-500 block">Entrada</span>
@@ -350,7 +350,7 @@ export function SimulationView({
                 </div>
                 <div>
                   <span className="text-[11px] text-zinc-500 block">Taxa Aplicada</span>
-                  <strong className="text-sm font-bold text-amber-300 tabular-figure">
+                  <strong className="text-sm font-bold text-[#E5E7EB] tabular-figure">
                     {simRate.toFixed(2)}% a.m.
                   </strong>
                 </div>
@@ -358,9 +358,9 @@ export function SimulationView({
             </div>
 
             {/* Ações */}
-            <div className="p-4 rounded-xl bg-white/[0.02] border border-dashed border-white/[0.1] flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+            <div className="p-4 rounded-xl bg-white/[0.02] border border-dashed border-[#23272F] flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gold text-[#07090e] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] flex items-center justify-center shrink-0">
                   <Share2 size={18} />
                 </div>
                 <div>
@@ -373,7 +373,7 @@ export function SimulationView({
                 <button
                   type="button"
                   onClick={onDownloadSimulationPDF}
-                  className="h-10 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-10 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-[#23272F] text-zinc-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Download size={14} />
                   <span>PDF</span>
@@ -381,7 +381,7 @@ export function SimulationView({
                 <button
                   type="button"
                   onClick={onShareSimulationWhatsApp}
-                  className="h-10 px-3.5 rounded-xl bg-[#25D366] hover:brightness-110 text-[#07090e] font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  className="h-10 px-3.5 rounded-xl bg-[#25D366] hover:brightness-110 text-[#000000] font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                 >
                   <MessageCircle size={14} />
                   <span>WhatsApp</span>
@@ -389,7 +389,7 @@ export function SimulationView({
                 <button
                   type="button"
                   onClick={onLaunchSaleFromSim}
-                  className="h-10 px-4 rounded-xl bg-gold hover:brightness-110 text-[#07090e] font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-[0_4px_14px_rgba(243,186,47,0.22)]"
+                  className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-[0_4px_16px_rgba(255,255,255,0.14)]"
                 >
                   <Plus size={14} strokeWidth={2.5} />
                   <span>Lançar Venda</span>

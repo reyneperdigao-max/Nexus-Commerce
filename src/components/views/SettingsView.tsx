@@ -63,26 +63,26 @@ export function SettingsView({
   ];
 
   const renderOperatorSwitcher = () => (
-    <div className="p-4 sm:p-5 rounded-2xl bg-[#07090e]/70 border border-white/[0.08] flex flex-col gap-3.5">
+    <div className="p-4 sm:p-5 rounded-2xl bg-[#000000]/80 border border-[#23272F] flex flex-col gap-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <span className="text-xs font-semibold text-gold block">Operador Ativo no Sistema</span>
+          <span className="text-xs font-semibold text-[#E5E7EB] block">Operador Ativo no Sistema</span>
           <p className="text-xs text-zinc-400 mt-0.5">
             Alterne entre perfis. Cada operador mantém suas próprias chaves PIX e identificação.
           </p>
         </div>
-        <span className="px-2.5 py-1 rounded-md bg-gold/10 border border-gold/25 text-gold text-xs font-semibold w-fit">
+        <span className="px-2.5 py-1 rounded-md bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] text-xs font-semibold w-fit">
           {settings.currentOperator === 'operator2' ? 'Operador 2' : 'Operador 1'}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0d111a] border border-white/[0.08]">
+      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0E1014] border border-[#23272F]">
         <button
           type="button"
           onClick={() => switchOperator('operator1')}
           className={`h-10 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
             (settings.currentOperator || 'operator1') === 'operator1'
-              ? 'bg-gold text-[#07090e]'
+              ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]'
               : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -93,7 +93,7 @@ export function SettingsView({
           onClick={() => switchOperator('operator2')}
           className={`h-10 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
             settings.currentOperator === 'operator2'
-              ? 'bg-gold text-[#07090e]'
+              ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]'
               : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -120,13 +120,13 @@ export function SettingsView({
                 type="button"
                 key={option.id}
                 onClick={() => setActiveSettingsTab(option.id)}
-                className="glass-card hover:bg-[#131824] hover:border-gold/35 p-5 sm:p-6 text-left transition-colors group flex flex-col justify-between min-h-[195px] cursor-pointer"
+                className="glass-card hover:bg-[#121418] hover:border-white/25 p-5 sm:p-6 text-left transition-colors group flex flex-col justify-between min-h-[195px] cursor-pointer"
               >
                 <div className="flex justify-between items-start w-full">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-300 group-hover:text-gold group-hover:border-gold/30 group-hover:bg-gold/10 flex items-center justify-center transition-colors shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-[#23272F] text-zinc-300 group-hover:text-white group-hover:border-white/30 group-hover:bg-white/[0.1] flex items-center justify-center transition-colors shrink-0">
                     <option.icon size={20} />
                   </div>
-                  <span className="text-[11px] font-medium text-gold/85">{option.tag}</span>
+                  <span className="text-[11px] font-medium text-[#D1D5DB]">{option.tag}</span>
                 </div>
 
                 <div className="mt-6 space-y-1.5">
@@ -145,13 +145,13 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => setActiveSettingsTab(null)}
-              className="group flex items-center gap-2.5 px-4 h-10 bg-[#0d111a] hover:bg-[#131824] border border-white/[0.08] hover:border-gold/30 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white transition-all w-fit cursor-pointer"
+              className="group flex items-center gap-2.5 px-4 h-10 bg-[#0E1014] hover:bg-[#121418] border border-[#23272F] hover:border-white/30 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white transition-all w-fit cursor-pointer"
             >
               <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" />
               Voltar aos Ajustes
             </button>
 
-            <span className="px-3 py-1 rounded-lg bg-gold/10 border border-gold/25 text-gold text-xs font-semibold w-fit">
+            <span className="px-3 py-1 rounded-lg bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] text-xs font-semibold w-fit">
               Ajuste Ativo:{' '}
               {activeSettingsTab === 'profile'
                 ? 'Operador'
@@ -218,7 +218,7 @@ export function SettingsView({
                   <div className="flex flex-col gap-2 md:col-span-2 pt-2">
                     <label className="text-xs font-medium text-zinc-300">Foto de Perfil</label>
                     <div className="flex items-center gap-4 sm:gap-5">
-                      <div className="w-20 h-20 rounded-2xl bg-[#07090e] border border-white/[0.1] flex items-center justify-center overflow-hidden shrink-0 relative group/avatar">
+                      <div className="w-20 h-20 rounded-2xl bg-[#000000] border border-[#23272F] flex items-center justify-center overflow-hidden shrink-0 relative group/avatar">
                         {settings.profilePhoto ? (
                           <img src={settings.profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
                         ) : (
@@ -249,7 +249,7 @@ export function SettingsView({
                         <button
                           type="button"
                           onClick={() => document.getElementById('profile-upload')?.click()}
-                          className="h-9 px-4 bg-gold/10 border border-gold/25 text-gold rounded-xl text-xs font-semibold hover:bg-gold hover:text-[#07090e] transition-all w-fit cursor-pointer"
+                          className="h-9 px-4 bg-white/[0.08] border border-white/[0.16] text-white rounded-xl text-xs font-semibold hover:bg-white hover:text-[#000000] transition-all w-fit cursor-pointer"
                         >
                           Escolher Foto
                         </button>
@@ -324,7 +324,7 @@ export function SettingsView({
                         id="whatsappTemplateEditor"
                         value={settings.whatsappTemplate || ''}
                         onChange={(e) => setSettings({ ...settings, whatsappTemplate: e.target.value })}
-                        className="h-56 bg-[#07090e] border border-white/[0.1] rounded-2xl p-4 font-medium text-zinc-200 outline-none focus:border-gold transition-colors text-sm resize-none custom-scrollbar"
+                        className="h-56 bg-[#000000] border border-[#23272F] rounded-2xl p-4 font-medium text-zinc-200 outline-none focus:border-[#D1D5DB]/70 transition-colors text-sm resize-none custom-scrollbar"
                       />
                     </div>
 
@@ -332,7 +332,7 @@ export function SettingsView({
                       <span className="text-xs font-medium text-zinc-400 block">
                         Variáveis Dinâmicas (clique para inserir)
                       </span>
-                      <div className="flex flex-wrap gap-2 bg-[#07090e]/70 border border-white/[0.08] rounded-xl p-3.5">
+                      <div className="flex flex-wrap gap-2 bg-[#000000]/80 border border-[#23272F] rounded-xl p-3.5">
                         {[
                           { tag: '{cliente}', label: 'Cliente' },
                           { tag: '{produto}', label: 'Produto' },
@@ -361,7 +361,7 @@ export function SettingsView({
                                 }, 50);
                               }
                             }}
-                            className="px-2.5 py-1.5 bg-white/[0.04] hover:bg-gold/10 hover:text-gold border border-white/[0.08] hover:border-gold/30 rounded-lg text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+                            className="px-2.5 py-1.5 bg-white/[0.04] hover:bg-white/[0.1] hover:text-white border border-[#23272F] hover:border-white/30 rounded-lg text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
                           >
                             {v.tag} <span className="text-[11px] text-zinc-500">({v.label})</span>
                           </button>
@@ -373,9 +373,9 @@ export function SettingsView({
                   {/* Preview */}
                   <div className="lg:col-span-5 flex flex-col gap-2">
                     <span className="text-xs font-medium text-zinc-400">Pré-visualização Dinâmica</span>
-                    <div className="bg-[#0b141a] border border-white/[0.08] rounded-2xl overflow-hidden flex flex-col min-h-[340px] shadow-xl">
+                    <div className="bg-[#0b141a] border border-[#23272F] rounded-2xl overflow-hidden flex flex-col min-h-[340px] shadow-xl">
                       <div className="bg-[#1f2c34] h-13 px-4 flex items-center gap-3 border-b border-white/[0.06]">
-                        <div className="w-8 h-8 rounded-full bg-gold/20 text-gold font-bold text-xs flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-white/[0.12] text-white font-bold text-xs flex items-center justify-center">
                           NC
                         </div>
                         <div className="flex flex-col">
@@ -420,8 +420,8 @@ export function SettingsView({
                       <span className="text-sm font-semibold text-white block">Interface Nexus Fintech Dark</span>
                       <span className="text-xs text-zinc-400">Tema OLED otimizado com alto contraste e acessibilidade</span>
                     </div>
-                    <div className="w-12 h-6 bg-gold rounded-full flex items-center px-1 shrink-0">
-                      <div className="w-4 h-4 bg-[#07090e] rounded-full ml-auto" />
+                    <div className="w-12 h-6 bg-gradient-to-r from-[#D1D5DB] to-[#FFFFFF] rounded-full flex items-center px-1 shrink-0">
+                      <div className="w-4 h-4 bg-[#000000] rounded-full ml-auto" />
                     </div>
                   </div>
 
@@ -466,7 +466,7 @@ export function SettingsView({
         <button
           type="button"
           onClick={onSyncAndReturn}
-          className="h-11 px-6 bg-gold text-[#07090e] rounded-xl font-bold text-xs shadow-[0_4px_16px_rgba(243,186,47,0.22)] hover:brightness-110 transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
+          className="h-11 px-6 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] rounded-xl font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] hover:brightness-95 transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
         >
           <Zap size={15} />
           Sincronizar e Ir ao Painel

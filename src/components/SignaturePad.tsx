@@ -206,8 +206,8 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSignatureChange, d
   return (
     <div className="flex flex-col gap-2 w-full" ref={containerRef}>
       <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
-          <PenTool size={13} className="text-amber-400" />
+        <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-200">
+          <PenTool size={13} className="text-[#E5E7EB]" />
           <span>Desenhe sua assinatura no quadro abaixo:</span>
         </div>
         {hasSignature && (
@@ -224,7 +224,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ onSignatureChange, d
         )}
       </div>
 
-      <div className="relative border-2 border-dashed border-slate-300 hover:border-amber-400 focus-within:border-amber-500 rounded-2xl bg-white shadow-inner overflow-hidden transition-all">
+      <div className="relative border-2 border-dashed border-zinc-400 hover:border-white focus-within:border-white rounded-2xl bg-white shadow-inner overflow-hidden transition-all">
         <canvas
           ref={canvasRef}
           onPointerDown={startDrawing}

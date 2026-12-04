@@ -51,7 +51,7 @@ export function TransactionsView({
         <div className="glass-card p-5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-zinc-400">Acumulado Entradas</span>
-            <div className="w-9 h-9 rounded-lg bg-gold/10 text-gold flex items-center justify-center border border-gold/25">
+            <div className="w-9 h-9 rounded-lg bg-white/[0.08] text-[#E5E7EB] flex items-center justify-center border border-white/[0.14]">
               <Wallet size={16} />
             </div>
           </div>
@@ -78,15 +78,15 @@ export function TransactionsView({
           </div>
         </div>
 
-        <div className="glass-card p-5 flex flex-col gap-3 border-gold/25">
+        <div className="glass-card p-5 flex flex-col gap-3 border-white/20">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gold/90">Total Transacionado</span>
-            <div className="w-9 h-9 rounded-lg bg-gold/10 text-gold flex items-center justify-center border border-gold/25">
+            <span className="text-xs font-medium text-[#E5E7EB]">Total Transacionado</span>
+            <div className="w-9 h-9 rounded-lg bg-white/[0.08] text-white flex items-center justify-center border border-white/[0.18]">
               <BadgeDollarSign size={16} />
             </div>
           </div>
           <div>
-            <strong className="text-2xl font-bold text-gold tracking-tight block tabular-figure">
+            <strong className="text-2xl font-bold text-white tracking-tight block tabular-figure">
               {money(totalConciliado)}
             </strong>
             <span className="text-[11px] text-zinc-400 block mt-1">Fluxo total conciliado no sistema</span>
@@ -105,7 +105,7 @@ export function TransactionsView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex bg-[#07090e] p-1 rounded-xl border border-white/[0.08]">
+            <div className="flex bg-[#000000] p-1 rounded-xl border border-[#23272F]">
               {(
                 [
                   { id: 'all', label: 'Todos' },
@@ -118,7 +118,7 @@ export function TransactionsView({
                   type="button"
                   onClick={() => setTxTypeFilter(t.id)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    txTypeFilter === t.id ? 'bg-gold text-[#07090e]' : 'text-zinc-400 hover:text-white'
+                    txTypeFilter === t.id ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {t.label}
@@ -187,7 +187,7 @@ export function TransactionsView({
                     <span
                       className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
                         tx.type === 'entrada'
-                          ? 'bg-gold/12 text-gold border border-gold/25'
+                          ? 'bg-white/[0.08] text-[#E5E7EB] border border-white/[0.15]'
                           : 'bg-emerald-500/12 text-emerald-400 border border-emerald-500/25'
                       }`}
                     >
@@ -211,7 +211,7 @@ export function TransactionsView({
                     <button
                       type="button"
                       onClick={() => onViewReceipt(tx)}
-                      className="h-9 rounded-lg bg-gold/12 border border-gold/25 text-gold text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="h-9 rounded-lg bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <FileText size={13} />
                       <span>Recibo PDF</span>
@@ -248,7 +248,7 @@ export function TransactionsView({
                         <span
                           className={`inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
                             tx.type === 'entrada'
-                              ? 'bg-gold/12 border border-gold/25 text-gold'
+                              ? 'bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB]'
                               : 'bg-emerald-500/12 border border-emerald-500/25 text-emerald-400'
                           }`}
                         >
@@ -279,7 +279,7 @@ export function TransactionsView({
                           <button
                             type="button"
                             onClick={() => onViewReceipt(tx)}
-                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-gold/10 hover:bg-gold/20 border border-gold/25 text-gold text-xs font-semibold transition-colors cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-[#E5E7EB] text-xs font-semibold transition-colors cursor-pointer"
                             title="Visualizar e Baixar Recibo PDF"
                           >
                             <FileText size={13} />

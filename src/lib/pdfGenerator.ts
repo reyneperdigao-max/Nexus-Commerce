@@ -69,7 +69,7 @@ export function createContractPDFDoc(
   // 1. Cabeçalho Institucional
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.setTextColor(180, 83, 9); // Amber 700
+  doc.setTextColor(24, 24, 27); // Zinc 900
   doc.text(companyName, left, y);
 
   doc.setFont('helvetica', 'bold');
@@ -113,7 +113,7 @@ export function createContractPDFDoc(
   const badgeText = isInterest ? `JUROS MENSAIS (${interestRate}% A.M.)` : 'PARCELAMENTO DIRETO';
   doc.setFontSize(8.8);
   if (isInterest) {
-    doc.setTextColor(146, 64, 14);
+    doc.setTextColor(39, 39, 42);
   } else {
     doc.setTextColor(3, 105, 161);
   }
@@ -393,7 +393,7 @@ export function createReceiptPDFDoc(
   // Header Box
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(217, 119, 6);
+  doc.setTextColor(24, 24, 27);
   doc.text(companyName, left, y);
 
   doc.setFontSize(8.5);
@@ -415,7 +415,7 @@ export function createReceiptPDFDoc(
   doc.text('Terminal de Operações Comerciais', left, y);
 
   y += 4;
-  doc.setDrawColor(255, 215, 0);
+  doc.setDrawColor(24, 24, 27);
   doc.setLineWidth(0.8);
   doc.line(left, y, right, y);
 
@@ -582,7 +582,7 @@ export function createClosingPDFDoc(
   // 1. Cabeçalho Institucional
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(180, 83, 9);
+  doc.setTextColor(24, 24, 27);
   doc.text(companyName, left, y);
 
   doc.setFont('helvetica', 'bold');
@@ -627,9 +627,9 @@ export function createClosingPDFDoc(
       label: 'FATURAMENTO REALIZADO',
       value: money(summary.faturamento),
       sub: 'Entradas + Parcelas',
-      border: [245, 158, 11] as [number, number, number],
-      bg: [255, 251, 235] as [number, number, number],
-      valColor: [180, 83, 9] as [number, number, number],
+      border: [113, 113, 122] as [number, number, number],
+      bg: [244, 244, 245] as [number, number, number],
+      valColor: [24, 24, 27] as [number, number, number],
     },
     {
       label: 'RETORNO DE CAPITAL',
@@ -1009,7 +1009,7 @@ export function buildContractHTML(sale: Sale, settings: Settings, installments?:
   const contractImei = (sale.productImei || '').trim();
 
   const modalidadeBadge = isInterest 
-    ? `<span style="display: inline-block; background-color: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">JUROS MENSAIS (${interestRate}% A.M.)</span>`
+    ? `<span style="display: inline-block; background-color: #f4f4f5; color: #18181b; border: 1px solid #d4d4d8; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">JUROS MENSAIS (${interestRate}% A.M.)</span>`
     : `<span style="display: inline-block; background-color: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">PARCELAMENTO DIRETO</span>`;
 
   return `
@@ -1020,7 +1020,7 @@ export function buildContractHTML(sale: Sale, settings: Settings, installments?:
         <div style="border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
-              <span style="font-size: 11px; font-weight: 900; color: #b45309; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
+              <span style="font-size: 11px; font-weight: 900; color: #18181b; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
               <h1 style="font-size: 16.5px; font-weight: 900; text-transform: uppercase; margin: 2px 0; color: #0f172a; letter-spacing: 0.2px;">
                 Contrato de Compra e Venda
               </h1>

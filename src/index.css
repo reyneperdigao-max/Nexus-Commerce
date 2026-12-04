@@ -2,18 +2,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg-main: #07090e;
-  --color-card: #0d111a;
-  --color-card-2: #131824;
-  --color-gold: #f3ba2f;
-  --color-gold-soft: rgba(243, 186, 47, 0.12);
+  --color-bg-main: #000000;
+  --color-card: #0e1014;
+  --color-card-2: #121418;
+  --color-silver: #e5e7eb;
+  --color-platinum: #d1d5db;
+  --color-metal-border: #23272f;
+  --color-silver-soft: rgba(255, 255, 255, 0.08);
   --color-green-neon: #10b981;
   --color-green-soft: rgba(16, 185, 129, 0.12);
   --color-blue-soft: rgba(59, 130, 246, 0.12);
   --color-purple-soft: rgba(168, 85, 247, 0.12);
   --color-red-soft: rgba(239, 68, 68, 0.12);
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-line-strong: rgba(255, 255, 255, 0.14);
+  --color-line: #23272f;
+  --color-line-strong: rgba(255, 255, 255, 0.16);
 
   --color-zinc-50: #fafafa;
   --color-zinc-100: #f4f4f5;
@@ -57,10 +59,10 @@
   }
 
   body {
-    @apply bg-[#07090e] text-zinc-100 font-sans antialiased selection:bg-gold/25 selection:text-gold;
+    @apply bg-[#000000] text-zinc-100 font-sans antialiased selection:bg-white/20 selection:text-white;
     background-image:
-      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(243, 186, 47, 0.06) 0%, rgba(7, 9, 14, 0) 70%),
-      radial-gradient(ellipse 55% 40% at 88% 12%, rgba(59, 130, 246, 0.035) 0%, rgba(7, 9, 14, 0) 65%);
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045) 0%, rgba(0, 0, 0, 0) 70%),
+      radial-gradient(ellipse 55% 40% at 88% 12%, rgba(209, 213, 219, 0.025) 0%, rgba(0, 0, 0, 0) 65%);
     background-attachment: fixed;
     overflow-x: clip;
     text-rendering: optimizeLegibility;
@@ -85,29 +87,29 @@
   }
 
   button:focus-visible, a:focus-visible {
-    outline: 2px solid rgba(243, 186, 47, 0.55);
+    outline: 2px solid rgba(229, 231, 235, 0.6);
     outline-offset: 2px;
   }
 }
 
 @layer components {
   .glass-card {
-    @apply bg-[#0d111a]/95 backdrop-blur-xl border border-white/[0.08] rounded-2xl overflow-hidden;
+    @apply bg-[#0E1014]/95 backdrop-blur-xl border border-[#23272F] rounded-2xl overflow-hidden;
     box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.045),
-      0 14px 36px -14px rgba(0, 0, 0, 0.7);
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+      0 14px 36px -14px rgba(0, 0, 0, 0.85);
   }
 
   .fintech-input {
-    @apply h-11 bg-[#07090e]/90 border border-white/[0.1] rounded-xl px-4 text-sm font-medium text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-gold/70 focus:bg-[#090c13];
+    @apply h-11 bg-[#000000]/90 border border-[#23272F] rounded-xl px-4 text-sm font-medium text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-[#D1D5DB]/70 focus:bg-[#0E1014];
   }
 
   .fintech-select {
-    @apply h-11 bg-[#07090e]/90 border border-white/[0.1] rounded-xl px-3.5 text-sm font-medium text-zinc-100 transition-colors focus:border-gold/70 cursor-pointer;
+    @apply h-11 bg-[#000000]/90 border border-[#23272F] rounded-xl px-3.5 text-sm font-medium text-zinc-100 transition-colors focus:border-[#D1D5DB]/70 cursor-pointer;
   }
 
-  .gold-glow {
-    box-shadow: 0 0 28px rgba(243, 186, 47, 0.16);
+  .silver-glow {
+    box-shadow: 0 0 28px rgba(255, 255, 255, 0.14);
   }
 
   .pill {

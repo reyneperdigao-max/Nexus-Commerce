@@ -141,22 +141,22 @@ export function LoginScreen() {
   const busy = isLoading || isGoogleLoading;
 
   return (
-    <div className="min-h-screen w-full bg-[#080a0f] text-zinc-100 flex flex-col justify-center items-center px-4 py-8 sm:py-12 relative overflow-hidden font-sans select-none">
+    <div className="min-h-screen w-full bg-[#000000] text-zinc-100 flex flex-col justify-center items-center px-4 py-8 sm:py-12 relative overflow-hidden font-sans select-none">
       {/* Subtle Architectural Backdrop */}
       <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
         <div
           className="absolute inset-0 opacity-60"
           style={{
-            backgroundImage: `radial-gradient(ellipse 65% 45% at 50% 15%, rgba(229, 184, 75, 0.1) 0%, transparent 65%), radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px)`,
+            backgroundImage: `radial-gradient(ellipse 65% 45% at 50% 15%, rgba(255, 255, 255, 0.06) 0%, transparent 65%), radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px)`,
             backgroundSize: '100% 100%, 32px 32px',
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#080a0f]/40 to-[#080a0f]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#000000]/40 to-[#000000]" />
       </div>
 
       {/* Main Content Container */}
       <div className="w-full max-w-[420px] mx-auto flex flex-col items-center z-10">
-        {/* Hexagonal Gold Emblem */}
+        {/* Hexagonal Metallic Silver Emblem */}
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -164,29 +164,36 @@ export function LoginScreen() {
           className="relative mb-4 flex items-center justify-center"
         >
           <div className="relative w-16 h-16 flex items-center justify-center">
-            <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_8px_24px_rgba(229,184,75,0.2)]">
+            <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_8px_24px_rgba(255,255,255,0.16)]">
+              <defs>
+                <linearGradient id="silverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FFFFFF" />
+                  <stop offset="50%" stopColor="#D1D5DB" />
+                  <stop offset="100%" stopColor="#6B7280" />
+                </linearGradient>
+                <radialGradient id="loginGloss" cx="35%" cy="28%" r="72%">
+                  <stop offset="0%" stopColor="#1B1F27" />
+                  <stop offset="55%" stopColor="#090B0E" />
+                  <stop offset="100%" stopColor="#000000" />
+                </radialGradient>
+              </defs>
               <polygon
                 points="50,3 93,26 93,74 50,97 7,74 7,26"
-                fill="#0e121b"
-                stroke="url(#goldGradient)"
-                strokeWidth="3"
+                fill="url(#loginGloss)"
+                stroke="url(#silverGradient)"
+                strokeWidth="3.2"
+                strokeLinejoin="round"
               />
               <polygon
                 points="50,10 86,30 86,70 50,90 14,70 14,30"
-                fill="#0a0d14"
-                stroke="rgba(229,184,75,0.25)"
+                fill="#000000"
+                stroke="rgba(255,255,255,0.18)"
                 strokeWidth="1"
+                strokeLinejoin="round"
               />
-              <defs>
-                <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#F5DC93" />
-                  <stop offset="50%" stopColor="#E5B84B" />
-                  <stop offset="100%" stopColor="#A67B1F" />
-                </linearGradient>
-              </defs>
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-br from-[#F5DC93] via-[#E5B84B] to-[#B88924] bg-clip-text text-transparent">
+              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E5E7EB] to-[#9CA3AF] bg-clip-text text-transparent">
                 NC
               </span>
             </div>
@@ -213,14 +220,14 @@ export function LoginScreen() {
         >
           {/* Mode Tabs (Login / Register) */}
           {mode !== 'reset' ? (
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#080a0f]/80 border border-white/[0.08]">
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#000000]/80 border border-[#23272F]">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => switchMode('login')}
                 className={`h-9 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-gold/15 text-gold border border-gold/30 shadow-sm'
+                    ? 'bg-white/[0.12] text-white border border-white/[0.22] shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                 }`}
               >
@@ -232,7 +239,7 @@ export function LoginScreen() {
                 onClick={() => switchMode('register')}
                 className={`h-9 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   mode === 'register'
-                    ? 'bg-gold/15 text-gold border border-gold/30 shadow-sm'
+                    ? 'bg-white/[0.12] text-white border border-white/[0.22] shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                 }`}
               >
@@ -245,12 +252,12 @@ export function LoginScreen() {
                 type="button"
                 disabled={busy}
                 onClick={() => switchMode('login')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-gold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
               >
                 <ArrowLeft size={14} />
                 <span>Voltar ao login</span>
               </button>
-              <span className="text-xs font-semibold text-gold">Recuperar Senha</span>
+              <span className="text-xs font-semibold text-[#E5E7EB]">Recuperar Senha</span>
             </div>
           )}
 
@@ -298,7 +305,7 @@ export function LoginScreen() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Seu nome completo"
-                    className="w-full h-11 bg-[#080a0f]/80 border border-white/[0.1] rounded-xl pl-10 pr-4 text-sm text-white placeholder:text-zinc-600 focus:border-gold/70 transition-colors"
+                    className="w-full h-11 bg-[#000000]/90 border border-[#23272F] rounded-xl pl-10 pr-4 text-sm text-white placeholder:text-zinc-600 focus:border-[#D1D5DB]/70 transition-colors"
                   />
                 </div>
               </div>
@@ -319,7 +326,7 @@ export function LoginScreen() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="seu@email.com"
-                  className="w-full h-11 bg-[#080a0f]/80 border border-white/[0.1] rounded-xl pl-10 pr-4 text-sm text-white placeholder:text-zinc-600 focus:border-gold/70 transition-colors"
+                  className="w-full h-11 bg-[#000000]/90 border border-[#23272F] rounded-xl pl-10 pr-4 text-sm text-white placeholder:text-zinc-600 focus:border-[#D1D5DB]/70 transition-colors"
                 />
               </div>
             </div>
@@ -336,7 +343,7 @@ export function LoginScreen() {
                       type="button"
                       disabled={busy}
                       onClick={() => switchMode('reset')}
-                      className="text-xs font-medium text-zinc-400 hover:text-gold transition-colors cursor-pointer"
+                      className="text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
                     >
                       Esqueceu a senha?
                     </button>
@@ -352,7 +359,7 @@ export function LoginScreen() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full h-11 bg-[#080a0f]/80 border border-white/[0.1] rounded-xl pl-10 pr-10 text-sm text-white placeholder:text-zinc-600 focus:border-gold/70 transition-colors tracking-wider"
+                    className="w-full h-11 bg-[#000000]/90 border border-[#23272F] rounded-xl pl-10 pr-10 text-sm text-white placeholder:text-zinc-600 focus:border-[#D1D5DB]/70 transition-colors tracking-wider"
                   />
                   <button
                     type="button"
@@ -382,7 +389,7 @@ export function LoginScreen() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repita a senha"
-                    className="w-full h-11 bg-[#080a0f]/80 border border-white/[0.1] rounded-xl pl-10 pr-4 text-sm text-white placeholder:text-zinc-600 focus:border-gold/70 transition-colors tracking-wider"
+                    className="w-full h-11 bg-[#000000]/90 border border-[#23272F] rounded-xl pl-10 pr-4 text-sm text-white placeholder:text-zinc-600 focus:border-[#D1D5DB]/70 transition-colors tracking-wider"
                   />
                 </div>
               </div>
@@ -392,11 +399,11 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-11 mt-1 rounded-xl bg-gradient-to-r from-[#d4a438] via-[#e5b84b] to-[#f0cb6e] hover:brightness-105 active:scale-[0.99] disabled:opacity-60 text-[#080a0f] font-bold text-sm transition-all duration-150 shadow-[0_6px_20px_rgba(229,184,75,0.22)] cursor-pointer flex items-center justify-center"
+              className="w-full h-11 mt-1 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 active:scale-[0.99] disabled:opacity-60 text-[#000000] font-bold text-sm transition-all duration-150 shadow-[0_6px_20px_rgba(255,255,255,0.16)] cursor-pointer flex items-center justify-center"
             >
               {isLoading ? (
                 <span className="flex items-center gap-2">
-                  <span className="w-4 h-4 border-2 border-[#080a0f] border-t-transparent rounded-full animate-spin" />
+                  <span className="w-4 h-4 border-2 border-[#000000] border-t-transparent rounded-full animate-spin" />
                   {mode === 'register'
                     ? 'Criando conta...'
                     : mode === 'reset'
@@ -425,10 +432,10 @@ export function LoginScreen() {
             type="button"
             disabled={busy}
             onClick={handleGoogleLogin}
-            className="w-full h-11 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] hover:border-gold/40 active:scale-[0.99] disabled:opacity-60 transition-all flex items-center justify-center gap-3 cursor-pointer text-sm font-medium text-zinc-100"
+            className="w-full h-11 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] hover:border-white/[0.3] active:scale-[0.99] disabled:opacity-60 transition-all flex items-center justify-center gap-3 cursor-pointer text-sm font-medium text-zinc-100"
           >
             {isGoogleLoading ? (
-              <span className="w-4 h-4 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path

@@ -172,7 +172,7 @@ export function SalesView({
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="p-5 sm:p-8 glass-card max-w-4xl mx-auto w-full border-gold/25"
+        className="p-5 sm:p-8 glass-card max-w-4xl mx-auto w-full border-[#23272F]"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-6 border-b border-white/[0.08]">
           <div>
@@ -339,13 +339,13 @@ export function SalesView({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-gold/90">Vendedor no Contrato</label>
+              <label className="text-xs font-medium text-[#E5E7EB]">Vendedor no Contrato</label>
               <input
                 name="sellerName"
                 required
                 defaultValue={currentSeller}
                 placeholder="Nome do operador / vendedor"
-                className="fintech-input text-gold font-semibold"
+                className="fintech-input text-white font-semibold"
               />
             </div>
 
@@ -433,7 +433,7 @@ export function SalesView({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-gold">Preço Final (R$)</label>
+              <label className="text-xs font-medium text-[#E5E7EB]">Preço Final (R$)</label>
               <input
                 name="manualSalePrice"
                 type="number"
@@ -442,7 +442,7 @@ export function SalesView({
                 value={saleFormSalePrice}
                 onChange={(e) => setSaleFormSalePrice(e.target.value)}
                 placeholder="0,00"
-                className="fintech-input border-gold/40 text-gold font-bold tabular-figure"
+                className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
               />
             </div>
             <div className="flex flex-col gap-1.5">
@@ -504,7 +504,7 @@ export function SalesView({
 
             {isInterestOnlyForm && (
               <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
-                <label className="text-xs font-medium text-gold">Taxa de Juros Mensal (%)</label>
+                <label className="text-xs font-medium text-[#E5E7EB]">Taxa de Juros Mensal (%)</label>
                 <input
                   name="interestRate"
                   type="number"
@@ -513,7 +513,7 @@ export function SalesView({
                   value={interestRateForm}
                   onChange={(e) => setInterestRateForm(e.target.value)}
                   placeholder="5.00"
-                  className="fintech-input border-gold/30 text-gold font-bold tabular-figure max-w-xs"
+                  className="fintech-input border-white/[0.2] text-white font-bold tabular-figure max-w-xs"
                 />
                 <span className="text-xs text-zinc-400">
                   As parcelas serão equivalentes aos juros mensais sobre o saldo, mantendo o principal ativo para amortização.
@@ -535,7 +535,7 @@ export function SalesView({
             </button>
             <button
               type="submit"
-              className="flex-1 h-12 bg-gold text-[#07090e] rounded-xl font-bold text-xs sm:text-sm shadow-[0_8px_24px_rgba(243,186,47,0.25)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer"
+              className="flex-1 h-12 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] rounded-xl font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(255,255,255,0.14)] hover:brightness-95 active:scale-[0.99] transition-all cursor-pointer"
             >
               {saleToEdit ? 'Salvar Alterações no Contrato' : 'Confirmar Venda e Emitir Contrato'}
             </button>
@@ -571,7 +571,7 @@ export function SalesView({
             onClick={onQuickAdvance}
             className="h-10 px-3.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <Zap size={15} className="text-gold" />
+            <Zap size={15} className="text-[#E5E7EB]" />
             <span>Antecipar</span>
           </button>
 
@@ -590,7 +590,7 @@ export function SalesView({
               setShowSaleForm(true);
               setSaleToEdit(null);
             }}
-            className="h-10 px-4 sm:px-5 bg-gold hover:brightness-110 text-[#07090e] transition-all rounded-xl font-bold text-xs flex items-center gap-2 shadow-[0_4px_14px_rgba(243,186,47,0.22)] shrink-0 cursor-pointer ml-auto sm:ml-0"
+            className="h-10 px-4 sm:px-5 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] transition-all rounded-xl font-bold text-xs flex items-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.14)] shrink-0 cursor-pointer ml-auto sm:ml-0"
           >
             <ShoppingBag size={15} strokeWidth={2.5} />
             <span>Nova Operação</span>
@@ -600,12 +600,12 @@ export function SalesView({
 
       {/* Filtros & Busca */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-        <div className="flex flex-wrap bg-[#0d111a] border border-white/[0.08] rounded-xl p-1 gap-1 w-full md:w-auto">
+        <div className="flex flex-wrap bg-[#0E1014] border border-[#23272F] rounded-xl p-1 gap-1 w-full md:w-auto">
           <button
             type="button"
             onClick={() => setFilterStatus('Todos')}
             className={`flex-1 sm:flex-initial h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              filterStatus === 'Todos' ? 'bg-gold text-[#07090e]' : 'text-zinc-400 hover:text-white'
+              filterStatus === 'Todos' ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]' : 'text-zinc-400 hover:text-white'
             }`}
           >
             Ativos ({activeCount})
@@ -659,7 +659,7 @@ export function SalesView({
                 ? 'bg-red-500/15 text-red-400 border border-red-500/25'
                 : filterStatus === 'Hoje'
                   ? 'bg-purple-500/15 text-purple-300 border border-purple-500/25'
-                  : 'bg-gold/12 text-gold border border-gold/25'
+                  : 'bg-white/[0.08] text-[#E5E7EB] border border-white/[0.15]'
             }`}
           >
             {filterStatus === 'Atrasados' ? (
@@ -715,7 +715,7 @@ export function SalesView({
                       className="flex items-start justify-between gap-3 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-gold/12 border border-gold/25 text-gold flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center font-bold text-sm shrink-0">
                           {sale.client.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
@@ -730,7 +730,7 @@ export function SalesView({
                             <ShieldCheck size={11} /> Assinado
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-500/12 px-2 py-0.5 rounded-md border border-amber-500/25">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#9CA3AF] bg-white/[0.06] px-2 py-0.5 rounded-md border border-[#23272F]">
                             <PenTool size={10} /> Pendente
                           </span>
                         )}
@@ -759,7 +759,7 @@ export function SalesView({
                     </div>
 
                     <div className="h-1.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
-                      <div className="h-full bg-gold transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+                      <div className="h-full bg-gradient-to-r from-[#D1D5DB] to-[#FFFFFF] transition-all duration-300" style={{ width: `${progressPercent}%` }} />
                     </div>
 
                     {/* Ações Mobile */}
@@ -769,7 +769,7 @@ export function SalesView({
                         onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
                         className={`flex-1 h-9 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer ${
                           isExpanded
-                            ? 'bg-gold text-[#07090e] border-gold'
+                            ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
                             : 'bg-white/[0.04] text-zinc-200 border-white/[0.1]'
                         }`}
                       >
@@ -782,7 +782,7 @@ export function SalesView({
                         <button
                           type="button"
                           onClick={() => onOpenAdvanceModal(sale)}
-                          className="h-9 px-3 rounded-lg border border-gold/30 bg-gold/10 text-gold text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                          className="h-9 px-3 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] text-xs font-semibold flex items-center gap-1 cursor-pointer"
                         >
                           <Zap size={13} />
                           <span>Antecipar</span>
@@ -792,7 +792,7 @@ export function SalesView({
                       <button
                         type="button"
                         onClick={() => onOpenShareSignModal(sale)}
-                        className="h-9 w-9 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 grid place-items-center cursor-pointer"
+                        className="h-9 w-9 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] grid place-items-center cursor-pointer"
                         title="Link de Assinatura"
                       >
                         <PenTool size={14} />
@@ -820,7 +820,7 @@ export function SalesView({
 
                   {/* Parcelas Expandidas (Mobile Touch-Friendly) */}
                   {isExpanded && (
-                    <div className="border-t border-white/[0.08] bg-[#07090e]/70 p-4 flex flex-col gap-3">
+                    <div className="border-t border-white/[0.08] bg-[#000000]/80 p-4 flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-zinc-300">Cronograma de Parcelas</span>
                         <button
@@ -903,7 +903,7 @@ export function SalesView({
                                       <button
                                         type="button"
                                         onClick={() => onPayInstallment(inst)}
-                                        className="h-9 px-3 rounded-lg bg-gold text-[#07090e] text-xs font-bold cursor-pointer"
+                                        className="h-9 px-3 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold cursor-pointer"
                                       >
                                         Quitar
                                       </button>
@@ -953,7 +953,7 @@ export function SalesView({
                             onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/20 text-gold flex items-center justify-center font-bold text-sm shrink-0">
+                              <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center font-bold text-sm shrink-0">
                                 {sale.client.charAt(0).toUpperCase()}
                               </div>
                               <div className="min-w-0">
@@ -966,7 +966,7 @@ export function SalesView({
                                       <ShieldCheck size={10} /> Assinado
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] bg-white/[0.06] px-2 py-0.5 rounded-md border border-[#23272F]">
                                       <PenTool size={9} /> Pendente
                                     </span>
                                   )}
@@ -996,7 +996,7 @@ export function SalesView({
                               {money(sale.total)}
                             </strong>
                             {sale.isInterestOnly ? (
-                              <span className="inline-block px-2 py-0.5 rounded bg-gold/15 text-gold text-[10px] font-semibold mt-0.5 tabular-figure">
+                              <span className="inline-block px-2 py-0.5 rounded bg-white/[0.08] text-[#E5E7EB] border border-white/[0.12] text-[10px] font-semibold mt-0.5 tabular-figure">
                                 Juros {sale.interestRate}% a.m.
                               </span>
                             ) : (
@@ -1029,7 +1029,7 @@ export function SalesView({
                               </div>
                               <div className="h-1.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
                                 <div
-                                  className="h-full bg-gold transition-all duration-300"
+                                  className="h-full bg-gradient-to-r from-[#D1D5DB] to-[#FFFFFF] transition-all duration-300"
                                   style={{ width: `${progressPercent}%` }}
                                 />
                               </div>
@@ -1043,7 +1043,7 @@ export function SalesView({
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
                                 sale.status === 'Ativa'
-                                  ? 'bg-gold/10 text-gold border-gold/25'
+                                  ? 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.15]'
                                   : 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25'
                               }`}
                             >
@@ -1058,7 +1058,7 @@ export function SalesView({
                                 onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
                                 className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer shrink-0 ${
                                   isExpanded
-                                    ? 'bg-gold text-[#07090e] border-gold'
+                                    ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
                                     : 'border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:border-white/[0.2]'
                                 }`}
                                 title={isExpanded ? 'Ocultar Parcelas' : 'Receber / Ver Parcelas'}
@@ -1075,7 +1075,7 @@ export function SalesView({
                                 <button
                                   type="button"
                                   onClick={() => onOpenAdvanceModal(sale)}
-                                  className="h-8 px-2.5 rounded-lg border border-gold/30 bg-gold/10 hover:bg-gold hover:text-[#07090e] text-gold text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                                  className="h-8 px-2.5 rounded-lg border border-white/[0.18] bg-white/[0.08] hover:bg-white hover:text-[#000000] text-[#E5E7EB] text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                                   title="Antecipar Parcelas com Desconto"
                                 >
                                   <Zap size={12} />
@@ -1094,7 +1094,7 @@ export function SalesView({
                                       onShowToast('Não há parcelas pendentes para amortizar nesta venda.', 'error');
                                     }
                                   }}
-                                  className="h-8 w-8 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-gold hover:text-[#07090e] transition-colors grid place-items-center cursor-pointer"
+                                  className="h-8 w-8 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] hover:bg-white hover:text-[#000000] transition-colors grid place-items-center cursor-pointer"
                                   title="Amortizar Valor"
                                 >
                                   <Minus size={13} />
@@ -1104,7 +1104,7 @@ export function SalesView({
                               <button
                                 type="button"
                                 onClick={() => onOpenShareSignModal(sale)}
-                                className="h-8 w-8 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500 hover:text-[#07090e] transition-colors grid place-items-center cursor-pointer"
+                                className="h-8 w-8 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] hover:bg-white hover:text-[#000000] transition-colors grid place-items-center cursor-pointer"
                                 title="Link de Assinatura Eletrônica"
                               >
                                 <PenTool size={13} />
@@ -1124,7 +1124,7 @@ export function SalesView({
                               <button
                                 type="button"
                                 onClick={() => onViewContract(sale)}
-                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-gold hover:border-gold/40 transition-colors grid place-items-center cursor-pointer"
+                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer"
                                 title="Ver Contrato"
                               >
                                 <FileText size={13} />
@@ -1156,7 +1156,7 @@ export function SalesView({
                                 className={`h-8 w-8 rounded-lg border transition-colors grid place-items-center ${
                                   isSigned
                                     ? 'border-white/[0.05] text-zinc-600 bg-white/[0.01] cursor-not-allowed'
-                                    : 'border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-gold hover:border-gold/40 cursor-pointer'
+                                    : 'border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 cursor-pointer'
                                 }`}
                                 title={isSigned ? 'Contrato Selado Digitalmente' : 'Editar Contrato'}
                               >
@@ -1176,7 +1176,7 @@ export function SalesView({
                         </tr>
 
                         {isExpanded && (
-                          <tr className="bg-[#07090e]/85 border-b border-white/[0.08]">
+                          <tr className="bg-[#000000]/85 border-b border-white/[0.08]">
                             <td colSpan={7} className="p-6">
                               <div className="flex flex-col gap-4 animate-view-enter">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1184,7 +1184,7 @@ export function SalesView({
                                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                                       <span>Cronograma de Liquidação</span>
                                       {sInstallments.some((i) => i.status === 'Pendente') && (
-                                        <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[11px] font-semibold border border-amber-500/25 tabular-figure">
+                                        <span className="px-2 py-0.5 rounded-md bg-white/[0.08] text-[#D1D5DB] text-[11px] font-semibold border border-white/[0.15] tabular-figure">
                                           {sInstallments.filter((i) => i.status === 'Pendente').length} pendente(s)
                                         </span>
                                       )}
@@ -1207,7 +1207,7 @@ export function SalesView({
                                       <button
                                         type="button"
                                         onClick={() => onOpenAdvanceModal(sale)}
-                                        className="h-9 px-3.5 bg-gold/15 hover:bg-gold hover:text-[#07090e] border border-gold/35 text-gold rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                                        className="h-9 px-3.5 bg-white/[0.08] hover:bg-white hover:text-[#000000] border border-white/[0.18] text-[#E5E7EB] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                                       >
                                         <Zap size={14} />
                                         <span>Antecipar Parcelas</span>
@@ -1259,7 +1259,7 @@ export function SalesView({
                                                 <button
                                                   type="button"
                                                   onClick={() => onEditDueDate(inst)}
-                                                  className="w-6 h-6 rounded-md bg-white/[0.04] hover:bg-gold/15 border border-white/[0.08] hover:border-gold/35 text-zinc-400 hover:text-gold grid place-items-center transition-colors cursor-pointer"
+                                                  className="w-6 h-6 rounded-md bg-white/[0.04] hover:bg-white/[0.12] border border-white/[0.08] hover:border-white/[0.25] text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer"
                                                   title="Alterar prazo de vencimento"
                                                 >
                                                   <Calendar size={11} />
@@ -1277,7 +1277,7 @@ export function SalesView({
                                               <button
                                                 type="button"
                                                 onClick={() => onEditDueDate(inst)}
-                                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-gold transition-colors cursor-pointer tabular-figure"
+                                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-white transition-colors cursor-pointer tabular-figure"
                                                 title="Clique para alterar o prazo de vencimento"
                                               >
                                                 <span>{formatLocalDateBR(inst.dueDate)}</span>
@@ -1299,7 +1299,7 @@ export function SalesView({
                                               <button
                                                 type="button"
                                                 onClick={() => onPayInstallment(inst)}
-                                                className="h-8 rounded-lg bg-gold hover:brightness-110 text-[#07090e] text-[11px] font-bold cursor-pointer transition-all"
+                                                className="h-8 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] text-[11px] font-bold cursor-pointer transition-all"
                                               >
                                                 Quitar
                                               </button>

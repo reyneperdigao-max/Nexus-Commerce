@@ -1121,8 +1121,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
   if (!authReady) {
     return (
-      <div className="min-h-screen w-full bg-[#07090e] flex flex-col items-center justify-center gap-4 text-zinc-300">
-        <div className="w-10 h-10 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen w-full bg-[#000000] flex flex-col items-center justify-center gap-4 text-zinc-300">
+        <div className="w-10 h-10 border-2 border-white border-t-transparent rounded-full animate-spin" />
         <span className="text-xs font-medium text-zinc-400 tracking-wide">Verificando sessão segura...</span>
       </div>
     );
@@ -1171,8 +1171,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
       <main className="flex-1 flex flex-col min-w-0">
         {isInitialLoading && (
-          <div className="fixed top-0 left-0 w-full h-[2px] bg-gold/20 z-50 overflow-hidden pointer-events-none">
-            <div className="h-full bg-gold w-1/3 animate-[pulse_1s_ease-in-out_infinite] shadow-[0_0_8px_#f3ba2f]" />
+          <div className="fixed top-0 left-0 w-full h-[2px] bg-white/15 z-50 overflow-hidden pointer-events-none">
+            <div className="h-full bg-white w-1/3 animate-[pulse_1s_ease-in-out_infinite] shadow-[0_0_8px_#FFFFFF]" />
           </div>
         )}
 
@@ -1189,8 +1189,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
         <div className="p-4 pb-24 sm:p-6 lg:p-8 flex-1 w-full max-w-[1600px] mx-auto overflow-x-clip">
           {migrationState.status === 'migrating' && (
-            <div className="mb-6 p-4 rounded-2xl bg-gold/10 border border-gold/30 flex items-center gap-3 text-xs text-zinc-200">
-              <div className="w-4 h-4 border-2 border-gold border-t-transparent rounded-full animate-spin shrink-0" />
+            <div className="mb-6 p-4 rounded-2xl bg-[#0E1014] border border-[#23272F] flex items-center gap-3 text-xs text-zinc-200">
+              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0" />
               <span>
                 Vinculando e migrando seus registros anteriores exclusivamente para{' '}
                 <strong>{currentUser?.email}</strong>...
@@ -1199,9 +1199,9 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
           )}
 
           {migrationState.status === 'needs_verification' && (
-            <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-[#0d111a] border border-gold/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg">
+            <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-[#0E1014] border border-[#23272F] flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-gold/15 border border-gold/30 text-gold flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center shrink-0 mt-0.5">
                   <ShieldCheck size={18} />
                 </div>
                 <div className="space-y-1">
@@ -1263,7 +1263,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                       setMigrationActionBusy(false);
                     }
                   }}
-                  className="h-9 px-4 rounded-xl bg-gold text-[#07090e] text-xs font-bold hover:brightness-105 transition-all cursor-pointer disabled:opacity-50"
+                  className="h-9 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold hover:brightness-95 transition-all cursor-pointer disabled:opacity-50"
                 >
                   {migrationActionBusy ? 'Verificando...' : 'Importar Dados Agora'}
                 </button>
@@ -1313,7 +1313,6 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                       setFilterStatus(filter as any);
                     }
                   }}
-                  onNewSale={handleOpenNewSale}
                   onViewContract={(sale) => setSelectedSaleForContract(sale)}
                   onEditSale={(sale) => {
                     setSaleToEdit(sale);

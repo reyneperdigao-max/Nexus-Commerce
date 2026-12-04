@@ -50,7 +50,7 @@ export function Sidebar({
   const renderContent = (isDrawer = false) => {
     const isCollapsed = collapsed && !isDrawer;
     return (
-      <div className="flex flex-col h-full bg-[#090c13]/95 backdrop-blur-2xl border-r border-white/[0.08] p-4 sm:p-5 overflow-hidden select-none">
+      <div className="flex flex-col h-full bg-[#0E1014]/95 backdrop-blur-2xl border-r border-[#23272F] p-4 sm:p-5 overflow-hidden select-none">
         <div className="flex items-center justify-between mb-6 px-1 pt-0.5">
           <Logo showText={!isCollapsed} />
           {isDrawer && (
@@ -85,14 +85,14 @@ export function Sidebar({
                     }}
                     className={`flex items-center h-11 rounded-xl transition-colors duration-150 relative group cursor-pointer ${
                       isActive
-                        ? 'bg-gold/[0.12] text-gold border border-gold/25 font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
+                        ? 'bg-white/[0.1] text-white border border-white/[0.18] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent font-medium'
                     } ${isCollapsed ? 'justify-center px-2' : 'px-3.5 gap-3'}`}
                   >
                     <item.icon
                       size={18}
                       className={`shrink-0 transition-colors duration-150 ${
-                        isActive ? 'text-gold' : 'text-zinc-500 group-hover:text-zinc-200'
+                        isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-200'
                       }`}
                     />
                     {!isCollapsed && (
@@ -103,7 +103,7 @@ export function Sidebar({
                     {isActive && !isCollapsed && (
                       <motion.div
                         layoutId="active-sidebar-pill"
-                        className="absolute left-0 w-[3px] h-5 bg-gold rounded-r-full"
+                        className="absolute left-0 w-[3px] h-5 bg-white rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.45)]"
                       />
                     )}
                   </button>
@@ -113,7 +113,7 @@ export function Sidebar({
           ))}
         </nav>
 
-        <div className="mt-auto flex flex-col gap-2.5 border-t border-white/[0.08] pt-4">
+        <div className="mt-auto flex flex-col gap-2.5 border-t border-[#23272F] pt-4">
           {/* User Card */}
           <button
             type="button"
@@ -121,12 +121,12 @@ export function Sidebar({
               setActiveView('settings');
               setIsMobileOpen(false);
             }}
-            className={`flex items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] transition-colors text-left cursor-pointer ${
+            className={`flex items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-[#23272F] transition-colors text-left cursor-pointer ${
               isCollapsed ? 'justify-center p-2' : 'px-3 py-2.5'
             }`}
             title="Configurar perfil do operador"
           >
-            <div className="w-9 h-9 rounded-lg bg-gold/15 border border-gold/30 text-gold flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-white/[0.08] border border-[#23272F] text-[#E5E7EB] flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
               {settings.profilePhoto ? (
                 <img src={settings.profilePhoto} alt={settings.userName || 'Operador'} className="w-full h-full object-cover" />
               ) : (

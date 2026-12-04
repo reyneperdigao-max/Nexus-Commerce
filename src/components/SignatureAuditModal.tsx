@@ -113,9 +113,9 @@ export const SignatureAuditModal: React.FC<SignatureAuditModalProps> = ({
               </span>
             </div>
             {!sigImg && onResetSignature && (
-              <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
-                <div className="flex items-start gap-2 text-amber-900">
-                  <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
+              <div className="mt-3 p-3 rounded-xl bg-zinc-100 border border-zinc-300 flex items-center justify-between gap-2">
+                <div className="flex items-start gap-2 text-zinc-900">
+                  <AlertTriangle size={15} className="text-zinc-700 shrink-0 mt-0.5" />
                   <span className="text-[11px] font-semibold leading-snug">
                     Traço da assinatura não encontrado. Libere o contrato para o cliente assinar novamente.
                   </span>
@@ -129,7 +129,7 @@ export const SignatureAuditModal: React.FC<SignatureAuditModalProps> = ({
             {/* Timestamp */}
             <div className="border border-slate-200 rounded-xl p-3 bg-white">
               <div className="flex items-center gap-1.5 text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-1">
-                <Calendar size={13} className="text-amber-600" />
+                <Calendar size={13} className="text-zinc-700" />
                 <span>Data e Hora Exatas</span>
               </div>
               <p className="font-bold text-slate-900 text-xs">
@@ -211,7 +211,7 @@ export const SignatureAuditModal: React.FC<SignatureAuditModalProps> = ({
               <button
                 type="button"
                 onClick={() => onResetSignature(sale)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-zinc-900 border border-zinc-300 font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
                 title="Remover assinatura atual e liberar nova assinatura"
               >
                 <RotateCcw size={13} />

@@ -293,7 +293,7 @@ export function AppModals(props: AppModalsProps) {
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="relative glass-card w-full max-w-lg p-5 sm:p-7 bg-[#0d111a] max-h-[90vh] overflow-y-auto custom-scrollbar"
+            className="relative glass-card w-full max-w-lg p-5 sm:p-7 bg-[#0E1014] max-h-[90vh] overflow-y-auto custom-scrollbar"
           >
             <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/[0.08]">
               <div>
@@ -391,8 +391,8 @@ export function AppModals(props: AppModalsProps) {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-medium text-zinc-300">Imagem do Produto</label>
-                  <div className="relative h-11 border border-white/[0.1] rounded-xl flex items-center justify-center gap-2 text-xs font-medium text-zinc-300 overflow-hidden bg-[#07090e] hover:border-gold/40 transition-colors">
-                    <ImageIcon size={16} className="text-gold" />
+                  <div className="relative h-11 border border-[#23272F] rounded-xl flex items-center justify-center gap-2 text-xs font-medium text-zinc-300 overflow-hidden bg-[#000000] hover:border-white/[0.25] transition-colors">
+                    <ImageIcon size={16} className="text-[#E5E7EB]" />
                     <span>{previewPhoto || productToEdit?.photo ? 'Foto selecionada' : 'Enviar Imagem'}</span>
                     <input
                       type="file"
@@ -440,7 +440,7 @@ export function AppModals(props: AppModalsProps) {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-gold">Valor Venda (R$) *</label>
+                  <label className="text-xs font-medium text-[#E5E7EB]">Valor Venda (R$) *</label>
                   <input
                     name="sale"
                     type="number"
@@ -448,7 +448,7 @@ export function AppModals(props: AppModalsProps) {
                     required
                     defaultValue={productToEdit?.sale || ''}
                     placeholder="0,00"
-                    className="fintech-input text-gold font-bold tabular-figure"
+                    className="fintech-input text-white font-bold tabular-figure"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -478,7 +478,7 @@ export function AppModals(props: AppModalsProps) {
                 </button>
                 <button
                   type="submit"
-                  className="h-11 rounded-xl bg-gold hover:brightness-110 text-[#07090e] font-bold text-xs shadow-[0_4px_14px_rgba(243,186,47,0.22)] cursor-pointer"
+                  className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer"
                 >
                   {productToEdit ? 'Salvar Alterações' : 'Cadastrar Produto'}
                 </button>
@@ -526,7 +526,7 @@ export function AppModals(props: AppModalsProps) {
               >
                 <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200 -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 p-3 sm:px-6 flex flex-wrap items-center justify-between gap-2.5 no-print shadow-sm mb-4">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-black text-gold flex items-center justify-center font-black">
+                    <div className="w-8 h-8 rounded-xl bg-black text-white flex items-center justify-center font-black">
                       <FileText size={16} />
                     </div>
                     <div>
@@ -548,7 +548,7 @@ export function AppModals(props: AppModalsProps) {
                     <button
                       onClick={() => onDownloadContract(activeContractSale)}
                       disabled={isContractGenerating}
-                      className="h-9 px-3.5 rounded-xl bg-black text-gold hover:bg-gold hover:text-black transition-all flex items-center gap-2 text-xs font-black uppercase tracking-wider shadow-md active:scale-95 cursor-pointer disabled:opacity-50"
+                      className="h-9 px-3.5 rounded-xl bg-black text-white hover:bg-zinc-800 transition-all flex items-center gap-2 text-xs font-black uppercase tracking-wider shadow-md active:scale-95 cursor-pointer disabled:opacity-50"
                       title="Baixar Arquivo PDF (1 Página A4)"
                     >
                       <Download size={14} />
@@ -557,7 +557,7 @@ export function AppModals(props: AppModalsProps) {
 
                     <button
                       onClick={() => setShareSignModalSale(activeContractSale)}
-                      className="h-9 px-3 rounded-xl bg-amber-500 text-black hover:bg-amber-400 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
+                      className="h-9 px-3 rounded-xl bg-zinc-200 text-black hover:bg-zinc-300 border border-zinc-300 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
                       title="Link de Assinatura Eletrônica"
                     >
                       <Link2 size={14} />
@@ -577,7 +577,7 @@ export function AppModals(props: AppModalsProps) {
 
                         <button
                           onClick={() => handleRequestResetSignature(activeContractSale)}
-                          className="h-9 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 hover:bg-amber-500 hover:text-black transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
+                          className="h-9 px-3 rounded-xl bg-zinc-100 border border-zinc-300 text-zinc-900 hover:bg-zinc-900 hover:text-white transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
                           title="Remover assinatura atual e liberar para o cliente assinar novamente"
                         >
                           <RotateCcw size={14} />
@@ -628,7 +628,7 @@ export function AppModals(props: AppModalsProps) {
                       className={`h-9 px-3 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95 ${
                         isContractSigned
                           ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
-                          : 'bg-amber-500/10 border-amber-500/40 text-amber-800 hover:bg-amber-500 hover:text-black cursor-pointer'
+                          : 'bg-zinc-100 border-zinc-300 text-zinc-900 hover:bg-zinc-900 hover:text-white cursor-pointer'
                       }`}
                       title={
                         isContractSigned ? 'Contrato assinado digitalmente (edição bloqueada)' : 'Editar este contrato'
@@ -697,7 +697,7 @@ export function AppModals(props: AppModalsProps) {
                       <div className="max-w-[720px] mx-auto flex flex-col gap-3.5 leading-normal">
                         <div className="border-b-2 border-slate-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                           <div>
-                            <span className="text-[9.5px] font-black uppercase text-amber-700 tracking-widest block">
+                            <span className="text-[9.5px] font-black uppercase text-zinc-900 tracking-widest block">
                               {company}
                             </span>
                             <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900">
@@ -723,7 +723,7 @@ export function AppModals(props: AppModalsProps) {
                               📋 Quadro-Resumo da Transação
                             </span>
                             {isInterest ? (
-                              <span className="px-2 py-0.5 bg-amber-100 border border-amber-300 text-amber-900 text-[8.5px] font-black uppercase rounded-full">
+                              <span className="px-2 py-0.5 bg-zinc-100 border border-zinc-300 text-zinc-900 text-[8.5px] font-black uppercase rounded-full">
                                 Juros Mensais ({interestRate}% a.m.)
                               </span>
                             ) : (
@@ -996,7 +996,7 @@ export function AppModals(props: AppModalsProps) {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="relative bg-white w-full max-w-2xl p-5 sm:p-8 text-zinc-950 font-sans border-t-8 border-gold rounded-3xl shadow-2xl flex flex-col gap-5 max-h-[90vh] overflow-y-auto"
+                className="relative bg-white w-full max-w-2xl p-5 sm:p-8 text-zinc-950 font-sans border-t-8 border-zinc-900 rounded-3xl shadow-2xl flex flex-col gap-5 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex flex-wrap gap-3 items-center justify-between pb-4 border-b border-zinc-100 no-print">
                   <span className="text-[10px] text-zinc-400 font-extrabold uppercase tracking-widest">
@@ -1012,7 +1012,7 @@ export function AppModals(props: AppModalsProps) {
                     </button>
                     <button
                       onClick={onShareReceipt}
-                      className="h-9 px-3.5 rounded-xl bg-gold text-black flex items-center gap-1.5 hover:brightness-105 transition-all text-xs font-bold shadow cursor-pointer"
+                      className="h-9 px-3.5 rounded-xl bg-zinc-200 text-black flex items-center gap-1.5 hover:bg-zinc-300 transition-all text-xs font-bold shadow cursor-pointer"
                     >
                       <Share2 size={14} />
                       <span>Compartilhar</span>
@@ -1032,7 +1032,7 @@ export function AppModals(props: AppModalsProps) {
                 >
                   <div className="flex flex-col sm:flex-row justify-between items-start gap-4 pb-5 border-b border-zinc-200">
                     <div className="flex flex-col gap-1">
-                      <span className="text-xs uppercase font-extrabold tracking-widest text-amber-600">
+                      <span className="text-xs uppercase font-extrabold tracking-widest text-zinc-900">
                         {settings.companyName || 'NEXUS COMMERCE'}
                       </span>
                       <h2 className="text-xl font-black text-zinc-900 tracking-tight">COMPROVANTE DE RECEBIMENTO</h2>
@@ -1179,7 +1179,7 @@ export function AppModals(props: AppModalsProps) {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 16 }}
-                className="relative w-full max-w-[440px] glass-card p-6 sm:p-7 bg-[#0d111a] border-gold/25 shadow-2xl overflow-hidden"
+                className="relative w-full max-w-[440px] glass-card p-6 sm:p-7 bg-[#0E1014] border-[#23272F] shadow-2xl overflow-hidden"
               >
                 <button
                   type="button"
@@ -1200,7 +1200,7 @@ export function AppModals(props: AppModalsProps) {
                 </div>
 
                 {isInterestOnly && (
-                  <div className="grid grid-cols-2 bg-[#07090e] border border-white/[0.08] rounded-xl p-1 mb-5 gap-1">
+                  <div className="grid grid-cols-2 bg-[#000000] border border-[#23272F] rounded-xl p-1 mb-5 gap-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -1208,7 +1208,7 @@ export function AppModals(props: AppModalsProps) {
                         setAmortizationAmount('');
                       }}
                       className={`py-2.5 text-center rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        paymentType === 'interest' ? 'bg-gold text-[#07090e]' : 'text-zinc-400 hover:text-zinc-200'
+                        paymentType === 'interest' ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]' : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
                       Juros (Renovar 30d)
@@ -1221,7 +1221,7 @@ export function AppModals(props: AppModalsProps) {
                       }}
                       className={`py-2.5 text-center rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         paymentType === 'amortization'
-                          ? 'bg-gold text-[#07090e]'
+                          ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]'
                           : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
@@ -1230,7 +1230,7 @@ export function AppModals(props: AppModalsProps) {
                   </div>
                 )}
 
-                <div className="p-5 bg-[#07090e]/80 rounded-2xl border border-white/[0.08] text-center mb-5">
+                <div className="p-5 bg-[#000000]/80 rounded-2xl border border-[#23272F] text-center mb-5">
                   {isAmortizing ? (
                     <div className="flex flex-col gap-2">
                       <label className="text-xs font-medium text-zinc-400">Valor da Amortização (R$)</label>
@@ -1242,7 +1242,7 @@ export function AppModals(props: AppModalsProps) {
                         value={amortizationAmount}
                         onChange={(e) => setAmortizationAmount(e.target.value)}
                         placeholder="0,00"
-                        className="h-12 bg-[#0d111a] border border-white/[0.12] rounded-xl px-4 font-bold outline-none focus:border-gold text-white text-center text-xl tabular-figure"
+                        className="h-12 bg-[#0E1014] border border-[#23272F] rounded-xl px-4 font-bold outline-none focus:border-white/50 text-white text-center text-xl tabular-figure"
                         autoFocus
                       />
                       {correspondingSale && (
@@ -1273,7 +1273,7 @@ export function AppModals(props: AppModalsProps) {
                         {money(selectedInstallmentForPayment.value)}
                       </strong>
                       {isInterestOnly && (
-                        <p className="text-[11px] text-gold mt-2">
+                        <p className="text-[11px] text-[#D1D5DB] mt-2">
                           ROI de {correspondingSale?.interestRate || 0}% · Renova automaticamente por +30 dias
                         </p>
                       )}
@@ -1304,7 +1304,7 @@ export function AppModals(props: AppModalsProps) {
                           }}
                           className={`h-10 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
                             isActive
-                              ? 'bg-gold text-[#07090e] border-gold'
+                              ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
                               : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:border-white/[0.2]'
                           }`}
                         >
@@ -1318,7 +1318,7 @@ export function AppModals(props: AppModalsProps) {
                 <button
                   type="button"
                   onClick={() => onConfirmPaymentSubmit(isAmortizing)}
-                  className="w-full h-12 bg-emerald-500 hover:bg-emerald-400 text-[#07090e] rounded-xl font-bold text-xs shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-12 bg-emerald-500 hover:bg-emerald-400 text-[#000000] rounded-xl font-bold text-xs shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Zap size={16} />
                   {isAmortizing
@@ -1335,9 +1335,9 @@ export function AppModals(props: AppModalsProps) {
                     setSelectedInstallmentForPayment(null);
                     setSelectedInstallmentForDueDate(instToEdit);
                   }}
-                  className="w-full h-10 mt-2.5 rounded-xl bg-white/[0.03] hover:bg-gold/10 border border-white/[0.08] hover:border-gold/30 text-zinc-300 hover:text-gold text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-10 mt-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] hover:border-white/[0.2] text-zinc-300 hover:text-white text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Calendar size={14} className="text-gold" />
+                  <Calendar size={14} className="text-[#E5E7EB]" />
                   <span>Alterar prazo de vencimento desta parcela</span>
                 </button>
               </motion.div>
@@ -1368,15 +1368,15 @@ export function AppModals(props: AppModalsProps) {
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="relative w-full max-w-2xl bg-[#0d111a] border border-gold/30 rounded-2xl p-5 sm:p-7 shadow-2xl my-auto max-h-[90vh] overflow-y-auto custom-scrollbar z-10 text-left"
+            className="relative w-full max-w-2xl bg-[#0E1014] border border-[#23272F] rounded-2xl p-5 sm:p-7 shadow-2xl my-auto max-h-[90vh] overflow-y-auto custom-scrollbar z-10 text-left"
           >
             <div className="flex items-start justify-between pb-4 border-b border-white/[0.08] mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-gold/10 border border-gold/30 flex items-center justify-center text-gold shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/[0.15] flex items-center justify-center text-[#E5E7EB] shrink-0">
                   <Zap size={20} />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold text-gold block">Liquidação Antecipada</span>
+                  <span className="text-[11px] font-semibold text-[#D1D5DB] block">Liquidação Antecipada</span>
                   <h3 className="text-lg font-bold text-white">Antecipar Parcelas</h3>
                   <p className="text-xs text-zinc-400">
                     {selectedSaleForAdvance.client} · {selectedSaleForAdvance.productName}
@@ -1392,13 +1392,13 @@ export function AppModals(props: AppModalsProps) {
               </button>
             </div>
 
-            <div className="mb-5 p-4 rounded-xl bg-[#07090e]/70 border border-white/[0.08] flex flex-col gap-3">
+            <div className="mb-5 p-4 rounded-xl bg-[#000000]/80 border border-[#23272F] flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
-                  <Percent size={13} className="text-gold" />
+                  <Percent size={13} className="text-[#E5E7EB]" />
                   Desconto Global para Selecionadas
                 </span>
-                <span className="text-xs font-bold text-gold">{advanceGlobalDiscount}%</span>
+                <span className="text-xs font-bold text-white">{advanceGlobalDiscount}%</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {[0, 5, 10, 15, 20, 25, 30].map((pct) => (
@@ -1408,8 +1408,8 @@ export function AppModals(props: AppModalsProps) {
                     onClick={() => onSetGlobalDiscount(pct)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
                       advanceGlobalDiscount === pct
-                        ? 'bg-gold text-[#07090e] border-gold'
-                        : 'bg-white/[0.04] text-zinc-300 border-white/[0.08] hover:border-gold/35'
+                        ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
+                        : 'bg-white/[0.04] text-zinc-300 border-white/[0.08] hover:border-white/30'
                     }`}
                   >
                     {pct === 0 ? '0%' : `${pct}%`}
@@ -1432,7 +1432,7 @@ export function AppModals(props: AppModalsProps) {
                       setAdvanceSelectedInstIds(advancePendingInsts.map((i) => i.id));
                     }
                   }}
-                  className="text-xs font-semibold text-gold hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#E5E7EB] hover:underline cursor-pointer"
                 >
                   {advanceSelectedInstIds.length === advancePendingInsts.length ? 'Desmarcar Todas' : 'Marcar Todas'}
                 </button>
@@ -1451,7 +1451,7 @@ export function AppModals(props: AppModalsProps) {
                       key={inst.id}
                       className={`p-3 rounded-xl border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                         isSelected
-                          ? 'bg-gold/[0.06] border-gold/35 text-white'
+                          ? 'bg-white/[0.06] border-white/[0.2] text-white'
                           : 'bg-white/[0.02] border-white/[0.06] text-zinc-500 opacity-65'
                       }`}
                     >
@@ -1460,7 +1460,7 @@ export function AppModals(props: AppModalsProps) {
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => onToggleSelectAdvanceInst(inst.id)}
-                          className="w-4 h-4 rounded accent-amber-400 cursor-pointer"
+                          className="w-4 h-4 rounded accent-white cursor-pointer"
                         />
                         <div>
                           <div className="flex items-center gap-2">
@@ -1477,8 +1477,8 @@ export function AppModals(props: AppModalsProps) {
 
                       {isSelected && (
                         <div className="flex items-center justify-between sm:justify-end gap-3">
-                          <div className="flex items-center gap-1.5 bg-[#07090e] border border-gold/30 rounded-lg px-2.5 py-1">
-                            <span className="text-[11px] font-semibold text-gold">% Desc:</span>
+                          <div className="flex items-center gap-1.5 bg-[#000000] border border-[#23272F] rounded-lg px-2.5 py-1">
+                            <span className="text-[11px] font-semibold text-[#D1D5DB]">% Desc:</span>
                             <input
                               type="number"
                               min="0"
@@ -1489,7 +1489,7 @@ export function AppModals(props: AppModalsProps) {
                             />
                           </div>
                           <div className="text-right min-w-[84px]">
-                            <span className="text-[10px] text-amber-400 block">A Pagar</span>
+                            <span className="text-[10px] text-[#9CA3AF] block">A Pagar</span>
                             <span className="text-xs font-bold text-white tabular-figure">{money(finalInstVal)}</span>
                           </div>
                         </div>
@@ -1515,7 +1515,7 @@ export function AppModals(props: AppModalsProps) {
                     onClick={() => setAdvancePaymentMethod(m.id as any)}
                     className={`h-10 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                       advancePaymentMethod === m.id
-                        ? 'bg-gold text-[#07090e] border-gold'
+                        ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
                         : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:border-white/[0.2]'
                     }`}
                   >
@@ -1525,7 +1525,7 @@ export function AppModals(props: AppModalsProps) {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#07090e] border border-gold/25 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 rounded-xl bg-[#000000] border border-[#23272F] mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1 text-xs">
                 <div className="flex items-center gap-2 text-zinc-400">
                   <span>Original:</span>
@@ -1533,7 +1533,7 @@ export function AppModals(props: AppModalsProps) {
                     {money(advanceCalculations.totalOriginal)}
                   </strong>
                 </div>
-                <div className="flex items-center gap-2 text-amber-400 font-semibold">
+                <div className="flex items-center gap-2 text-[#D1D5DB] font-semibold">
                   <span>Desconto Total:</span>
                   <span className="tabular-figure">
                     -{money(advanceCalculations.totalDiscount)} ({advanceCalculations.effectiveDiscountPct}%)
@@ -1541,7 +1541,7 @@ export function AppModals(props: AppModalsProps) {
                 </div>
               </div>
               <div className="sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 border-white/[0.08]">
-                <span className="text-[11px] font-medium text-gold block">Valor Final a Receber</span>
+                <span className="text-[11px] font-medium text-[#D1D5DB] block">Valor Final a Receber</span>
                 <strong className="text-2xl font-bold text-white tabular-figure">
                   {money(advanceCalculations.totalFinal)}
                 </strong>
@@ -1560,7 +1560,7 @@ export function AppModals(props: AppModalsProps) {
                 type="button"
                 disabled={advanceSelectedInstIds.length === 0}
                 onClick={onConfirmAdvance}
-                className="h-11 bg-gold text-[#07090e] rounded-xl font-bold text-xs hover:brightness-110 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-11 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] rounded-xl font-bold text-xs hover:brightness-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Zap size={15} />
                 Confirmar ({money(advanceCalculations.totalFinal)})
@@ -1581,11 +1581,11 @@ export function AppModals(props: AppModalsProps) {
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="relative w-full max-w-2xl bg-[#0d111a] border border-white/[0.1] rounded-2xl p-5 sm:p-7 shadow-2xl max-h-[88vh] flex flex-col gap-5 z-10"
+            className="relative w-full max-w-2xl bg-[#0E1014] border border-[#23272F] rounded-2xl p-5 sm:p-7 shadow-2xl max-h-[88vh] flex flex-col gap-5 z-10"
           >
             <div className="flex items-start justify-between pb-4 border-b border-white/[0.08]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/25 text-gold flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center shrink-0">
                   <SlidersHorizontal size={18} />
                 </div>
                 <div>
@@ -1602,7 +1602,7 @@ export function AppModals(props: AppModalsProps) {
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#07090e]/70 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[#000000]/80 border border-[#23272F] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <span className="text-xs font-medium text-zinc-300">Reajuste Rápido em Lote:</span>
               <div className="flex flex-wrap gap-1.5">
                 {[-10, -5, 0, 5, 10, 20].map((pct) => (
@@ -1612,8 +1612,8 @@ export function AppModals(props: AppModalsProps) {
                     onClick={() => onApplyCapitalBatchPercent(pct)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                       capitalBatchPercent === pct
-                        ? 'bg-gold text-[#07090e] border-gold'
-                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-300 hover:border-gold/30'
+                        ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
+                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-300 hover:border-white/30'
                     }`}
                   >
                     {pct > 0 ? `+${pct}%` : pct === 0 ? 'Original' : `${pct}%`}
@@ -1652,7 +1652,7 @@ export function AppModals(props: AppModalsProps) {
                               [p.id]: Number(e.target.value) || 0,
                             })
                           }
-                          className="w-28 h-9 px-3 rounded-lg bg-[#07090e] border border-white/[0.1] text-xs font-semibold text-gold text-right outline-none focus:border-gold tabular-figure"
+                          className="w-28 h-9 px-3 rounded-lg bg-[#000000] border border-[#23272F] text-xs font-semibold text-white text-right outline-none focus:border-white/50 tabular-figure"
                         />
                       </div>
                     </div>
@@ -1672,7 +1672,7 @@ export function AppModals(props: AppModalsProps) {
               <button
                 type="button"
                 onClick={onSaveCapitalBatch}
-                className="h-11 rounded-xl bg-gold hover:brightness-110 text-[#07090e] font-bold text-xs cursor-pointer"
+                className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs cursor-pointer"
               >
                 Salvar Custos Atualizados
               </button>
@@ -1692,7 +1692,7 @@ export function AppModals(props: AppModalsProps) {
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="relative w-full max-w-lg bg-[#0d111a] border border-white/[0.1] rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col gap-4 z-10"
+            className="relative w-full max-w-lg bg-[#0E1014] border border-[#23272F] rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col gap-4 z-10"
           >
             <div className="flex items-start justify-between pb-3 border-b border-white/[0.08]">
               <div className="flex items-center gap-3">
@@ -1730,7 +1730,7 @@ export function AppModals(props: AppModalsProps) {
                       setShowQuickPaymentPicker(false);
                       setSelectedInstallmentForPayment(inst);
                     }}
-                    className="w-full p-3.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.07] hover:border-gold/35 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                    className="w-full p-3.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.07] hover:border-white/25 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
                       <span className="text-xs font-bold text-white block truncate">{inst.client}</span>
@@ -1740,7 +1740,7 @@ export function AppModals(props: AppModalsProps) {
                       <span className="text-[11px] text-zinc-500">Venc: {formatLocalDateBR(inst.dueDate)}</span>
                     </div>
                     <div className="text-right shrink-0">
-                      <strong className="text-sm font-bold text-gold tabular-figure block">
+                      <strong className="text-sm font-bold text-white tabular-figure block">
                         {money(inst.value)}
                       </strong>
                       <span className="text-[11px] font-semibold text-emerald-400">Quitar →</span>
@@ -1763,11 +1763,11 @@ export function AppModals(props: AppModalsProps) {
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            className="relative w-full max-w-lg bg-[#0d111a] border border-white/[0.1] rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col gap-4 z-10"
+            className="relative w-full max-w-lg bg-[#0E1014] border border-[#23272F] rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col gap-4 z-10"
           >
             <div className="flex items-start justify-between pb-3 border-b border-white/[0.08]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/25 text-gold flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center shrink-0">
                   <Zap size={18} />
                 </div>
                 <div>
@@ -1799,18 +1799,18 @@ export function AppModals(props: AppModalsProps) {
                         setShowAdvanceSalePicker(false);
                         onOpenAdvanceModal(sale);
                       }}
-                      className="w-full p-3.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.07] hover:border-gold/35 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                      className="w-full p-3.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.07] hover:border-white/25 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
                         <span className="text-xs font-bold text-white block truncate">{sale.client}</span>
                         <span className="text-[11px] text-zinc-400 block truncate">{sale.productName}</span>
-                        <span className="text-[11px] text-amber-400">{pendingCount} parcela(s) pendente(s)</span>
+                        <span className="text-[11px] text-[#D1D5DB]">{pendingCount} parcela(s) pendente(s)</span>
                       </div>
                       <div className="text-right shrink-0">
-                        <strong className="text-sm font-bold text-gold tabular-figure block">
+                        <strong className="text-sm font-bold text-white tabular-figure block">
                           {money(sale.total)}
                         </strong>
-                        <span className="text-[11px] font-semibold text-gold">Antecipar →</span>
+                        <span className="text-[11px] font-semibold text-[#D1D5DB]">Antecipar →</span>
                       </div>
                     </button>
                   );
@@ -1859,7 +1859,7 @@ export function AppModals(props: AppModalsProps) {
             className="absolute inset-0 bg-black/85 backdrop-blur-md"
             onClick={() => setConfirmModal((prev) => ({ ...prev, show: false }))}
           />
-          <div className="relative w-full max-w-sm glass-card p-6 sm:p-7 bg-[#0d111a] text-center">
+          <div className="relative w-full max-w-sm glass-card p-6 sm:p-7 bg-[#0E1014] text-center">
             <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-400 grid place-items-center mx-auto mb-4">
               <X size={22} />
             </div>
@@ -1897,8 +1897,8 @@ export function AppModals(props: AppModalsProps) {
           exit={{ opacity: 0, y: 16 }}
           className={`fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-[350] px-5 py-3.5 rounded-2xl shadow-2xl border backdrop-blur-xl flex items-center gap-3 max-w-[92vw] ${
             toast.type === 'success'
-              ? 'bg-[#0d111a]/95 border-emerald-500/35 text-emerald-400'
-              : 'bg-[#0d111a]/95 border-red-500/35 text-red-400'
+              ? 'bg-[#0E1014]/95 border-emerald-500/35 text-emerald-400'
+              : 'bg-[#0E1014]/95 border-red-500/35 text-red-400'
           }`}
         >
           <Zap size={16} className="shrink-0" />
@@ -2007,11 +2007,11 @@ function EditInstallmentDueDateModal({
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96 }}
-        className="relative w-full max-w-md glass-card p-6 sm:p-7 bg-[#0d111a] border border-gold/30 shadow-2xl z-10 text-left my-auto"
+        className="relative w-full max-w-md glass-card p-6 sm:p-7 bg-[#0E1014] border border-[#23272F] shadow-2xl z-10 text-left my-auto"
       >
         <div className="flex items-start justify-between pb-4 border-b border-white/[0.08] mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gold/15 border border-gold/35 flex items-center justify-center text-gold shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] flex items-center justify-center text-[#E5E7EB] shrink-0">
               <Calendar size={18} />
             </div>
             <div>
@@ -2030,7 +2030,7 @@ function EditInstallmentDueDateModal({
           </button>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-[#07090e] border border-white/[0.06] mb-4 space-y-1.5">
+        <div className="p-3.5 rounded-xl bg-[#000000] border border-[#23272F] mb-4 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="text-zinc-400">Aparelho / Contrato</span>
             <span className="text-zinc-200 font-semibold truncate max-w-[60%]">
@@ -2039,7 +2039,7 @@ function EditInstallmentDueDateModal({
           </div>
           <div className="flex items-center justify-between text-xs">
             <span className="text-zinc-400">Valor da Parcela</span>
-            <span className="text-gold font-bold tabular-figure">{money(installment.value)}</span>
+            <span className="text-white font-bold tabular-figure">{money(installment.value)}</span>
           </div>
           <div className="flex items-center justify-between text-xs">
             <span className="text-zinc-400">Vencimento Atual</span>
@@ -2055,7 +2055,7 @@ function EditInstallmentDueDateModal({
             type="date"
             value={newDateStr}
             onChange={(e) => setNewDateStr(e.target.value)}
-            className="w-full h-11 bg-[#07090e] border border-white/[0.12] focus:border-gold rounded-xl px-3.5 text-sm font-semibold text-white outline-none transition-colors [color-scheme:dark]"
+            className="w-full h-11 bg-[#000000] border border-[#23272F] focus:border-white/50 rounded-xl px-3.5 text-sm font-semibold text-white outline-none transition-colors [color-scheme:dark]"
           />
           <div className="flex flex-wrap gap-1.5 pt-1">
             {quickPresets.map((preset) => {
@@ -2067,8 +2067,8 @@ function EditInstallmentDueDateModal({
                   onClick={() => setNewDateStr(preset.value)}
                   className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-gold/20 border-gold/50 text-gold'
-                      : 'bg-white/[0.03] border-white/[0.08] text-zinc-300 hover:border-gold/30 hover:text-gold'
+                      ? 'bg-white/[0.14] border-white/[0.35] text-white'
+                      : 'bg-white/[0.03] border-white/[0.08] text-zinc-300 hover:border-white/25 hover:text-white'
                   }`}
                 >
                   {preset.label}
@@ -2087,8 +2087,8 @@ function EditInstallmentDueDateModal({
                 onClick={() => setScope('single')}
                 className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                   scope === 'single'
-                    ? 'bg-gold/10 border-gold/45 text-white'
-                    : 'bg-[#07090e] border-white/[0.08] text-zinc-400 hover:border-white/[0.18]'
+                    ? 'bg-white/[0.08] border-white/[0.3] text-white'
+                    : 'bg-[#000000] border-[#23272F] text-zinc-400 hover:border-white/[0.18]'
                 }`}
               >
                 <div>
@@ -2099,7 +2099,7 @@ function EditInstallmentDueDateModal({
                 </div>
                 <span
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                    scope === 'single' ? 'border-gold bg-gold text-[#07090e]' : 'border-zinc-600'
+                    scope === 'single' ? 'border-white bg-white text-[#000000]' : 'border-zinc-600'
                   }`}
                 >
                   {scope === 'single' && <Check size={11} strokeWidth={3} />}
@@ -2111,8 +2111,8 @@ function EditInstallmentDueDateModal({
                 onClick={() => setScope('following')}
                 className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                   scope === 'following'
-                    ? 'bg-gold/10 border-gold/45 text-white'
-                    : 'bg-[#07090e] border-white/[0.08] text-zinc-400 hover:border-white/[0.18]'
+                    ? 'bg-white/[0.08] border-white/[0.3] text-white'
+                    : 'bg-[#000000] border-[#23272F] text-zinc-400 hover:border-white/[0.18]'
                 }`}
               >
                 <div>
@@ -2125,7 +2125,7 @@ function EditInstallmentDueDateModal({
                 </div>
                 <span
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
-                    scope === 'following' ? 'border-gold bg-gold text-[#07090e]' : 'border-zinc-600'
+                    scope === 'following' ? 'border-white bg-white text-[#000000]' : 'border-zinc-600'
                   }`}
                 >
                   {scope === 'following' && <Check size={11} strokeWidth={3} />}
@@ -2148,7 +2148,7 @@ function EditInstallmentDueDateModal({
             type="button"
             onClick={handleSubmit}
             disabled={isSaving || !newDateStr}
-            className="h-11 rounded-xl bg-gold hover:brightness-110 text-[#07090e] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-lg disabled:opacity-50"
+            className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_4px_16px_rgba(255,255,255,0.14)] disabled:opacity-50"
           >
             <Check size={15} />
             <span>
