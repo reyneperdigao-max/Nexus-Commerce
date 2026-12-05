@@ -494,7 +494,9 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
                 <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
                   Endereço
                 </span>
-                <span className="text-slate-700">{sale.clientAddress || 'Conforme cadastro no sistema'}</span>
+                <span className="text-slate-700 break-words block">
+                  {sale.clientAddress || 'Conforme cadastro no sistema'}
+                </span>
               </div>
 
               <div className={`${sale.productImei ? '' : 'sm:col-span-2'} pt-2 border-t border-slate-200`}>

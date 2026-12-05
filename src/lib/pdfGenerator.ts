@@ -129,7 +129,14 @@ export function createContractPDFDoc(
   // 2. Quadro-Resumo Box
   y += 4.5;
   const boxTop = y;
-  const boxHeight = 58;
+  const fullAddress = (sale.clientAddress || 'Conforme cadastro no sistema').trim() || 'Conforme cadastro no sistema';
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.6);
+  const addrMaxWidth = right - 3 - (left + 128);
+  const addrLines = doc.splitTextToSize(fullAddress, addrMaxWidth) as string[];
+  const addrLineHeight = 3.8;
+  const extraAddrHeight = Math.max(0, addrLines.length - 1) * addrLineHeight;
+  const boxHeight = 58 + extraAddrHeight;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.35);
@@ -193,12 +200,13 @@ export function createContractPDFDoc(
   doc.setTextColor(100, 116, 139);
   doc.text('Endereço:', left + 106, y);
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.6);
   doc.setTextColor(15, 23, 42);
-  const addr = (sale.clientAddress || 'Conforme cadastro no sistema').substring(0, 42);
-  doc.text(addr, left + 128, y);
+  doc.text(addrLines, left + 128, y);
+  doc.setFontSize(9.2);
 
   // Row 3
-  y += 7.8;
+  y += 7.8 + extraAddrHeight;
   const contractImei = (sale.productImei || '').trim();
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(100, 116, 139);
@@ -1098,10 +1106,10 @@ export function buildContractHTML(sale: Sale, settings: Settings, installments?:
               <td style="padding: 2.5px 0; color: #0f172a; font-weight: 700;">${sale.clientCpf || 'Registrado em Sistema'}${(sale.clientRg || '').trim() ? ` • RG: ${(sale.clientRg || '').trim()}` : ''}</td>
             </tr>
             <tr>
-              <td style="padding: 2.5px 0; color: #64748b;"><strong>Telefone:</strong></td>
-              <td style="padding: 2.5px 0; color: #0f172a; font-weight: 600;">${sale.clientPhone || 'N/A'}</td>
-              <td style="padding: 2.5px 0; color: #64748b;"><strong>Endereço:</strong></td>
-              <td style="padding: 2.5px 0; color: #0f172a; font-weight: 600;">${sale.clientAddress || 'Conforme cadastro em sistema'}</td>
+              <td style="padding: 2.5px 0; color: #64748b; vertical-align: top;"><strong>Telefone:</strong></td>
+              <td style="padding: 2.5px 0; color: #0f172a; font-weight: 600; vertical-align: top;">${sale.clientPhone || 'N/A'}</td>
+              <td style="padding: 2.5px 0; color: #64748b; vertical-align: top;"><strong>Endereço:</strong></td>
+              <td style="padding: 2.5px 0; color: #0f172a; font-weight: 600; vertical-align: top; word-break: break-word;">${sale.clientAddress || 'Conforme cadastro em sistema'}</td>
             </tr>
             <tr>
               <td style="padding: 2.5px 0; color: #64748b;"><strong>Produto / Bem:</strong></td>
