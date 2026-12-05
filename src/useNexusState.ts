@@ -1054,6 +1054,7 @@ export function useNexusState(user: User | null) {
 
   const registerSale = async (data: {
     productId: string;
+    productName?: string;
     client: string;
     clientPhone: string;
     clientCpf: string;
@@ -1118,11 +1119,12 @@ export function useNexusState(user: User | null) {
       const actualSaleDate = data.saleDate || getLocalDateString();
       const saleId = crypto.randomUUID();
       const resolvedProductImei = (data.productImei || product.imei || '').trim().slice(0, 64);
+      const resolvedProductName = (data.productName || '').trim().slice(0, 200) || product.name;
       const newSale = sanitizeSaleForFirestore(
         {
           id: saleId,
           productId: product.id,
-          productName: product.name,
+          productName: resolvedProductName,
           productImei: resolvedProductImei || undefined,
           client: (data.client || '').trim(),
           clientPhone: (data.clientPhone || '').trim(),
@@ -1624,6 +1626,7 @@ export function useNexusState(user: User | null) {
     id: string,
     data: {
       productId?: string;
+      productName?: string;
       client: string;
       clientPhone: string;
       clientCpf: string;
@@ -1669,15 +1672,16 @@ export function useNexusState(user: User | null) {
       };
     }
 
-    if (sale.isSigned || sale.signature?.signed) {
-      console.warn('Tentativa de editar contrato já assinado bloqueada:', cleanId);
-      return false;
-    }
-
     const oldProductId = sale.productId;
     const newProductId = data.productId || oldProductId;
     const product = products.find((p) => p.id === newProductId);
-    const productName = product?.name || sale.productName || 'Produto Comercial';
+    const customProductName = (data.productName || '').trim().slice(0, 200);
+    const productName =
+      customProductName ||
+      (oldProductId !== newProductId ? product?.name : '') ||
+      sale.productName ||
+      product?.name ||
+      'Produto Comercial';
 
     const salePrice =
       data.manualSalePrice !== undefined && Number.isFinite(data.manualSalePrice) && data.manualSalePrice > 0

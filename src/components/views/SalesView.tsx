@@ -120,17 +120,22 @@ export function SalesView({
   onShowToast,
 }: SalesViewProps) {
   const [saleFormImei, setSaleFormImei] = useState('');
+  const [saleFormProductName, setSaleFormProductName] = useState('');
 
   useEffect(() => {
     if (!showSaleForm) return;
     if (saleToEdit) {
-      const linkedImei = products.find((p) => p.id === saleToEdit.productId)?.imei || '';
+      const linkedProd = products.find((p) => p.id === saleToEdit.productId);
+      const linkedImei = linkedProd?.imei || '';
       setSaleFormImei(saleToEdit.productImei || linkedImei || '');
+      setSaleFormProductName(saleToEdit.productName || linkedProd?.name || '');
     } else if (saleFormSelectedProductId) {
       const prod = products.find((p) => p.id === saleFormSelectedProductId);
       setSaleFormImei(prod?.imei || '');
+      setSaleFormProductName(prod?.name || '');
     } else {
       setSaleFormImei('');
+      setSaleFormProductName('');
     }
   }, [showSaleForm, saleToEdit, saleFormSelectedProductId, products]);
 
@@ -195,6 +200,15 @@ export function SalesView({
           </button>
         </div>
 
+        {saleToEdit && Boolean(saleToEdit.isSigned || saleToEdit.signature?.signed) && (
+          <div className="mb-5 p-3.5 rounded-xl bg-white/[0.04] border border-[#23272F] flex items-start gap-2.5 text-xs text-zinc-300">
+            <ShieldCheck size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+            <span>
+              Este contrato já possui assinatura digital. As alterações salvas (como modelo/GB, IMEI, RG ou endereço) serão atualizadas imediatamente no contrato, no PDF e no link público.
+            </span>
+          </div>
+        )}
+
         <form
           key={saleToEdit ? `edit-${saleToEdit.id}` : 'new-sale'}
           className="flex flex-col gap-5"
@@ -250,6 +264,9 @@ export function SalesView({
 
             const saleData = {
               productId: resolvedProductId,
+              productName: (f.productName?.value !== undefined ? f.productName.value : saleFormProductName)
+                .trim()
+                .slice(0, 200),
               sellerName: f.sellerName?.value ? f.sellerName.value.trim() : currentSeller,
               client: (f.client?.value || saleToEdit?.client || '').trim(),
               clientPhone: (f.clientPhone?.value || saleToEdit?.clientPhone || '').trim(),
@@ -316,8 +333,10 @@ export function SalesView({
                     setSaleFormSalePrice(prod.sale);
                     if (prod.cost !== undefined) setSaleFormCostPrice(prod.cost);
                     setSaleFormImei(prod.imei || '');
+                    setSaleFormProductName(prod.name || '');
                   } else {
                     setSaleFormImei('');
+                    setSaleFormProductName(saleToEdit?.productName || '');
                   }
                 }}
                 className="fintech-select"
@@ -349,10 +368,25 @@ export function SalesView({
               />
             </div>
 
-            <div className="flex flex-col gap-1.5 md:col-span-2">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-[#E5E7EB]">
+                Descrição / Modelo no Contrato (ex: modelo, GB, cor)
+              </label>
+              <input
+                name="productName"
+                type="text"
+                maxLength={200}
+                value={saleFormProductName}
+                onChange={(e) => setSaleFormProductName(e.target.value)}
+                placeholder="Ex: iPhone 15 Pro Max 256GB Titânio"
+                className="fintech-input text-white font-medium"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-medium text-zinc-400">IMEI do Aparelho (Identificação no Contrato)</label>
-                <span className="text-[11px] text-zinc-500">Preenchido automaticamente do estoque quando cadastrado</span>
+                <span className="text-[11px] text-zinc-500 hidden sm:inline">Auto do estoque</span>
               </div>
               <input
                 name="productImei"
@@ -809,6 +843,19 @@ export function SalesView({
 
                       <button
                         type="button"
+                        onClick={() => {
+                          setSaleToEdit(sale);
+                          setShowSaleForm(true);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:text-white hover:border-white/30 grid place-items-center cursor-pointer"
+                        title="Editar Contrato"
+                      >
+                        <Pencil size={14} />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => onDeleteSale(sale)}
                         className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-red-400 grid place-items-center cursor-pointer"
                         title="Excluir Contrato"
@@ -1142,23 +1189,12 @@ export function SalesView({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (isSigned) {
-                                    onShowToast(
-                                      'Este contrato já possui assinatura digital vinculada e está bloqueado para edições.',
-                                      'error'
-                                    );
-                                    return;
-                                  }
                                   setSaleToEdit(sale);
                                   setShowSaleForm(true);
                                   window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
-                                className={`h-8 w-8 rounded-lg border transition-colors grid place-items-center ${
-                                  isSigned
-                                    ? 'border-white/[0.05] text-zinc-600 bg-white/[0.01] cursor-not-allowed'
-                                    : 'border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 cursor-pointer'
-                                }`}
-                                title={isSigned ? 'Contrato Selado Digitalmente' : 'Editar Contrato'}
+                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer"
+                                title="Editar Contrato"
                               >
                                 <Pencil size={13} />
                               </button>

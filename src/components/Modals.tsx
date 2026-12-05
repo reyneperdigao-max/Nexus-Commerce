@@ -616,27 +616,14 @@ export function AppModals(props: AppModalsProps) {
 
                     <button
                       onClick={() => {
-                        if (isContractSigned) {
-                          showToast(
-                            'Este contrato já foi assinado digitalmente e está bloqueado para edições.',
-                            'error'
-                          );
-                          return;
-                        }
                         setSelectedSaleForContract(null);
                         onEditSaleFromContract(activeContractSale);
                       }}
-                      className={`h-9 px-3 rounded-xl border transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95 ${
-                        isContractSigned
-                          ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
-                          : 'bg-zinc-100 border-zinc-300 text-zinc-900 hover:bg-zinc-900 hover:text-white cursor-pointer'
-                      }`}
-                      title={
-                        isContractSigned ? 'Contrato assinado digitalmente (edição bloqueada)' : 'Editar este contrato'
-                      }
+                      className="h-9 px-3 rounded-xl border bg-zinc-100 border-zinc-300 text-zinc-900 hover:bg-zinc-900 hover:text-white cursor-pointer transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95"
+                      title="Editar este contrato"
                     >
                       <Pencil size={14} />
-                      <span className="hidden sm:inline">{isContractSigned ? 'Selado' : 'Editar'}</span>
+                      <span className="hidden sm:inline">Editar</span>
                     </button>
 
                     <button

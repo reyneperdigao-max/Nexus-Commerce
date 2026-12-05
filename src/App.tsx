@@ -1334,7 +1334,6 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     setSearchTerm(productName);
                     setActiveView('stock');
                   }}
-                  onShowToast={showToast}
                 />
               )}
 

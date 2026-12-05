@@ -26,7 +26,6 @@ interface DashboardViewProps {
   onEditSale: (sale: Sale) => void;
   onDeleteSale: (sale: Sale) => void;
   onSelectStockProduct: (productName: string) => void;
-  onShowToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
 export function DashboardView({
@@ -43,7 +42,6 @@ export function DashboardView({
   onEditSale,
   onDeleteSale,
   onSelectStockProduct,
-  onShowToast,
 }: DashboardViewProps) {
   const rawFirstName = settings.userName ? settings.userName.trim().split(' ')[0] : '';
   const firstName = rawFirstName
@@ -174,22 +172,9 @@ export function DashboardView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (signed) {
-                              onShowToast(
-                                'Este contrato já possui assinatura digital vinculada e está bloqueado para edições.',
-                                'error'
-                              );
-                              return;
-                            }
-                            onEditSale(sale);
-                          }}
-                          className={`h-9 w-9 rounded-lg border transition-colors grid place-items-center ${
-                            signed
-                              ? 'border-white/[0.06] bg-white/[0.01] text-zinc-600 cursor-not-allowed'
-                              : 'border-[#23272F] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/[0.25] cursor-pointer'
-                          }`}
-                          title={signed ? 'Contrato Assinado (Edição bloqueada)' : 'Editar Contrato'}
+                          onClick={() => onEditSale(sale)}
+                          className="h-9 w-9 rounded-lg border border-[#23272F] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/[0.25] transition-colors grid place-items-center cursor-pointer"
+                          title="Editar Contrato"
                         >
                           <Pencil size={14} />
                         </button>
