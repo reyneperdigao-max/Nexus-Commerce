@@ -30,6 +30,298 @@ export function getSystemSellerName(settings?: Settings, sale?: Sale): string {
   return 'EDIEIK BRENO';
 }
 
+export const isSaleReceiptType = (sale?: Sale | null): boolean =>
+  sale?.saleType === 'pix' || sale?.saleType === 'credit_card';
+
+/**
+ * Builds a vector-sharp 1-page A4 Recibo de Venda PDF (sem cláusulas contratuais) para Pix / Cartão de Crédito
+ */
+export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const companyName = (settings.companyName || 'NEXUS COMMERCE').toUpperCase();
+  const sellerName = getSystemSellerName(settings, sale);
+  const dateFormatted = formatLocalDateBR(sale.date || sale.createdAt || new Date());
+  const cleanId = (sale.id || '').substring(0, 8).toUpperCase();
+  const isPix = sale.saleType === 'pix';
+  const cardCount = sale.cardInstallments || 1;
+  const cardInstVal = sale.cardInstallmentValue || (sale.total / Math.max(1, cardCount));
+  const deviceBasePrice = sale.deviceBasePrice ?? sale.total;
+  const warrantyLabel = (sale.warrantyText || '90 dias').trim() || '90 dias';
+  const contractRg = (sale.clientRg || '').trim();
+  const contractImei = (sale.productImei || '').trim();
+
+  const left = 14;
+  const right = 196;
+  const width = 182;
+  let y = 16;
+
+  // 1. Cabeçalho Institucional com Logo NC
+  const logoCx = left + 7.2;
+  const logoCy = 20.3;
+  const drawHexagon = (radius: number) => {
+    for (let i = 0; i < 6; i++) {
+      const rad = ((-90 + i * 60) * Math.PI) / 180;
+      const px = logoCx + radius * Math.cos(rad);
+      const py = logoCy + radius * Math.sin(rad);
+      if (i === 0) doc.moveTo(px, py);
+      else doc.lineTo(px, py);
+    }
+    doc.close();
+  };
+
+  doc.setFillColor(9, 11, 14);
+  doc.setDrawColor(82, 82, 91);
+  doc.setLineWidth(1.05);
+  drawHexagon(7.3);
+  doc.fillStroke();
+
+  doc.setDrawColor(212, 212, 216);
+  doc.setLineWidth(0.45);
+  drawHexagon(6.6);
+  doc.stroke();
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(244, 244, 245);
+  doc.text('NC', logoCx, logoCy + 1.35, { align: 'center' });
+
+  const headerTextLeft = left + 17.2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(24, 24, 27);
+  doc.text(companyName, headerTextLeft, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Nº: RV-${cleanId}`, right, y, { align: 'right' });
+
+  y += 6.5;
+  doc.setFontSize(16.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('RECIBO DE VENDA', headerTextLeft, y);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Emissão: ${dateFormatted}`, right, y, { align: 'right' });
+
+  y += 5;
+  doc.setFontSize(8.8);
+  doc.text('Comprovante Comercial de Aquisição, Pagamento e Garantia', headerTextLeft, y);
+
+  y += 4;
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.7);
+  doc.line(left, y, right, y);
+
+  // 2. Quadro-Resumo Box
+  y += 5;
+  const boxTop = y;
+  const fullAddress = (sale.clientAddress || 'Conforme cadastro no sistema').trim() || 'Conforme cadastro no sistema';
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.6);
+  const addrMaxWidth = right - 3 - (left + 128);
+  const addrLines = doc.splitTextToSize(fullAddress, addrMaxWidth) as string[];
+  const addrLineHeight = 3.8;
+  const extraAddrHeight = Math.max(0, addrLines.length - 1) * addrLineHeight;
+
+  const productRaw = (sale.productName || 'PRODUTO REGISTRADO').toUpperCase();
+  const prodMaxWidth = contractImei ? left + 102 - (left + 30) : right - 4 - (left + 30);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  const prodLines = doc.splitTextToSize(productRaw, prodMaxWidth) as string[];
+  const extraProdHeight = Math.max(0, prodLines.length - 1) * 4;
+
+  const boxHeight = 64 + extraAddrHeight + extraProdHeight;
+
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(left, boxTop, width, boxHeight, 3, 3, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text('QUADRO-RESUMO DA TRANSAÇÃO', left + 4, y + 6);
+
+  const badgeText = isPix ? 'PIX / À VISTA' : `CARTÃO DE CRÉDITO (${cardCount}X)`;
+  doc.setFontSize(8.8);
+  doc.setTextColor(39, 39, 42);
+  doc.text(badgeText, right - 4, y + 6, { align: 'right' });
+
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.25);
+  doc.line(left + 3, y + 9.5, right - 3, y + 9.5);
+
+  y += 16;
+  doc.setFontSize(9.2);
+
+  // Row 1: Comprador e CPF/RG
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('Comprador(a):', left + 4, y);
+  doc.setTextColor(15, 23, 42);
+  doc.text((sale.client || 'CLIENTE').toUpperCase().substring(0, 38), left + 30, y);
+
+  doc.setTextColor(100, 116, 139);
+  doc.text(contractRg ? 'CPF / RG:' : 'CPF / Doc:', left + 106, y);
+  doc.setTextColor(15, 23, 42);
+  const cpfRgText = contractRg
+    ? `${sale.clientCpf || 'N/A'} • RG: ${contractRg}`.substring(0, 38)
+    : sale.clientCpf || 'Registrado em Sistema';
+  if (contractRg && cpfRgText.length > 26) {
+    doc.setFontSize(8.2);
+  }
+  doc.text(cpfRgText, left + 128, y);
+  doc.setFontSize(9.2);
+
+  // Row 2: Telefone e Endereço completo
+  y += 7.8;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('Telefone:', left + 4, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(15, 23, 42);
+  doc.text(sale.clientPhone || 'N/A', left + 30, y);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('Endereço:', left + 106, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.6);
+  doc.setTextColor(15, 23, 42);
+  doc.text(addrLines, left + 128, y);
+  doc.setFontSize(9.2);
+
+  // Row 3: Produto e IMEI/Série
+  y += 7.8 + extraAddrHeight;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('Produto / Bem:', left + 4, y);
+  doc.setTextColor(15, 23, 42);
+  doc.text(prodLines, left + 30, y);
+
+  if (contractImei) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text('IMEI / Série:', left + 106, y);
+    doc.setFont('courier', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(contractImei.substring(0, 32), left + 128, y);
+  }
+
+  // Row 4: Garantia e Forma de Pagamento
+  y += 7.8 + extraProdHeight;
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text('Garantia:', left + 4, y);
+  doc.setTextColor(15, 23, 42);
+  doc.text(warrantyLabel.substring(0, 42), left + 30, y);
+
+  doc.setTextColor(100, 116, 139);
+  doc.text('Forma Pagto:', left + 106, y);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    isPix ? 'Pix / À Vista (Confirmado)' : `Cartão ${cardCount}x de ${money(cardInstVal)}`,
+    left + 128,
+    y
+  );
+
+  // Row 5: Valores
+  y += 7.8;
+  if (isPix) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text('Valor Pago:', left + 4, y);
+    doc.setFontSize(10.5);
+    doc.setTextColor(21, 128, 61);
+    doc.text(money(sale.total), left + 30, y);
+
+    doc.setFontSize(9.2);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Situação:', left + 106, y);
+    doc.setTextColor(21, 128, 61);
+    doc.text('Quitado à Vista', left + 128, y);
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text('Valor Aparelho:', left + 4, y);
+    doc.setTextColor(15, 23, 42);
+    doc.text(money(deviceBasePrice), left + 30, y);
+
+    doc.setTextColor(100, 116, 139);
+    doc.text('Total Cobrado:', left + 106, y);
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(money(sale.total), left + 128, y);
+    doc.setFontSize(9.2);
+  }
+
+  // 3. Declaração de Quitação e Garantia (sem cláusulas contratuais)
+  y = boxTop + boxHeight + 10;
+  doc.setFillColor(244, 244, 245);
+  doc.setDrawColor(212, 212, 216);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(left, y, width, 30, 3, 3, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text('DECLARAÇÃO DE RECEBIMENTO, QUITAÇÃO E GARANTIA', left + 5, y + 7);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(51, 65, 85);
+  const receiptBody = isPix
+    ? `Confirmamos o recebimento integral do valor de ${money(sale.total)} via Pix / À Vista referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`
+    : `Confirmamos a operação comercial via Cartão de Crédito em ${cardCount}x de ${money(cardInstVal)} (total cobrado de ${money(sale.total)}) referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`;
+  const receiptLines = doc.splitTextToSize(receiptBody, width - 10);
+  doc.text(receiptLines, left + 5, y + 13.5);
+
+  // 4. Assinaturas
+  const footerY = 284;
+  y = Math.max(y + 52, 185);
+  if (y > footerY - 26) y = footerY - 26;
+
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Documento emitido para comprovação de aquisição, pagamento e garantia.', 105, y, { align: 'center' });
+
+  y += 18;
+  doc.setDrawColor(51, 65, 85);
+  doc.setLineWidth(0.6);
+  doc.line(left + 6, y, left + 82, y);
+  doc.line(left + 100, y, left + 176, y);
+
+  y += 4.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text(sellerName.substring(0, 36), left + 44, y, { align: 'center' });
+  doc.text((sale.client || 'CLIENTE').toUpperCase().substring(0, 36), left + 138, y, { align: 'center' });
+
+  y += 3.8;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('VENDEDOR(A) / EMISSOR', left + 44, y, { align: 'center' });
+  doc.text(contractRg ? `COMPRADOR(A) • RG: ${contractRg}`.substring(0, 38) : 'COMPRADOR(A)', left + 138, y, { align: 'center' });
+
+  // 5. Rodapé
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.35);
+  doc.line(left, footerY - 2, right, footerY - 2);
+  doc.setFont('courier', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(148, 163, 184);
+  doc.text(`AUTENTICAÇÃO: ${(sale.id || '').toUpperCase()} • RECIBO DE VENDA`, left, footerY + 4.5);
+  doc.text(`VIA ORIGINAL • EMISSÃO: ${dateFormatted}`, right, footerY + 4.5, { align: 'right' });
+
+  return doc;
+}
+
 /**
  * Builds a vector-sharp 1-page A4 Contract PDF using jsPDF (fast, non-freezing, 0ms lag, utilizes 100% of single A4 page)
  */
@@ -38,6 +330,9 @@ export function createContractPDFDoc(
   settings: Settings,
   installments?: Installment[]
 ): jsPDF {
+  if (isSaleReceiptType(sale)) {
+    return createSaleReceiptPDFDoc(sale, settings);
+  }
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const companyName = (settings.companyName || 'NEXUS COMMERCE').toUpperCase();
   const sellerName = getSystemSellerName(settings, sale);
@@ -559,7 +854,8 @@ export async function downloadContractAsPDF(
   try {
     const cleanClientName = (sale.client || 'CLIENTE').replace(/\s+/g, '_').toUpperCase();
     const cleanId = (sale.id || '').substring(0, 6).toUpperCase();
-    const filename = `CONTRATO_${cleanClientName}_${cleanId}.pdf`;
+    const docPrefix = isSaleReceiptType(sale) ? 'RECIBO_VENDA' : 'CONTRATO';
+    const filename = `${docPrefix}_${cleanClientName}_${cleanId}.pdf`;
 
     // Direct vector generation: Instant execution, zero DOM blocking, zero thread freezes
     const doc = createContractPDFDoc(sale, settings, installments);
@@ -918,7 +1214,8 @@ export async function shareContractFile(
 ): Promise<boolean> {
   const cleanClientName = (sale.client || 'CLIENTE').replace(/\s+/g, '_').toUpperCase();
   const cleanId = (sale.id || '').substring(0, 6).toUpperCase();
-  const filename = `CONTRATO_${cleanClientName}_${cleanId}.pdf`;
+  const isReceipt = isSaleReceiptType(sale);
+  const filename = `${isReceipt ? 'RECIBO_VENDA' : 'CONTRATO'}_${cleanClientName}_${cleanId}.pdf`;
 
   try {
     const doc = createContractPDFDoc(sale, settings, installments);
@@ -928,8 +1225,8 @@ export async function shareContractFile(
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({
         files: [file],
-        title: `Contrato Comercial - ${sale.client}`,
-        text: `Instrumento de Compra e Venda - ${sale.client} (${sale.productName})`
+        title: `${isReceipt ? 'Recibo de Venda' : 'Contrato Comercial'} - ${sale.client}`,
+        text: `${isReceipt ? 'Recibo de Venda' : 'Instrumento de Compra e Venda'} - ${sale.client} (${sale.productName})`
       });
       return true;
     } else {
@@ -991,7 +1288,7 @@ export function fallbackPrintContract(sale: Sale, settings: Settings, installmen
         <!DOCTYPE html>
         <html>
           <head>
-            <title>Contrato - ${sale.client}</title>
+            <title>${isSaleReceiptType(sale) ? 'Recibo de Venda' : 'Contrato'} - ${sale.client}</title>
             <meta charset="utf-8">
             <style>
               * { box-sizing: border-box; }
@@ -1020,9 +1317,166 @@ export function fallbackPrintContract(sale: Sale, settings: Settings, installmen
 }
 
 /**
+ * Compact HTML for Recibo de Venda (Pix / À Vista e Cartão de Crédito — sem cláusulas contratuais)
+ */
+export function buildSaleReceiptHTML(sale: Sale, settings: Settings): string {
+  const companyName = (settings.companyName || 'NEXUS COMMERCE').toUpperCase();
+  const sellerName = getSystemSellerName(settings, sale);
+  const dateFormatted = formatLocalDateBR(sale.date || sale.createdAt || new Date());
+  const cleanId = (sale.id || '').substring(0, 8).toUpperCase();
+  const isPix = sale.saleType === 'pix';
+  const cardCount = sale.cardInstallments || 1;
+  const cardInstVal = sale.cardInstallmentValue || (sale.total / Math.max(1, cardCount));
+  const deviceBasePrice = sale.deviceBasePrice ?? sale.total;
+  const warrantyLabel = (sale.warrantyText || '90 dias').trim() || '90 dias';
+  const contractImei = (sale.productImei || '').trim();
+  const contractRg = (sale.clientRg || '').trim();
+  const productUpper = (sale.productName || 'PRODUTO REGISTRADO').toUpperCase();
+
+  const modalidadeBadge = isPix
+    ? `<span style="display: inline-block; background-color: #f4f4f5; color: #18181b; border: 1px solid #d4d4d8; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">PIX / À VISTA</span>`
+    : `<span style="display: inline-block; background-color: #f4f4f5; color: #18181b; border: 1px solid #d4d4d8; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">CARTÃO DE CRÉDITO (${cardCount}X)</span>`;
+
+  return `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a; background-color: #ffffff; padding: 18px 24px 12px 24px; max-width: 760px; min-height: 280mm; margin: 0 auto; line-height: 1.45; font-size: 10.5px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+      <div>
+        <div style="border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <svg width="42" height="42" viewBox="0 0 100 100" style="flex-shrink: 0;">
+                <defs>
+                  <linearGradient id="ncReceiptPdfSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#E4E4E7" />
+                    <stop offset="50%" stop-color="#A1A1AA" />
+                    <stop offset="100%" stop-color="#3F3F46" />
+                  </linearGradient>
+                  <radialGradient id="ncReceiptPdfBg" cx="35%" cy="28%" r="72%">
+                    <stop offset="0%" stop-color="#1B1F27" />
+                    <stop offset="100%" stop-color="#000000" />
+                  </radialGradient>
+                </defs>
+                <polygon points="50,3 93,26 93,74 50,97 7,74 7,26" fill="url(#ncReceiptPdfBg)" stroke="url(#ncReceiptPdfSilver)" stroke-width="5" stroke-linejoin="round" />
+                <polygon points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5" fill="none" stroke="rgba(228,228,231,0.35)" stroke-width="1.4" stroke-linejoin="round" />
+                <text x="50" y="59" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="31" letter-spacing="-1" fill="#F4F4F5">NC</text>
+              </svg>
+              <div>
+                <span style="font-size: 11px; font-weight: 900; color: #18181b; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
+                <h1 style="font-size: 16.5px; font-weight: 900; text-transform: uppercase; margin: 2px 0; color: #0f172a; letter-spacing: 0.2px;">
+                  Recibo de Venda
+                </h1>
+                <span style="font-size: 9.5px; color: #64748b; font-weight: 600;">Comprovante Comercial de Aquisição, Pagamento e Garantia</span>
+              </div>
+            </div>
+            <div style="text-align: right; font-size: 9.5px;">
+              <div style="background-color: #f1f5f9; padding: 3px 8px; border-radius: 4px; border: 1px solid #e2e8f0; font-family: monospace; font-weight: 800; color: #0f172a; display: inline-block;">
+                Nº: RV-${cleanId}
+              </div>
+              <div style="margin-top: 2px; color: #64748b; font-weight: 600;">Emissão: <strong>${dateFormatted}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px;">
+          <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #0f172a; letter-spacing: 0.5px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+            <span>📋 Quadro-Resumo da Transação</span>
+            ${modalidadeBadge}
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; font-size: 10px;">
+            <tr>
+              <td style="padding: 3px 0; color: #64748b; width: 22%;"><strong>Comprador(a):</strong></td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${(sale.client || 'CLIENTE').toUpperCase()}</td>
+              <td style="padding: 3px 0; color: #64748b; width: 20%;"><strong>CPF${contractRg ? ' / RG' : ' / Doc'}:</strong></td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${sale.clientCpf || 'Registrado em Sistema'}${contractRg ? ` • RG: ${contractRg}` : ''}</td>
+            </tr>
+            <tr>
+              <td style="padding: 3px 0; color: #64748b; vertical-align: top;"><strong>Telefone:</strong></td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 600; vertical-align: top;">${sale.clientPhone || 'N/A'}</td>
+              <td style="padding: 3px 0; color: #64748b; vertical-align: top;"><strong>Endereço:</strong></td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 600; vertical-align: top; word-break: break-word;">${sale.clientAddress || 'Conforme cadastro em sistema'}</td>
+            </tr>
+            <tr>
+              <td style="padding: 3px 0; color: #64748b;"><strong>Produto / Bem:</strong></td>
+              ${contractImei
+                ? `<td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${productUpper}</td>
+                   <td style="padding: 3px 0; color: #64748b;"><strong>IMEI / Série:</strong></td>
+                   <td style="padding: 3px 0; color: #0f172a; font-weight: 700; font-family: monospace;">${contractImei}</td>`
+                : `<td style="padding: 3px 0; color: #0f172a; font-weight: 700;" colspan="3">${productUpper}</td>`
+              }
+            </tr>
+            <tr>
+              <td style="padding: 3px 0; color: #64748b;"><strong>Garantia:</strong></td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${warrantyLabel}</td>
+              <td style="padding: 3px 0; color: #64748b;"><strong>Forma Pagto:</strong></td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${isPix ? 'Pix / À Vista (Confirmado)' : `Cartão de Crédito (${cardCount}x de ${money(cardInstVal)})`}</td>
+            </tr>
+            <tr>
+              ${isPix
+                ? `<td style="padding: 3px 0; color: #64748b;"><strong>Valor Pago:</strong></td>
+                   <td style="padding: 3px 0; color: #15803d; font-weight: 800; font-size: 12px;">${money(sale.total)}</td>
+                   <td style="padding: 3px 0; color: #64748b;"><strong>Situação:</strong></td>
+                   <td style="padding: 3px 0; color: #15803d; font-weight: 700;">Quitado à Vista</td>`
+                : `<td style="padding: 3px 0; color: #64748b;"><strong>Valor Aparelho:</strong></td>
+                   <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${money(deviceBasePrice)}</td>
+                   <td style="padding: 3px 0; color: #64748b;"><strong>Total Cobrado:</strong></td>
+                   <td style="padding: 3px 0; color: #0f172a; font-weight: 800; font-size: 12px;">${money(sale.total)}</td>`
+              }
+            </tr>
+          </table>
+        </div>
+
+        <div style="background-color: #f4f4f5; border: 1px solid #d4d4d8; border-radius: 6px; padding: 14px 16px; color: #334155; font-size: 10px; line-height: 1.55;">
+          <strong style="color: #0f172a; text-transform: uppercase; display: block; font-size: 10px; margin-bottom: 4px;">
+            Declaração de Recebimento, Quitação e Garantia
+          </strong>
+          <p style="margin: 0; text-align: justify;">
+            ${isPix
+              ? `Confirmamos o recebimento integral do valor de <strong>${money(sale.total)}</strong> via <strong>Pix / À Vista</strong> referente à venda do aparelho <strong>${productUpper}</strong>${contractImei ? ` (IMEI/Série: <strong>${contractImei}</strong>)` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de <strong>${warrantyLabel}</strong>.`
+              : `Confirmamos a operação comercial via <strong>Cartão de Crédito</strong> em <strong>${cardCount}x de ${money(cardInstVal)}</strong> (total cobrado de <strong>${money(sale.total)}</strong>) referente à venda do aparelho <strong>${productUpper}</strong>${contractImei ? ` (IMEI/Série: <strong>${contractImei}</strong>)` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de <strong>${warrantyLabel}</strong>.`
+            }
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px;">
+        <div style="padding-top: 10px; border-top: 1px solid #cbd5e1;">
+          <p style="text-align: center; font-size: 9px; color: #64748b; margin-bottom: 28px; font-style: italic;">
+            Documento emitido para comprovação de aquisição, pagamento e garantia.
+          </p>
+          <div style="display: flex; justify-content: space-between; gap: 36px; padding: 0 16px;">
+            <div style="flex: 1; text-align: center;">
+              <div style="height: 36px;"></div>
+              <div style="border-top: 1.2px solid #334155; margin-bottom: 4px;"></div>
+              <strong style="font-size: 10px; text-transform: uppercase; color: #0f172a; display: block;">${sellerName}</strong>
+              <span style="font-size: 8px; color: #64748b; font-weight: 700; text-transform: uppercase;">Vendedor(a) / Emissor</span>
+            </div>
+            <div style="flex: 1; text-align: center;">
+              <div style="height: 36px;"></div>
+              <div style="border-top: 1.2px solid #334155; margin-bottom: 4px;"></div>
+              <strong style="font-size: 10px; text-transform: uppercase; color: #0f172a; display: block;">${(sale.client || 'CLIENTE').toUpperCase()}</strong>
+              <span style="font-size: 8px; color: #64748b; font-weight: 700; text-transform: uppercase;">Comprador(a)${contractRg ? ` • RG: ${contractRg}` : ''}</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top: 12px; padding-top: 6px; border-top: 1px dashed #e2e8f0; font-size: 7.5px; color: #64748b; font-family: monospace;">
+          <div style="display: flex; justify-content: space-between;">
+            <span>Autenticação: ${(sale.id || '').toUpperCase()} • Recibo de Venda</span>
+            <span>Via Original Digital • Emissão: ${dateFormatted}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
  * Compact HTML for preview and print that fits and utilizes 1 single A4 page
  */
 export function buildContractHTML(sale: Sale, settings: Settings, installments?: Installment[]): string {
+  if (isSaleReceiptType(sale)) {
+    return buildSaleReceiptHTML(sale, settings);
+  }
   const companyName = (settings.companyName || 'NEXUS COMMERCE').toUpperCase();
   const sellerName = getSystemSellerName(settings, sale);
   const dateFormatted = formatLocalDateBR(sale.date || sale.createdAt || new Date());

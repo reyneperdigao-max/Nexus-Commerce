@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import {
   ArrowLeft,
   Search,
@@ -14,19 +14,22 @@ import {
   Trash2,
   MessageCircle,
   User,
+  UserPlus,
   ArrowRight,
   Check,
-  Clock,
-  AlertCircle,
   X,
   Briefcase,
   Calendar,
+  Phone,
+  MapPin,
+  CreditCard,
 } from 'lucide-react';
-import { Installment, Sale } from '../../types';
+import { Client, Installment, Sale } from '../../types';
 import { formatLocalDateBR, parseDateToMidnight } from '../../lib/dateUtils';
 import { calculateSaleInvestment } from '../../lib/investmentUtils';
 
 interface ClientsViewProps {
+  clients: Client[];
   sales: Sale[];
   installments: Installment[];
   clientsList: string[];
@@ -39,6 +42,12 @@ interface ClientsViewProps {
   setSearchTerm: (val: string) => void;
   todayTime: Date;
   money: (val: number) => string;
+  openNewClientModal?: boolean;
+  onClearOpenNewClientModal?: () => void;
+  onAddClient: (c: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Client | null>;
+  onUpdateClient: (id: string, updates: Partial<Client>) => Promise<boolean>;
+  onDeleteClientProfile: (id: string) => Promise<boolean>;
+  onOpenConfirm: (title: string, message: string, onConfirm: () => void) => void;
   onOpenAmortize: (pendingInst: Installment) => void;
   onOpenShareSignModal: (sale: Sale) => void;
   onOpenAuditModal: (sale: Sale) => void;
@@ -55,7 +64,27 @@ interface ClientsViewProps {
   onShowToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
+function getSaleModalityBadge(sale: Sale) {
+  if (sale.saleType === 'pix') {
+    return {
+      label: 'Pix',
+      className: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+    };
+  }
+  if (sale.saleType === 'credit_card') {
+    return {
+      label: 'Crédito',
+      className: 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.18]',
+    };
+  }
+  return {
+    label: 'Crediário',
+    className: 'bg-white/[0.04] text-zinc-400 border-[#23272F]',
+  };
+}
+
 export function ClientsView({
+  clients,
   sales,
   installments,
   clientsList,
@@ -68,6 +97,12 @@ export function ClientsView({
   setSearchTerm,
   todayTime,
   money,
+  openNewClientModal,
+  onClearOpenNewClientModal,
+  onAddClient,
+  onUpdateClient,
+  onDeleteClientProfile,
+  onOpenConfirm,
   onOpenAmortize,
   onOpenShareSignModal,
   onOpenAuditModal,
@@ -86,6 +121,97 @@ export function ClientsView({
   const [editingCostSaleId, setEditingCostSaleId] = useState<string | null>(null);
   const [editingCostValue, setEditingCostValue] = useState<string>('');
   const [savingCostSaleId, setSavingCostSaleId] = useState<string | null>(null);
+
+  const [showClientModal, setShowClientModal] = useState(false);
+  const [editingClientRecord, setEditingClientRecord] = useState<Client | null>(null);
+  const [clientNameInput, setClientNameInput] = useState('');
+  const [clientCpfInput, setClientCpfInput] = useState('');
+  const [clientRgInput, setClientRgInput] = useState('');
+  const [clientPhoneInput, setClientPhoneInput] = useState('');
+  const [clientAddressInput, setClientAddressInput] = useState('');
+  const [clientNotesInput, setClientNotesInput] = useState('');
+  const [savingClient, setSavingClient] = useState(false);
+
+  const openClientFormModal = (existing?: Client | null) => {
+    setEditingClientRecord(existing || null);
+    setClientNameInput(existing?.name || '');
+    setClientCpfInput(existing?.cpf || '');
+    setClientRgInput(existing?.rg || '');
+    setClientPhoneInput(existing?.phone || '');
+    setClientAddressInput(existing?.address || '');
+    setClientNotesInput(existing?.notes || '');
+    setShowClientModal(true);
+  };
+
+  useEffect(() => {
+    if (openNewClientModal) {
+      openClientFormModal(null);
+      onClearOpenNewClientModal?.();
+    }
+  }, [openNewClientModal, onClearOpenNewClientModal]);
+
+  const handleSaveClientForm = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanName = clientNameInput.trim();
+    if (!cleanName) {
+      onShowToast('Informe o nome completo do cliente.', 'error');
+      return;
+    }
+
+    const duplicate = clients.find(
+      (c) =>
+        c.name.trim().toLowerCase() === cleanName.toLowerCase() &&
+        c.id !== editingClientRecord?.id
+    );
+    if (duplicate) {
+      onShowToast(`Já existe um cliente cadastrado com o nome "${duplicate.name}".`, 'error');
+      return;
+    }
+
+    setSavingClient(true);
+    try {
+      const payload = {
+        name: cleanName,
+        cpf: clientCpfInput.trim() || undefined,
+        rg: clientRgInput.trim() || undefined,
+        phone: clientPhoneInput.trim(),
+        address: clientAddressInput.trim() || undefined,
+        notes: clientNotesInput.trim() || undefined,
+      };
+
+      if (editingClientRecord && !editingClientRecord.id.startsWith('legacy::')) {
+        const ok = await onUpdateClient(editingClientRecord.id, payload);
+        if (ok) {
+          if (selectedClient === editingClientRecord.name) {
+            setSelectedClient(cleanName);
+          }
+          onShowToast('Cadastro do cliente atualizado!');
+          setShowClientModal(false);
+          setEditingClientRecord(null);
+        } else {
+          onShowToast('Não foi possível atualizar o cliente.', 'error');
+        }
+      } else {
+        const created = await onAddClient(payload);
+        if (created) {
+          onShowToast(
+            editingClientRecord
+              ? 'Cadastro do cliente salvo na carteira!'
+              : 'Cliente cadastrado com sucesso!'
+          );
+          if (selectedClient && editingClientRecord?.name === selectedClient) {
+            setSelectedClient(created.name);
+          }
+          setShowClientModal(false);
+          setEditingClientRecord(null);
+        } else {
+          onShowToast('Não foi possível salvar o cliente.', 'error');
+        }
+      }
+    } finally {
+      setSavingClient(false);
+    }
+  };
 
   const startEditingCost = (sale: Sale, e?: MouseEvent) => {
     if (e) e.stopPropagation();
@@ -155,18 +281,28 @@ export function ClientsView({
         </div>
 
         {!selectedClient && (
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-              size={16}
-            />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar comprador..."
-              className="fintech-input w-full pl-10 pr-4"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                size={16}
+              />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Buscar cliente, CPF ou tel..."
+                className="fintech-input w-full pl-10 pr-4"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => openClientFormModal(null)}
+              className="h-11 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.14)] hover:brightness-95 transition-all cursor-pointer shrink-0"
+            >
+              <UserPlus size={15} strokeWidth={2.4} />
+              <span>Cadastrar Cliente</span>
+            </button>
           </div>
         )}
       </div>
@@ -174,41 +310,125 @@ export function ClientsView({
       {selectedClient ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Perfil do Cliente (4 colunas) */}
-          <div className="lg:col-span-4 glass-card p-6 flex flex-col items-center text-center gap-5">
-            <div className="w-20 h-20 rounded-2xl bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] flex items-center justify-center text-3xl font-bold">
-              {selectedClient.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 w-full">
-              <h3 className="text-xl font-bold text-white truncate">{selectedClient}</h3>
-              <span className="inline-block text-xs font-medium text-emerald-400 mt-1">
-                Cadastro Ativo
-              </span>
-            </div>
+          {(() => {
+            const clientRecord = clients.find(
+              (c) => c.name.trim().toLowerCase() === selectedClient.trim().toLowerCase()
+            );
+            const clientSales = sales.filter((s) => s.client === selectedClient);
+            const pend = installments
+              .filter((i) => i.client === selectedClient && i.status === 'Pendente')
+              .reduce((acc, i) => acc + (Number(i.value) || 0), 0);
+            const instPaid = installments
+              .filter((i) => i.client === selectedClient && i.status === 'Pago')
+              .reduce((acc, i) => acc + (Number(i.value) || 0), 0);
+            const directPaid = clientSales
+              .filter((s) => s.saleType === 'pix' || s.saleType === 'credit_card')
+              .reduce((acc, s) => acc + (Number(s.total) || 0), 0);
+            const paid = instPaid + directPaid;
 
-            {(() => {
-              const clientSales = sales.filter((s) => s.client === selectedClient);
-              const pend = installments
-                .filter((i) => i.client === selectedClient && i.status === 'Pendente')
-                .reduce((acc, i) => acc + (Number(i.value) || 0), 0);
-              const paid = installments
-                .filter((i) => i.client === selectedClient && i.status === 'Pago')
-                .reduce((acc, i) => acc + (Number(i.value) || 0), 0);
+            let clientOriginalInvested = 0;
+            let clientRemainingInvested = 0;
+            let clientRecoveredCapital = 0;
+            clientSales.forEach((s) => {
+              const sInsts = installments.filter((i) => i.saleId === s.id);
+              const inv = calculateSaleInvestment(s, sInsts);
+              clientOriginalInvested += inv.originalCost;
+              clientRemainingInvested += inv.remainingInvested;
+              clientRecoveredCapital += inv.recoveredCapital;
+            });
 
-              let clientOriginalInvested = 0;
-              let clientRemainingInvested = 0;
-              let clientRecoveredCapital = 0;
-              clientSales.forEach((s) => {
-                const sInsts = installments.filter((i) => i.saleId === s.id);
-                const inv = calculateSaleInvestment(s, sInsts);
-                clientOriginalInvested += inv.originalCost;
-                clientRemainingInvested += inv.remainingInvested;
-                clientRecoveredCapital += inv.recoveredCapital;
-              });
+            return (
+              <div className="lg:col-span-4 glass-card p-6 flex flex-col items-center text-center gap-5">
+                <div className="w-20 h-20 rounded-2xl bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] flex items-center justify-center text-3xl font-bold">
+                  {selectedClient.charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0 w-full">
+                  <h3 className="text-xl font-bold text-white truncate">{selectedClient}</h3>
+                  <span className="inline-block text-xs font-medium text-emerald-400 mt-1">
+                    Cadastro Ativo
+                  </span>
+                </div>
 
-              return (
-                <div className="w-full grid grid-cols-2 gap-3 pt-4 border-t border-[#23272F]">
+                {/* Ficha Cadastral do Cliente */}
+                <div className="w-full p-4 rounded-xl bg-[#000000]/75 border border-[#23272F] text-left flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#23272F]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      Dados Cadastrais
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openClientFormModal(
+                            clientRecord || {
+                              id: `legacy::${selectedClient}`,
+                              name: selectedClient,
+                              createdAt: new Date().toISOString(),
+                              phone: '',
+                            }
+                          )
+                        }
+                        className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-[#E5E7EB] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Pencil size={11} />
+                        <span>Editar</span>
+                      </button>
+                      {clientRecord && !clientRecord.id.startsWith('legacy::') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenConfirm(
+                              'Excluir Cadastro de Cliente',
+                              `Deseja remover "${clientRecord.name}" da lista de clientes cadastrados? As vendas já registradas permanecem no histórico.`,
+                              async () => {
+                                const ok = await onDeleteClientProfile(clientRecord.id);
+                                if (ok) {
+                                  onShowToast('Cadastro do cliente excluído.');
+                                  setSelectedClient(null);
+                                }
+                              }
+                            );
+                          }}
+                          className="h-7 w-7 rounded-lg bg-white/[0.04] hover:bg-red-500/20 border border-[#23272F] hover:border-red-500/40 text-zinc-400 hover:text-red-400 grid place-items-center transition-colors cursor-pointer"
+                          title="Excluir Cadastro"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex items-center gap-2 text-zinc-300">
+                      <CreditCard size={13} className="text-zinc-500 shrink-0" />
+                      <span className="truncate">
+                        CPF: <strong className="text-white">{clientRecord?.cpf || 'Não informado'}</strong>
+                        {clientRecord?.rg ? ` · RG: ${clientRecord.rg}` : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-zinc-300">
+                      <Phone size={13} className="text-zinc-500 shrink-0" />
+                      <span className="truncate">
+                        Tel: <strong className="text-white">{clientRecord?.phone || 'Não informado'}</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-start gap-2 text-zinc-300">
+                      <MapPin size={13} className="text-zinc-500 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed break-words">
+                        {clientRecord?.address || 'Endereço não informado'}
+                      </span>
+                    </div>
+                    {clientRecord?.notes && (
+                      <p className="text-[11px] text-zinc-400 pt-1 border-t border-white/[0.06] leading-relaxed">
+                        Obs: {clientRecord.notes}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="w-full grid grid-cols-2 gap-3 pt-2 border-t border-[#23272F]">
                   <div className="p-3.5 bg-[#000000]/80 border border-[#23272F] rounded-xl">
-                    <span className="text-[11px] font-medium text-zinc-400 block">Contratos</span>
+                    <span className="text-[11px] font-medium text-zinc-400 block">Operações</span>
                     <strong className="text-lg font-bold text-white tabular-figure block mt-0.5">
                       {clientSales.length}
                     </strong>
@@ -229,7 +449,7 @@ export function ClientsView({
                     <span className="text-[11px] text-zinc-500 block mt-0.5 tabular-figure">
                       {clientRecoveredCapital > 0
                         ? `Abatido: ${money(clientRecoveredCapital)} de ${money(clientOriginalInvested)}`
-                        : 'Abatimento automático conforme parcelas pagas'}
+                        : 'Abatimento automático conforme pagamentos'}
                     </span>
                   </div>
                   <div className="col-span-2 p-4 bg-[#000000]/80 border border-[#23272F] rounded-xl">
@@ -242,16 +462,16 @@ export function ClientsView({
                     </span>
                   </div>
                 </div>
-              );
-            })()}
-          </div>
+              </div>
+            );
+          })()}
 
-          {/* Contratos do Cliente (8 colunas) */}
+          {/* Contratos e Vendas do Cliente (8 colunas) */}
           <div className="lg:col-span-8 flex flex-col gap-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#23272F]">
               <div className="flex items-center gap-2">
                 <History size={17} className="text-[#E5E7EB]" />
-                <h3 className="text-base font-bold text-white">Carteira de Contratos</h3>
+                <h3 className="text-base font-bold text-white">Histórico de Compras & Contratos</h3>
               </div>
               <span className="text-xs font-medium text-zinc-400 tabular-figure">
                 {sales.filter((s) => s.client === selectedClient).length} registro(s)
@@ -262,6 +482,8 @@ export function ClientsView({
               .filter((s) => s.client === selectedClient)
               .map((sale) => {
                 const isExpanded = expandedSaleId === sale.id;
+                const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
+                const modalityBadge = getSaleModalityBadge(sale);
                 const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
                 const sInstallments = installments.filter((i) => i.saleId === sale.id);
                 const paidCount = sInstallments.filter((i) => i.status === 'Pago').length;
@@ -274,6 +496,13 @@ export function ClientsView({
                 const calculatedProfit = currentCost > 0 ? saleExpectedReturn - currentCost : 0;
                 const isEditingCost = editingCostSaleId === sale.id;
                 const isSavingCost = savingCostSaleId === sale.id;
+
+                const paymentSummaryLabel =
+                  sale.saleType === 'pix'
+                    ? 'Pix / À Vista'
+                    : sale.saleType === 'credit_card'
+                      ? `${sale.cardInstallments || sale.installmentsCount || 1}x de ${money(sale.cardInstallmentValue || sale.installmentValue || sale.total)} no cartão`
+                      : `${paidCount}/${sale.installmentsCount} parcelas`;
 
                 return (
                   <div
@@ -298,9 +527,16 @@ export function ClientsView({
                           {sale.productName.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-sm sm:text-base font-bold text-white truncate">{sale.productName}</h4>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-sm sm:text-base font-bold text-white truncate">{sale.productName}</h4>
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${modalityBadge.className}`}
+                            >
+                              {modalityBadge.label}
+                            </span>
+                          </div>
                           <span className="text-xs text-zinc-400 tabular-figure block mt-0.5">
-                            {money(sale.total)} · {paidCount}/{sale.installmentsCount} parcelas
+                            {money(sale.total)} · {paymentSummaryLabel}
                           </span>
                           <span
                             className={`text-[11px] font-medium tabular-figure block mt-0.5 ${
@@ -337,7 +573,7 @@ export function ClientsView({
 
                     {isExpanded && (
                       <div className="border-t border-[#23272F] p-4 sm:p-6 flex flex-col gap-5 bg-[#000000]/70 animate-view-enter">
-                        {/* Resumo do Contrato */}
+                        {/* Resumo do Contrato / Venda */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div className="p-4 rounded-xl bg-white/[0.02] border border-[#23272F]">
                             <span className="text-[11px] font-medium text-zinc-400 block">Identificação</span>
@@ -357,7 +593,11 @@ export function ClientsView({
                               <strong className="text-sm text-white truncate">{sale.productName}</strong>
                             </div>
                             <span className="text-xs text-zinc-400 block mt-1.5">
-                              {isSigned ? 'Assinado eletronicamente' : 'Aguardando assinatura'}
+                              {isReceiptSale
+                                ? `Recibo emitido • Garantia: ${sale.warrantyText || '90 dias'}`
+                                : isSigned
+                                  ? 'Assinado eletronicamente'
+                                  : 'Aguardando assinatura'}
                             </span>
                           </div>
 
@@ -379,8 +619,11 @@ export function ClientsView({
                               )}
                             </div>
                             <span className="text-xs text-zinc-400 tabular-figure block mt-1">
-                              {sale.installmentsCount}x de {money(sale.installmentValue)}
-                              {sale.isInterestOnly ? ` (${sale.interestRate}% juros)` : ''}
+                              {sale.saleType === 'pix'
+                                ? 'Pago via Pix / À Vista'
+                                : sale.saleType === 'credit_card'
+                                  ? `Cartão ${sale.cardInstallments || sale.installmentsCount || 1}x de ${money(sale.cardInstallmentValue || sale.installmentValue || sale.total)}`
+                                  : `${sale.installmentsCount}x de ${money(sale.installmentValue)}${sale.isInterestOnly ? ` (${sale.interestRate}% juros)` : ''}`}
                             </span>
                           </div>
                         </div>
@@ -472,7 +715,7 @@ export function ClientsView({
 
                         {/* Barra de Ações */}
                         <div className="flex flex-wrap items-center gap-2">
-                          {sale.isInterestOnly && sale.status === 'Ativa' && (
+                          {!isReceiptSale && sale.isInterestOnly && sale.status === 'Ativa' && (
                             <button
                               type="button"
                               onClick={() => {
@@ -490,16 +733,18 @@ export function ClientsView({
                             </button>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => onOpenShareSignModal(sale)}
-                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.06] text-[#E5E7EB] hover:bg-white hover:text-[#000000] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <PenTool size={13} />
-                            <span>Assinatura</span>
-                          </button>
+                          {!isReceiptSale && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenShareSignModal(sale)}
+                              className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.06] text-[#E5E7EB] hover:bg-white hover:text-[#000000] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <PenTool size={13} />
+                              <span>Assinatura</span>
+                            </button>
+                          )}
 
-                          {isSigned && (
+                          {!isReceiptSale && isSigned && (
                             <button
                               type="button"
                               onClick={() => onOpenAuditModal(sale)}
@@ -516,7 +761,7 @@ export function ClientsView({
                             className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                           >
                             <FileText size={13} />
-                            <span>Contrato</span>
+                            <span>{isReceiptSale ? 'Recibo' : 'Contrato'}</span>
                           </button>
 
                           <button
@@ -530,24 +775,11 @@ export function ClientsView({
 
                           <button
                             type="button"
-                            onClick={() => {
-                              if (isSigned) {
-                                onShowToast(
-                                  'Este contrato já foi assinado digitalmente. Edições bloqueadas.',
-                                  'error'
-                                );
-                                return;
-                              }
-                              onEditSale(sale);
-                            }}
-                            className={`h-9 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 ${
-                              isSigned
-                                ? 'border-white/[0.06] text-zinc-600 cursor-not-allowed'
-                                : 'border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-white cursor-pointer'
-                            }`}
+                            onClick={() => onEditSale(sale)}
+                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Pencil size={13} />
-                            <span>{isSigned ? 'Selado' : 'Editar'}</span>
+                            <span>Editar</span>
                           </button>
 
                           <button
@@ -560,122 +792,124 @@ export function ClientsView({
                           </button>
                         </div>
 
-                        {/* Parcelas */}
-                        <div className="flex flex-col gap-3 pt-2 border-t border-white/[0.07]">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-xs font-semibold text-zinc-300">Parcelas do Contrato</h4>
-                            <button
-                              type="button"
-                              onClick={() => onShareSaleTableWhatsApp(sale)}
-                              className="h-8 px-3 rounded-lg bg-[#25D366]/12 border border-[#25D366]/25 text-[#25D366] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <MessageCircle size={12} />
-                              <span>Enviar Tabela</span>
-                            </button>
-                          </div>
+                        {/* Parcelas (apenas para Crediário) */}
+                        {!isReceiptSale && (
+                          <div className="flex flex-col gap-3 pt-2 border-t border-white/[0.07]">
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className="text-xs font-semibold text-zinc-300">Parcelas do Contrato</h4>
+                              <button
+                                type="button"
+                                onClick={() => onShareSaleTableWhatsApp(sale)}
+                                className="h-8 px-3 rounded-lg bg-[#25D366]/12 border border-[#25D366]/25 text-[#25D366] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <MessageCircle size={12} />
+                                <span>Enviar Tabela</span>
+                              </button>
+                            </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                            {sInstallments
-                              .sort((a, b) => a.number - b.number)
-                              .map((inst) => {
-                                const isPaid = inst.status === 'Pago';
-                                const dueDateObj = parseDateToMidnight(inst.dueDate);
-                                const isOverdue = !isPaid && dueDateObj.getTime() < todayTime.getTime();
-                                const isDueToday = !isPaid && dueDateObj.getTime() === todayTime.getTime();
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                              {sInstallments
+                                .sort((a, b) => a.number - b.number)
+                                .map((inst) => {
+                                  const isPaid = inst.status === 'Pago';
+                                  const dueDateObj = parseDateToMidnight(inst.dueDate);
+                                  const isOverdue = !isPaid && dueDateObj.getTime() < todayTime.getTime();
+                                  const isDueToday = !isPaid && dueDateObj.getTime() === todayTime.getTime();
 
-                                return (
-                                  <div
-                                    key={inst.id}
-                                    className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 ${
-                                      isPaid
-                                        ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-                                        : isOverdue
-                                          ? 'border-red-500/35 bg-red-500/[0.06]'
-                                          : isDueToday
-                                            ? 'border-purple-500/35 bg-purple-500/[0.06]'
-                                            : 'border-white/[0.08] bg-white/[0.02]'
-                                    }`}
-                                  >
-                                    <div className="flex items-start justify-between gap-2">
-                                      <div>
-                                        <span
-                                          className={`text-[11px] font-semibold block ${
-                                            isPaid
-                                              ? 'text-emerald-400'
-                                              : isOverdue
-                                                ? 'text-red-400'
-                                                : isDueToday
-                                                  ? 'text-purple-300'
-                                                  : 'text-zinc-400'
-                                          }`}
-                                        >
-                                          Parcela {inst.number}/{sale.installmentsCount}
-                                        </span>
-                                        <strong className="text-sm font-bold text-white tabular-figure block mt-0.5">
-                                          {money(inst.value)}
-                                        </strong>
-                                        {isPaid ? (
-                                          <span className="text-[11px] text-zinc-400 tabular-figure">
-                                            {formatLocalDateBR(inst.dueDate)}
+                                  return (
+                                    <div
+                                      key={inst.id}
+                                      className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 ${
+                                        isPaid
+                                          ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
+                                          : isOverdue
+                                            ? 'border-red-500/35 bg-red-500/[0.06]'
+                                            : isDueToday
+                                              ? 'border-purple-500/35 bg-purple-500/[0.06]'
+                                              : 'border-white/[0.08] bg-white/[0.02]'
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                          <span
+                                            className={`text-[11px] font-semibold block ${
+                                              isPaid
+                                                ? 'text-emerald-400'
+                                                : isOverdue
+                                                  ? 'text-red-400'
+                                                  : isDueToday
+                                                    ? 'text-purple-300'
+                                                    : 'text-zinc-400'
+                                            }`}
+                                          >
+                                            Parcela {inst.number}/{sale.installmentsCount}
                                           </span>
+                                          <strong className="text-sm font-bold text-white tabular-figure block mt-0.5">
+                                            {money(inst.value)}
+                                          </strong>
+                                          {isPaid ? (
+                                            <span className="text-[11px] text-zinc-400 tabular-figure">
+                                              {formatLocalDateBR(inst.dueDate)}
+                                            </span>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() => onEditDueDate(inst)}
+                                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer tabular-figure"
+                                              title="Alterar prazo de vencimento"
+                                            >
+                                              <span>{formatLocalDateBR(inst.dueDate)}</span>
+                                              <Calendar size={11} className="text-[#D1D5DB] shrink-0" />
+                                            </button>
+                                          )}
+                                        </div>
+                                        {isPaid ? (
+                                          <Check size={13} className="text-emerald-400 shrink-0" />
                                         ) : (
                                           <button
                                             type="button"
                                             onClick={() => onEditDueDate(inst)}
-                                            className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer tabular-figure"
+                                            className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-[#23272F] hover:border-white/30 text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer shrink-0"
                                             title="Alterar prazo de vencimento"
                                           >
-                                            <span>{formatLocalDateBR(inst.dueDate)}</span>
-                                            <Calendar size={11} className="text-[#D1D5DB] shrink-0" />
+                                            <Calendar size={12} />
                                           </button>
                                         )}
                                       </div>
+
                                       {isPaid ? (
-                                        <Check size={13} className="text-emerald-400 shrink-0" />
-                                      ) : (
                                         <button
                                           type="button"
-                                          onClick={() => onEditDueDate(inst)}
-                                          className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-[#23272F] hover:border-white/30 text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer shrink-0"
-                                          title="Alterar prazo de vencimento"
+                                          onClick={() => onViewReceipt(inst)}
+                                          className="w-full h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-zinc-200 text-[11px] font-semibold cursor-pointer"
                                         >
-                                          <Calendar size={12} />
+                                          Recibo
                                         </button>
+                                      ) : (
+                                        <div className="grid grid-cols-2 gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => onPayInstallment(inst)}
+                                            className="h-8 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-[11px] font-bold cursor-pointer"
+                                          >
+                                            Quitar
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => onShareInstallmentWhatsApp(sale, inst)}
+                                            className="h-8 rounded-lg bg-[#25D366]/15 border border-[#25D366]/30 text-[#25D366] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                                          >
+                                            <MessageCircle size={11} />
+                                            <span>Cobrar</span>
+                                          </button>
+                                        </div>
                                       )}
                                     </div>
-
-                                    {isPaid ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => onViewReceipt(inst)}
-                                        className="w-full h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-zinc-200 text-[11px] font-semibold cursor-pointer"
-                                      >
-                                        Recibo
-                                      </button>
-                                    ) : (
-                                      <div className="grid grid-cols-2 gap-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => onPayInstallment(inst)}
-                                          className="h-8 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-[11px] font-bold cursor-pointer"
-                                        >
-                                          Quitar
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => onShareInstallmentWhatsApp(sale, inst)}
-                                          className="h-8 rounded-lg bg-[#25D366]/15 border border-[#25D366]/30 text-[#25D366] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                                        >
-                                          <MessageCircle size={11} />
-                                          <span>Cobrar</span>
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                                  );
+                                })}
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -684,14 +918,27 @@ export function ClientsView({
           </div>
         </div>
       ) : filteredClients.length === 0 ? (
-        <div className="glass-card p-16 text-center flex flex-col items-center gap-3">
+        <div className="glass-card p-14 sm:p-16 text-center flex flex-col items-center gap-3.5">
           <User size={40} className="text-zinc-600" />
           <h4 className="text-sm font-semibold text-white">Nenhum cliente localizado</h4>
-          <p className="text-xs text-zinc-500">Os clientes são adicionados automaticamente ao registrar uma venda.</p>
+          <p className="text-xs text-zinc-500 max-w-sm">
+            Cadastre seus clientes aqui na aba Clientes para utilizá-los rapidamente nas novas vendas.
+          </p>
+          <button
+            type="button"
+            onClick={() => openClientFormModal(null)}
+            className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] font-bold text-xs flex items-center gap-2 hover:brightness-95 transition-all cursor-pointer mt-1"
+          >
+            <UserPlus size={14} />
+            <span>Cadastrar Primeiro Cliente</span>
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredClients.map((clientName) => {
+            const clientRecord = clients.find(
+              (c) => c.name.trim().toLowerCase() === clientName.trim().toLowerCase()
+            );
             const clientSales = sales.filter((s) => s.client === clientName);
             const totalVolume = clientSales.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
             const clientInvested = clientSales.reduce((acc, s) => {
@@ -704,7 +951,7 @@ export function ClientsView({
 
             return (
               <button
-                key={clientName}
+                key={clientRecord?.id || clientName}
                 type="button"
                 onClick={() => setSelectedClient(clientName)}
                 className="glass-card group p-5 flex items-center justify-between gap-3 hover:bg-[#121418] hover:border-white/30 transition-colors text-left cursor-pointer"
@@ -718,14 +965,20 @@ export function ClientsView({
                       {clientName}
                     </strong>
                     <span className="text-xs text-zinc-400 tabular-figure block mt-0.5 truncate">
-                      {clientSales.length} contrato(s) · {money(totalVolume)}
+                      {clientSales.length > 0
+                        ? `${clientSales.length} operação(ões) · ${money(totalVolume)}`
+                        : clientRecord?.phone || clientRecord?.cpf || 'Sem vendas registradas'}
                     </span>
                     <span
                       className={`text-[11px] font-medium block mt-0.5 tabular-figure ${
                         pendingCount > 0 ? 'text-[#D1D5DB]' : 'text-emerald-400'
                       }`}
                     >
-                      {pendingCount > 0 ? `${pendingCount} parcela(s) pendente(s)` : 'Sem pendências'}
+                      {pendingCount > 0
+                        ? `${pendingCount} parcela(s) pendente(s)`
+                        : clientSales.length > 0
+                          ? 'Sem pendências'
+                          : 'Cliente cadastrado'}
                       {clientInvested > 0 ? ` · Investido: ${money(clientInvested)}` : ''}
                     </span>
                   </div>
@@ -737,6 +990,146 @@ export function ClientsView({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Modal: Cadastrar / Editar Cliente (Exclusivo da aba Clientes) */}
+      {showClientModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => {
+              if (!savingClient) {
+                setShowClientModal(false);
+                setEditingClientRecord(null);
+              }
+            }}
+            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+          />
+          <div className="relative glass-card w-full max-w-lg p-5 sm:p-7 bg-[#0E1014] border-[#23272F] max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#23272F]">
+              <div>
+                <h3 className="text-lg font-bold text-white">
+                  {editingClientRecord ? 'Editar Cadastro do Cliente' : 'Cadastrar Novo Cliente'}
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Cadastro centralizado para uso automático nas vendas e recibos/contratos
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingClient}
+                onClick={() => {
+                  setShowClientModal(false);
+                  setEditingClientRecord(null);
+                }}
+                className="w-9 h-9 rounded-lg bg-white/[0.04] border border-[#23272F] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveClientForm} className="space-y-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Nome Completo *</label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  maxLength={200}
+                  value={clientNameInput}
+                  onChange={(e) => setClientNameInput(e.target.value)}
+                  placeholder="Ex: João da Silva"
+                  className="fintech-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">CPF / Documento</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={clientCpfInput}
+                    onChange={(e) => setClientCpfInput(e.target.value)}
+                    placeholder="000.000.000-00"
+                    className="fintech-input"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">RG</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={clientRgInput}
+                    onChange={(e) => setClientRgInput(e.target.value)}
+                    placeholder="Ex: 00.000.000-0 (Opcional)"
+                    className="fintech-input"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={clientPhoneInput}
+                  onChange={(e) => setClientPhoneInput(e.target.value)}
+                  placeholder="(00) 00000-0000"
+                  className="fintech-input"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Endereço Completo</label>
+                <input
+                  type="text"
+                  maxLength={400}
+                  value={clientAddressInput}
+                  onChange={(e) => setClientAddressInput(e.target.value)}
+                  placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
+                  className="fintech-input"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Observações (Opcional)</label>
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={clientNotesInput}
+                  onChange={(e) => setClientNotesInput(e.target.value)}
+                  placeholder="Referências, preferências ou observações do cadastro..."
+                  className="fintech-input min-h-[72px] py-2.5 resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={savingClient}
+                  onClick={() => {
+                    setShowClientModal(false);
+                    setEditingClientRecord(null);
+                  }}
+                  className="h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] text-zinc-300 font-semibold text-xs cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingClient}
+                  className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer disabled:opacity-50"
+                >
+                  {savingClient
+                    ? 'Salvando...'
+                    : editingClientRecord
+                      ? 'Salvar Cadastro'
+                      : 'Cadastrar Cliente'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

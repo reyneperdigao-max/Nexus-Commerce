@@ -18,9 +18,13 @@ import {
   Trash2,
   MessageCircle,
   Check,
-  Clock,
+  UserPlus,
+  QrCode,
+  CreditCard,
+  Receipt,
+  User,
 } from 'lucide-react';
-import { Installment, Product, Sale, Settings } from '../../types';
+import { Client, Installment, Product, Sale, SaleType, Settings } from '../../types';
 import { formatLocalDateBR, getLocalDateString, getFutureLocalDateString, parseDateToMidnight } from '../../lib/dateUtils';
 import { getSystemSellerName } from '../../lib/pdfGenerator';
 
@@ -28,6 +32,7 @@ interface SalesViewProps {
   sales: Sale[];
   filteredSales: Sale[];
   products: Product[];
+  clients: Client[];
   installments: Installment[];
   settings: Settings;
   searchTerm: string;
@@ -55,8 +60,9 @@ interface SalesViewProps {
   onQuickPayment: () => void;
   onQuickAdvance: () => void;
   onDownloadReportPDF: () => void;
-  onRegisterSale: (data: any) => Promise<boolean>;
+  onRegisterSale: (data: any) => Promise<Sale | null>;
   onUpdateSaleFull: (id: string, data: any, oldSale: Sale) => Promise<boolean>;
+  onNavigateToNewClient: () => void;
   onOpenAdvanceModal: (sale: Sale) => void;
   onOpenAmortize: (pendingInstallment: Installment) => void;
   onOpenShareSignModal: (sale: Sale) => void;
@@ -72,10 +78,30 @@ interface SalesViewProps {
   onShowToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
+function getSaleModalityBadge(sale: Sale) {
+  if (sale.saleType === 'pix') {
+    return {
+      label: 'Pix',
+      className: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+    };
+  }
+  if (sale.saleType === 'credit_card') {
+    return {
+      label: 'Crédito',
+      className: 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.18]',
+    };
+  }
+  return {
+    label: 'Crediário',
+    className: 'bg-white/[0.04] text-zinc-400 border-[#23272F]',
+  };
+}
+
 export function SalesView({
   sales,
   filteredSales,
   products,
+  clients,
   installments,
   settings,
   searchTerm,
@@ -105,6 +131,7 @@ export function SalesView({
   onDownloadReportPDF,
   onRegisterSale,
   onUpdateSaleFull,
+  onNavigateToNewClient,
   onOpenAdvanceModal,
   onOpenAmortize,
   onOpenShareSignModal,
@@ -121,23 +148,96 @@ export function SalesView({
 }: SalesViewProps) {
   const [saleFormImei, setSaleFormImei] = useState('');
   const [saleFormProductName, setSaleFormProductName] = useState('');
+  const [saleFormWarranty, setSaleFormWarranty] = useState('90 dias');
+  const [saleFormDate, setSaleFormDate] = useState(getLocalDateString());
+  const [saleTypeForm, setSaleTypeForm] = useState<SaleType>('crediario');
+  const [selectedClientId, setSelectedClientId] = useState<string>('');
+  const [clientPickerFilter, setClientPickerFilter] = useState('');
+
+  // Pix / À Vista state
+  const [pixPaidAmount, setPixPaidAmount] = useState<string>('');
+  const [pixPaymentConfirmed, setPixPaymentConfirmed] = useState<boolean>(false);
+
+  // Cartão de Crédito state
+  const [cardDevicePrice, setCardDevicePrice] = useState<string>('');
+  const [cardInstallmentsCount, setCardInstallmentsCount] = useState<number>(1);
+  const [cardInstallmentVal, setCardInstallmentVal] = useState<string>('');
+  const [cardTotalVal, setCardTotalVal] = useState<string>('');
+  const [isSubmittingSale, setIsSubmittingSale] = useState(false);
 
   useEffect(() => {
     if (!showSaleForm) return;
+    setClientPickerFilter('');
+
     if (saleToEdit) {
       const linkedProd = products.find((p) => p.id === saleToEdit.productId);
       const linkedImei = linkedProd?.imei || '';
       setSaleFormImei(saleToEdit.productImei || linkedImei || '');
       setSaleFormProductName(saleToEdit.productName || linkedProd?.name || '');
-    } else if (saleFormSelectedProductId) {
-      const prod = products.find((p) => p.id === saleFormSelectedProductId);
-      setSaleFormImei(prod?.imei || '');
-      setSaleFormProductName(prod?.name || '');
+      setSaleFormWarranty(saleToEdit.warrantyText || '90 dias');
+      setSaleFormDate(saleToEdit.date ? getLocalDateString(saleToEdit.date) : getLocalDateString());
+
+      const matchedClient =
+        (saleToEdit.clientId && clients.find((c) => c.id === saleToEdit.clientId)) ||
+        clients.find((c) => c.name.trim().toLowerCase() === (saleToEdit.client || '').trim().toLowerCase());
+      setSelectedClientId(matchedClient?.id || '');
+
+      const editType: SaleType = saleToEdit.saleType || 'crediario';
+      setSaleTypeForm(editType);
+
+      if (editType === 'pix') {
+        setPixPaidAmount(String(saleToEdit.total || ''));
+        setPixPaymentConfirmed(saleToEdit.paymentConfirmed ?? true);
+      } else {
+        setPixPaidAmount(String(saleToEdit.total || ''));
+        setPixPaymentConfirmed(false);
+      }
+
+      if (editType === 'credit_card') {
+        const n = Math.min(18, Math.max(1, Number(saleToEdit.cardInstallments || saleToEdit.installmentsCount) || 1));
+        const base = Number(saleToEdit.deviceBasePrice || saleToEdit.total) || 0;
+        const tot = Number(saleToEdit.cardTotalCharged || saleToEdit.total) || 0;
+        const pmt = Number(saleToEdit.cardInstallmentValue || (tot > 0 ? tot / n : 0));
+        setCardInstallmentsCount(n);
+        setCardDevicePrice(base > 0 ? String(base) : '');
+        setCardTotalVal(tot > 0 ? String(tot) : '');
+        setCardInstallmentVal(pmt > 0 ? pmt.toFixed(2) : '');
+      } else {
+        const tot = Number(saleToEdit.total) || 0;
+        setCardInstallmentsCount(1);
+        setCardDevicePrice(tot > 0 ? String(tot) : '');
+        setCardTotalVal(tot > 0 ? String(tot) : '');
+        setCardInstallmentVal(tot > 0 ? tot.toFixed(2) : '');
+      }
     } else {
-      setSaleFormImei('');
-      setSaleFormProductName('');
+      setSaleFormWarranty('90 dias');
+      setSaleFormDate(getLocalDateString());
+      setSelectedClientId('');
+      setSaleTypeForm('crediario');
+      setPixPaymentConfirmed(false);
+
+      if (saleFormSelectedProductId) {
+        const prod = products.find((p) => p.id === saleFormSelectedProductId);
+        setSaleFormImei(prod?.imei || '');
+        setSaleFormProductName(prod?.name || '');
+        const basePrice = prod?.sale !== undefined ? Number(prod.sale) : 0;
+        const priceStr = basePrice > 0 ? String(basePrice) : '';
+        setPixPaidAmount(priceStr);
+        setCardDevicePrice(priceStr);
+        setCardTotalVal(priceStr);
+        setCardInstallmentsCount(1);
+        setCardInstallmentVal(basePrice > 0 ? basePrice.toFixed(2) : '');
+      } else {
+        setSaleFormImei('');
+        setSaleFormProductName('');
+        setPixPaidAmount('');
+        setCardDevicePrice('');
+        setCardTotalVal('');
+        setCardInstallmentsCount(1);
+        setCardInstallmentVal('');
+      }
     }
-  }, [showSaleForm, saleToEdit, saleFormSelectedProductId, products]);
+  }, [showSaleForm, saleToEdit, saleFormSelectedProductId, products, clients]);
 
   const activeCount = sales.filter((s) => {
     const sInsts = installments.filter((i) => i.saleId === s.id);
@@ -173,6 +273,54 @@ export function SalesView({
         : getFutureLocalDateString(30);
     const currentSeller = saleToEdit?.sellerName || getSystemSellerName(settings, saleToEdit);
 
+    const selectedClientRecord = clients.find((c) => c.id === selectedClientId) || null;
+    const filteredClientsForSelect = clients.filter((c) => {
+      if (!clientPickerFilter.trim()) return true;
+      const q = clientPickerFilter.trim().toLowerCase();
+      return (
+        c.name.toLowerCase().includes(q) ||
+        (c.cpf || '').toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q)
+      );
+    });
+
+    const handleCardDevicePriceChange = (val: string) => {
+      setCardDevicePrice(val);
+      const num = parseFloat(val.replace(',', '.'));
+      if (Number.isFinite(num) && num >= 0) {
+        setCardTotalVal(String(num));
+        setCardInstallmentVal((num / cardInstallmentsCount).toFixed(2));
+      } else if (val === '') {
+        setCardTotalVal('');
+        setCardInstallmentVal('');
+      }
+    };
+
+    const handleCardInstallmentsChange = (n: number) => {
+      const clamped = Math.min(18, Math.max(1, n));
+      setCardInstallmentsCount(clamped);
+      const tot = parseFloat((cardTotalVal || cardDevicePrice || '0').replace(',', '.'));
+      if (Number.isFinite(tot) && tot > 0) {
+        setCardInstallmentVal((tot / clamped).toFixed(2));
+      }
+    };
+
+    const handleCardInstallmentValChange = (val: string) => {
+      setCardInstallmentVal(val);
+      const pmt = parseFloat(val.replace(',', '.'));
+      if (Number.isFinite(pmt) && pmt >= 0) {
+        setCardTotalVal((pmt * cardInstallmentsCount).toFixed(2));
+      }
+    };
+
+    const handleCardTotalValChange = (val: string) => {
+      setCardTotalVal(val);
+      const tot = parseFloat(val.replace(',', '.'));
+      if (Number.isFinite(tot) && tot >= 0) {
+        setCardInstallmentVal((tot / cardInstallmentsCount).toFixed(2));
+      }
+    };
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 8 }}
@@ -182,10 +330,14 @@ export function SalesView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 mb-6 border-b border-white/[0.08]">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              {saleToEdit ? 'Editar Contrato e Venda' : 'Nova Operação Comercial'}
+              {saleToEdit
+                ? saleTypeForm === 'crediario'
+                  ? 'Editar Contrato e Venda'
+                  : 'Editar Venda e Recibo'
+                : 'Nova Operação Comercial'}
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Preencha os dados do cliente, ativo e condições de pagamento
+              Selecione o cliente cadastrado na aba Clientes, o aparelho e o tipo de venda
             </p>
           </div>
           <button
@@ -227,97 +379,292 @@ export function SalesView({
               return;
             }
 
+            const clientName = (selectedClientRecord?.name || saleToEdit?.client || '').trim();
+            if (!clientName) {
+              onShowToast('Selecione um cliente cadastrado antes de finalizar a venda.', 'error');
+              return;
+            }
+
             const selectedProd = products.find(
               (p) => p.id === resolvedProductId || String(p.id).trim() === resolvedProductId
             );
 
-            const parsedCost =
-              f.costPrice?.value !== '' && !isNaN(Number(f.costPrice?.value))
+            const parsedCostFromForm =
+              f.costPrice?.value !== undefined && f.costPrice?.value !== '' && !isNaN(Number(f.costPrice?.value))
                 ? Math.max(0, Number(f.costPrice.value))
-                : saleToEdit?.costPrice !== undefined
-                  ? Math.max(0, saleToEdit.costPrice)
-                  : 0;
-            const parsedTotal =
-              f.manualSalePrice?.value !== '' && !isNaN(Number(f.manualSalePrice?.value))
-                ? Number(f.manualSalePrice.value)
-                : saleToEdit?.total || selectedProd?.sale || 0;
+                : saleFormCostPrice !== '' && !isNaN(Number(saleFormCostPrice))
+                  ? Math.max(0, Number(saleFormCostPrice))
+                  : saleToEdit?.costPrice !== undefined
+                    ? Math.max(0, saleToEdit.costPrice)
+                    : selectedProd?.cost !== undefined
+                      ? Math.max(0, Number(selectedProd.cost) || 0)
+                      : 0;
 
-            if (parsedTotal <= 0) {
-              onShowToast('Por favor, informe um Preço Final válido para a venda.', 'error');
-              return;
-            }
-
-            const parsedDown =
-              f.downPayment?.value !== '' && !isNaN(Number(f.downPayment?.value))
-                ? Number(f.downPayment.value)
-                : saleToEdit?.downPayment || 0;
-            const parsedInst =
-              f.installments?.value !== '' && !isNaN(Number(f.installments?.value))
-                ? Math.max(1, Number(f.installments.value))
-                : saleToEdit?.installmentsCount || 12;
-            const parsedInterestRate =
-              isInterestOnlyForm && f.interestRate?.value !== '' && !isNaN(Number(f.interestRate?.value))
-                ? Number(f.interestRate.value)
-                : isInterestOnlyForm
-                  ? Number(interestRateForm) || 0
-                  : 0;
-
-            const saleData = {
+            let saleData: any = {
               productId: resolvedProductId,
               productName: (f.productName?.value !== undefined ? f.productName.value : saleFormProductName)
                 .trim()
                 .slice(0, 200),
               sellerName: f.sellerName?.value ? f.sellerName.value.trim() : currentSeller,
-              client: (f.client?.value || saleToEdit?.client || '').trim(),
-              clientPhone: (f.clientPhone?.value || saleToEdit?.clientPhone || '').trim(),
-              clientCpf: (f.clientCpf?.value || saleToEdit?.clientCpf || '').trim(),
-              clientRg: (f.clientRg?.value !== undefined ? f.clientRg.value : saleToEdit?.clientRg || '').trim(),
-              clientAddress: (f.clientAddress?.value || saleToEdit?.clientAddress || '').trim(),
-              installments: parsedInst,
-              saleDate:
-                f.saleDate?.value || (saleToEdit?.date ? getLocalDateString(saleToEdit.date) : getLocalDateString()),
-              firstDueDate: f.firstDueDate?.value || defaultFirstDue,
-              percentageAdjustment: 0,
-              manualSalePrice: parsedTotal,
-              downPayment: parsedDown,
-              isInterestOnly: isInterestOnlyForm,
-              interestRate: parsedInterestRate,
-              costPrice: parsedCost,
+              saleType: saleTypeForm,
+              clientId: selectedClientRecord?.id.startsWith('legacy::')
+                ? undefined
+                : selectedClientRecord?.id || saleToEdit?.clientId,
+              client: clientName,
+              clientPhone: (selectedClientRecord?.phone ?? saleToEdit?.clientPhone ?? '').trim(),
+              clientCpf: (selectedClientRecord?.cpf ?? saleToEdit?.clientCpf ?? '').trim(),
+              clientRg: (selectedClientRecord?.rg ?? saleToEdit?.clientRg ?? '').trim(),
+              clientAddress: (selectedClientRecord?.address ?? saleToEdit?.clientAddress ?? '').trim(),
+              saleDate: saleFormDate || getLocalDateString(),
+              costPrice: parsedCostFromForm,
               productImei: (f.productImei?.value !== undefined ? f.productImei.value : saleFormImei).trim().slice(0, 64),
+              warrantyText: saleFormWarranty.trim().slice(0, 200) || '90 dias',
+              percentageAdjustment: 0,
             };
 
-            if (saleToEdit) {
-              try {
+            if (saleTypeForm === 'pix') {
+              const paidNum = parseFloat((pixPaidAmount || '0').replace(',', '.'));
+              if (!Number.isFinite(paidNum) || paidNum <= 0) {
+                onShowToast('Informe um Valor Pago válido para a venda no Pix / À Vista.', 'error');
+                return;
+              }
+              if (!pixPaymentConfirmed) {
+                onShowToast('Marque a confirmação do pagamento à vista antes de concluir.', 'error');
+                return;
+              }
+              saleData = {
+                ...saleData,
+                manualSalePrice: Number(paidNum.toFixed(2)),
+                downPayment: Number(paidNum.toFixed(2)),
+                installments: 1,
+                firstDueDate: saleFormDate || getLocalDateString(),
+                isInterestOnly: false,
+                interestRate: 0,
+                paymentConfirmed: true,
+              };
+            } else if (saleTypeForm === 'credit_card') {
+              const baseNum = parseFloat((cardDevicePrice || '0').replace(',', '.'));
+              const totalChargedNum = parseFloat((cardTotalVal || cardDevicePrice || '0').replace(',', '.'));
+              const instValNum = parseFloat((cardInstallmentVal || '0').replace(',', '.'));
+
+              if (!Number.isFinite(baseNum) || baseNum <= 0) {
+                onShowToast('Informe um Valor do Aparelho válido.', 'error');
+                return;
+              }
+              if (!Number.isFinite(totalChargedNum) || totalChargedNum <= 0) {
+                onShowToast('Informe o Valor Total Cobrado no cartão.', 'error');
+                return;
+              }
+              const computedInstVal =
+                Number.isFinite(instValNum) && instValNum > 0
+                  ? Number(instValNum.toFixed(2))
+                  : Number((totalChargedNum / cardInstallmentsCount).toFixed(2));
+
+              saleData = {
+                ...saleData,
+                manualSalePrice: Number(totalChargedNum.toFixed(2)),
+                downPayment: Number(totalChargedNum.toFixed(2)),
+                installments: cardInstallmentsCount,
+                firstDueDate: saleFormDate || getLocalDateString(),
+                isInterestOnly: false,
+                interestRate: 0,
+                deviceBasePrice: Number(baseNum.toFixed(2)),
+                cardInstallments: cardInstallmentsCount,
+                cardInstallmentValue: computedInstVal,
+                cardTotalCharged: Number(totalChargedNum.toFixed(2)),
+              };
+            } else {
+              const parsedTotal =
+                f.manualSalePrice?.value !== '' && !isNaN(Number(f.manualSalePrice?.value))
+                  ? Number(f.manualSalePrice.value)
+                  : saleToEdit?.total || selectedProd?.sale || 0;
+
+              if (parsedTotal <= 0) {
+                onShowToast('Por favor, informe um Preço Final válido para a venda.', 'error');
+                return;
+              }
+
+              const parsedDown =
+                f.downPayment?.value !== '' && !isNaN(Number(f.downPayment?.value))
+                  ? Number(f.downPayment.value)
+                  : saleToEdit?.downPayment || 0;
+              const parsedInst =
+                f.installments?.value !== '' && !isNaN(Number(f.installments?.value))
+                  ? Math.max(1, Number(f.installments.value))
+                  : saleToEdit?.installmentsCount || 12;
+              const parsedInterestRate =
+                isInterestOnlyForm && f.interestRate?.value !== '' && !isNaN(Number(f.interestRate?.value))
+                  ? Number(f.interestRate.value)
+                  : isInterestOnlyForm
+                    ? Number(interestRateForm) || 0
+                    : 0;
+
+              saleData = {
+                ...saleData,
+                manualSalePrice: parsedTotal,
+                downPayment: parsedDown,
+                installments: parsedInst,
+                firstDueDate: f.firstDueDate?.value || defaultFirstDue,
+                isInterestOnly: isInterestOnlyForm,
+                interestRate: parsedInterestRate,
+              };
+            }
+
+            setIsSubmittingSale(true);
+            try {
+              if (saleToEdit) {
                 const ok = await onUpdateSaleFull(saleToEdit.id, saleData, saleToEdit);
                 if (ok) {
-                  onShowToast('Contrato e venda atualizados com sucesso!');
+                  onShowToast(
+                    saleTypeForm === 'crediario'
+                      ? 'Contrato e venda atualizados com sucesso!'
+                      : 'Venda e recibo atualizados com sucesso!'
+                  );
                   setShowSaleForm(false);
                   setSaleToEdit(null);
                 } else {
-                  onShowToast('Erro ao atualizar contrato.', 'error');
+                  onShowToast('Erro ao atualizar registro.', 'error');
                 }
-              } catch (err: any) {
-                console.error('Erro ao atualizar contrato:', err);
-                onShowToast('Erro ao atualizar contrato: ' + (err?.message || 'Tente novamente'), 'error');
-              }
-            } else {
-              try {
-                const ok = await onRegisterSale(saleData);
-                if (ok) {
-                  onShowToast('Venda e contrato cadastrados com sucesso!');
+              } else {
+                const createdSale = await onRegisterSale(saleData);
+                if (createdSale) {
+                  onShowToast(
+                    saleTypeForm === 'crediario'
+                      ? 'Venda e contrato cadastrados com sucesso!'
+                      : 'Venda registrada! Recibo de Venda gerado.'
+                  );
                   setShowSaleForm(false);
                   setSaleToEdit(null);
+                  if (saleTypeForm === 'pix' || saleTypeForm === 'credit_card') {
+                    onViewContract(createdSale);
+                  }
                 } else {
-                  onShowToast('Erro ao cadastrar venda. Verifique se o produto está disponível.', 'error');
+                  onShowToast('Erro ao cadastrar venda. Verifique os dados informados.', 'error');
                 }
-              } catch (err: any) {
-                console.error('Erro ao cadastrar venda:', err);
-                onShowToast('Erro ao cadastrar venda: ' + (err?.message || 'Tente novamente'), 'error');
               }
+            } catch (err: any) {
+              console.error('Erro ao salvar venda:', err);
+              onShowToast('Erro ao salvar venda: ' + (err?.message || 'Tente novamente'), 'error');
+            } finally {
+              setIsSubmittingSale(false);
             }
           }}
         >
-          {/* Ativo & Vendedor */}
+          {/* 1. Seleção Exclusiva de Cliente Cadastrado (aba Clientes) */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#000000]/75 border border-[#23272F] flex flex-col gap-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <User size={15} className="text-[#E5E7EB]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#E5E7EB]">
+                  Cliente Cadastrado
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onNavigateToNewClient}
+                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-[#E5E7EB] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
+              >
+                <UserPlus size={12} />
+                <span>Cadastrar novo cliente (aba Clientes)</span>
+              </button>
+            </div>
+
+            {clients.length === 0 ? (
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-dashed border-[#23272F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-zinc-400">
+                  Nenhum cliente cadastrado ainda. Todo cadastro de clientes é feito exclusivamente na aba Clientes.
+                </p>
+                <button
+                  type="button"
+                  onClick={onNavigateToNewClient}
+                  className="h-9 px-3.5 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  Ir para Clientes
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                {clients.length > 5 && (
+                  <div className="sm:col-span-5 relative">
+                    <Search
+                      size={14}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                    />
+                    <input
+                      type="search"
+                      value={clientPickerFilter}
+                      onChange={(e) => setClientPickerFilter(e.target.value)}
+                      placeholder="Filtrar cliente por nome/CPF..."
+                      className="fintech-input w-full pl-9 pr-3 text-xs"
+                    />
+                  </div>
+                )}
+                <div className={clients.length > 5 ? 'sm:col-span-7' : 'sm:col-span-12'}>
+                  <select
+                    value={selectedClientId}
+                    onChange={(e) => setSelectedClientId(e.target.value)}
+                    required={!saleToEdit}
+                    className="fintech-select text-white font-medium"
+                  >
+                    <option value="">
+                      {saleToEdit && !selectedClientId
+                        ? `${saleToEdit.client} (Manter cliente atual)`
+                        : 'Selecione um cliente cadastrado...'}
+                    </option>
+                    {filteredClientsForSelect.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.cpf ? ` • CPF ${c.cpf}` : ''}
+                        {c.phone ? ` • ${c.phone}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {(selectedClientRecord || saleToEdit) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/[0.06] text-xs">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                    Comprador
+                  </span>
+                  <strong className="text-white block truncate mt-0.5">
+                    {selectedClientRecord?.name || saleToEdit?.client}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                    CPF / RG
+                  </span>
+                  <span className="text-zinc-300 block truncate mt-0.5">
+                    {selectedClientRecord?.cpf || saleToEdit?.clientCpf || 'Não informado'}
+                    {(selectedClientRecord?.rg || saleToEdit?.clientRg)
+                      ? ` • RG ${selectedClientRecord?.rg || saleToEdit?.clientRg}`
+                      : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                    Telefone
+                  </span>
+                  <span className="text-zinc-300 block truncate mt-0.5">
+                    {selectedClientRecord?.phone || saleToEdit?.clientPhone || 'Não informado'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                    Endereço
+                  </span>
+                  <span className="text-zinc-300 block truncate mt-0.5">
+                    {selectedClientRecord?.address || saleToEdit?.clientAddress || 'Não informado'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Produto / Aparelho, Vendedor, Garantia & Data */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-zinc-400">Produto / Ativo</label>
@@ -334,6 +681,13 @@ export function SalesView({
                     if (prod.cost !== undefined) setSaleFormCostPrice(prod.cost);
                     setSaleFormImei(prod.imei || '');
                     setSaleFormProductName(prod.name || '');
+                    const priceStr = prod.sale ? String(prod.sale) : '';
+                    setPixPaidAmount(priceStr);
+                    setCardDevicePrice(priceStr);
+                    setCardTotalVal(priceStr);
+                    setCardInstallmentVal(
+                      prod.sale ? (prod.sale / cardInstallmentsCount).toFixed(2) : ''
+                    );
                   } else {
                     setSaleFormImei('');
                     setSaleFormProductName(saleToEdit?.productName || '');
@@ -358,7 +712,7 @@ export function SalesView({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-[#E5E7EB]">Vendedor no Contrato</label>
+              <label className="text-xs font-medium text-[#E5E7EB]">Vendedor</label>
               <input
                 name="sellerName"
                 required
@@ -370,7 +724,7 @@ export function SalesView({
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-[#E5E7EB]">
-                Descrição / Modelo no Contrato (ex: modelo, GB, cor)
+                Modelo / Capacidade / Cor
               </label>
               <input
                 name="productName"
@@ -385,7 +739,7 @@ export function SalesView({
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-zinc-400">IMEI do Aparelho (Identificação no Contrato)</label>
+                <label className="text-xs font-medium text-zinc-400">IMEI / Nº de Série</label>
                 <span className="text-[11px] text-zinc-500 hidden sm:inline">Auto do estoque</span>
               </div>
               <input
@@ -398,167 +752,288 @@ export function SalesView({
                 className="fintech-input font-mono tracking-wide tabular-figure"
               />
             </div>
-          </div>
 
-          {/* Dados do Comprador */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">Nome do Comprador</label>
+              <label className="text-xs font-medium text-zinc-400">Garantia</label>
               <input
-                name="client"
-                required
-                defaultValue={saleToEdit?.client || ''}
-                placeholder="Ex: João da Silva"
+                type="text"
+                maxLength={120}
+                value={saleFormWarranty}
+                onChange={(e) => setSaleFormWarranty(e.target.value)}
+                placeholder="Ex: 90 dias, 6 meses, 1 ano"
                 className="fintech-input"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">CPF / Documento</label>
-              <input
-                name="clientCpf"
-                defaultValue={saleToEdit?.clientCpf || ''}
-                placeholder="000.000.000-00"
-                className="fintech-input"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">RG</label>
-              <input
-                name="clientRg"
-                maxLength={40}
-                defaultValue={saleToEdit?.clientRg || ''}
-                placeholder="Ex: 00.000.000-0 (Opcional)"
-                className="fintech-input"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">WhatsApp / Telefone</label>
-              <input
-                name="clientPhone"
-                defaultValue={saleToEdit?.clientPhone || ''}
-                placeholder="(00) 00000-0000"
-                className="fintech-input"
-              />
-            </div>
-          </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-zinc-400">Endereço Completo</label>
-            <input
-              name="clientAddress"
-              defaultValue={saleToEdit?.clientAddress || ''}
-              placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
-              className="fintech-input"
-            />
-          </div>
-
-          {/* Valores & Prazos */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">Custo (R$)</label>
+              <label className="text-xs font-medium text-zinc-400">Data da Venda</label>
               <input
-                name="costPrice"
-                type="number"
-                step="0.01"
-                value={saleFormCostPrice}
-                onChange={(e) => setSaleFormCostPrice(e.target.value)}
-                placeholder="0,00"
-                className="fintech-input tabular-figure"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-[#E5E7EB]">Preço Final (R$)</label>
-              <input
-                name="manualSalePrice"
-                type="number"
-                step="0.01"
-                required
-                value={saleFormSalePrice}
-                onChange={(e) => setSaleFormSalePrice(e.target.value)}
-                placeholder="0,00"
-                className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">Entrada (R$)</label>
-              <input
-                name="downPayment"
-                type="number"
-                step="0.01"
-                defaultValue={saleToEdit?.downPayment || '0'}
-                className="fintech-input tabular-figure"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">Parcelas</label>
-              <input
-                name="installments"
-                type="number"
-                min="1"
-                defaultValue={saleToEdit?.installmentsCount || '12'}
-                className="fintech-input tabular-figure"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">Data da Compra</label>
-              <input
-                name="saleDate"
                 type="date"
                 required
-                defaultValue={saleToEdit?.date ? getLocalDateString(saleToEdit.date) : getLocalDateString()}
-                className="fintech-input tabular-figure"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">1º Vencimento</label>
-              <input
-                name="firstDueDate"
-                type="date"
-                required
-                defaultValue={defaultFirstDue}
+                value={saleFormDate}
+                onChange={(e) => setSaleFormDate(e.target.value)}
                 className="fintech-input tabular-figure"
               />
             </div>
           </div>
 
-          {/* Modalidade */}
-          <div className="flex flex-col gap-3 p-4 rounded-xl bg-white/[0.02] border border-white/[0.07]">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-zinc-400">Modalidade de Recebimento</label>
-              <input name="percentage" className="hidden" />
-              <select
-                value={isInterestOnlyForm ? 'interest_only' : 'standard'}
-                onChange={(e) => setIsInterestOnlyForm(e.target.value === 'interest_only')}
-                className="fintech-select"
-              >
-                <option value="standard">Venda Padrão (Amortização fixa nas parcelas)</option>
-                <option value="interest_only">Venda por Juros (Cobrança mensal somente dos juros)</option>
-              </select>
+          {/* 3. Seletor de Tipo de Venda (3 Modalidades) */}
+          <div className="flex flex-col gap-2.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-[#E5E7EB]">
+              Tipo de Venda
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {[
+                {
+                  id: 'pix' as SaleType,
+                  title: 'Pix / À Vista',
+                  desc: 'Pagamento integral e Recibo',
+                  icon: QrCode,
+                },
+                {
+                  id: 'credit_card' as SaleType,
+                  title: 'Cartão de Crédito',
+                  desc: '1x a 18x e Recibo de Venda',
+                  icon: CreditCard,
+                },
+                {
+                  id: 'crediario' as SaleType,
+                  title: 'Crediário da Loja',
+                  desc: 'Parcelas e Contrato com cláusulas',
+                  icon: Receipt,
+                },
+              ].map((opt) => {
+                const active = saleTypeForm === opt.id;
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSaleTypeForm(opt.id)}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+                      active
+                        ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white shadow-[0_4px_16px_rgba(255,255,255,0.14)]'
+                        : 'bg-[#000000]/70 text-zinc-200 border-[#23272F] hover:border-white/30'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                        active ? 'bg-black/10 text-[#000000]' : 'bg-white/[0.06] text-[#E5E7EB]'
+                      }`}
+                    >
+                      <Icon size={17} />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-bold block">{opt.title}</span>
+                      <span className={`text-[11px] block mt-0.5 ${active ? 'text-black/70' : 'text-zinc-400'}`}>
+                        {opt.desc}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            {isInterestOnlyForm && (
-              <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
-                <label className="text-xs font-medium text-[#E5E7EB]">Taxa de Juros Mensal (%)</label>
+          {/* 4A. Fluxo Pix / À Vista (somente valor pago + confirmação à vista) */}
+          {saleTypeForm === 'pix' && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-[#23272F] flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5 max-w-sm">
+                <label className="text-xs font-medium text-[#E5E7EB]">Valor Pago (R$) *</label>
                 <input
-                  name="interestRate"
                   type="number"
                   step="0.01"
+                  min="0.01"
                   required
-                  value={interestRateForm}
-                  onChange={(e) => setInterestRateForm(e.target.value)}
-                  placeholder="5.00"
-                  className="fintech-input border-white/[0.2] text-white font-bold tabular-figure max-w-xs"
+                  value={pixPaidAmount}
+                  onChange={(e) => setPixPaidAmount(e.target.value)}
+                  placeholder="0,00"
+                  className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
                 />
-                <span className="text-xs text-zinc-400">
-                  As parcelas serão equivalentes aos juros mensais sobre o saldo, mantendo o principal ativo para amortização.
-                </span>
               </div>
-            )}
-          </div>
+
+              <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#000000]/70 border border-[#23272F] cursor-pointer select-none hover:border-white/25 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={pixPaymentConfirmed}
+                  onChange={(e) => setPixPaymentConfirmed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-white rounded cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-semibold text-white block">
+                    Confirmação do pagamento à vista
+                  </span>
+                  <span className="text-zinc-400 block mt-0.5">
+                    Confirmo que o valor integral via Pix / À Vista foi recebido e conciliado para emissão do Recibo de Venda.
+                  </span>
+                </div>
+              </label>
+            </div>
+          )}
+
+          {/* 4B. Fluxo Cartão de Crédito */}
+          {saleTypeForm === 'credit_card' && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-[#23272F] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Valor do Aparelho (R$) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={cardDevicePrice}
+                  onChange={(e) => handleCardDevicePriceChange(e.target.value)}
+                  placeholder="0,00"
+                  className="fintech-input tabular-figure"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Número de Parcelas *</label>
+                <select
+                  value={cardInstallmentsCount}
+                  onChange={(e) => handleCardInstallmentsChange(Number(e.target.value))}
+                  className="fintech-select tabular-figure"
+                >
+                  {Array.from({ length: 18 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n}x {n === 1 ? '(À vista no crédito)' : 'parcelas'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Valor da Parcela (R$) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={cardInstallmentVal}
+                  onChange={(e) => handleCardInstallmentValChange(e.target.value)}
+                  placeholder="0,00"
+                  className="fintech-input tabular-figure"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-[#E5E7EB]">Valor Total Cobrado (R$) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={cardTotalVal}
+                  onChange={(e) => handleCardTotalValChange(e.target.value)}
+                  placeholder="0,00"
+                  className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 4C. Fluxo Crediário da Loja (mantém 100% do fluxo atual) */}
+          {saleTypeForm === 'crediario' && (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-400">Custo (R$)</label>
+                  <input
+                    name="costPrice"
+                    type="number"
+                    step="0.01"
+                    value={saleFormCostPrice}
+                    onChange={(e) => setSaleFormCostPrice(e.target.value)}
+                    placeholder="0,00"
+                    className="fintech-input tabular-figure"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-[#E5E7EB]">Preço Final (R$)</label>
+                  <input
+                    name="manualSalePrice"
+                    type="number"
+                    step="0.01"
+                    required
+                    value={saleFormSalePrice}
+                    onChange={(e) => setSaleFormSalePrice(e.target.value)}
+                    placeholder="0,00"
+                    className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-400">Entrada (R$)</label>
+                  <input
+                    name="downPayment"
+                    type="number"
+                    step="0.01"
+                    defaultValue={saleToEdit?.downPayment || '0'}
+                    className="fintech-input tabular-figure"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-400">Parcelas</label>
+                  <input
+                    name="installments"
+                    type="number"
+                    min="1"
+                    defaultValue={saleToEdit?.installmentsCount || '12'}
+                    className="fintech-input tabular-figure"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-400">1º Vencimento</label>
+                  <input
+                    name="firstDueDate"
+                    type="date"
+                    required
+                    defaultValue={defaultFirstDue}
+                    className="fintech-input tabular-figure"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 p-4 rounded-xl bg-white/[0.02] border border-white/[0.07]">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-400">Modalidade de Recebimento</label>
+                  <input name="percentage" className="hidden" />
+                  <select
+                    value={isInterestOnlyForm ? 'interest_only' : 'standard'}
+                    onChange={(e) => setIsInterestOnlyForm(e.target.value === 'interest_only')}
+                    className="fintech-select"
+                  >
+                    <option value="standard">Venda Padrão (Amortização fixa nas parcelas)</option>
+                    <option value="interest_only">Venda por Juros (Cobrança mensal somente dos juros)</option>
+                  </select>
+                </div>
+
+                {isInterestOnlyForm && (
+                  <div className="flex flex-col gap-1.5 pt-2 border-t border-white/[0.06]">
+                    <label className="text-xs font-medium text-[#E5E7EB]">Taxa de Juros Mensal (%)</label>
+                    <input
+                      name="interestRate"
+                      type="number"
+                      step="0.01"
+                      required
+                      value={interestRateForm}
+                      onChange={(e) => setInterestRateForm(e.target.value)}
+                      placeholder="5.00"
+                      className="fintech-input border-white/[0.2] text-white font-bold tabular-figure max-w-xs"
+                    />
+                    <span className="text-xs text-zinc-400">
+                      As parcelas serão equivalentes aos juros mensais sobre o saldo, mantendo o principal ativo para amortização.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
+              disabled={isSubmittingSale}
               onClick={() => {
                 setShowSaleForm(false);
                 setSaleToEdit(null);
@@ -569,9 +1044,18 @@ export function SalesView({
             </button>
             <button
               type="submit"
-              className="flex-1 h-12 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] rounded-xl font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(255,255,255,0.14)] hover:brightness-95 active:scale-[0.99] transition-all cursor-pointer"
+              disabled={isSubmittingSale}
+              className="flex-1 h-12 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] rounded-xl font-bold text-xs sm:text-sm shadow-[0_4px_16px_rgba(255,255,255,0.14)] hover:brightness-95 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50"
             >
-              {saleToEdit ? 'Salvar Alterações no Contrato' : 'Confirmar Venda e Emitir Contrato'}
+              {isSubmittingSale
+                ? 'Processando...'
+                : saleToEdit
+                  ? saleTypeForm === 'crediario'
+                    ? 'Salvar Alterações no Contrato'
+                    : 'Salvar Alterações no Recibo'
+                  : saleTypeForm === 'crediario'
+                    ? 'Confirmar Venda e Emitir Contrato'
+                    : 'Confirmar Venda e Gerar Recibo'}
             </button>
           </div>
         </form>
@@ -586,7 +1070,7 @@ export function SalesView({
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Vendas & Recebíveis</h1>
           <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
-            Gestão de contratos ativos, assinatura digital, vencimentos e quitações
+            Gestão de vendas Pix, Cartão de Crédito e Crediário da Loja
           </p>
         </div>
 
@@ -642,7 +1126,7 @@ export function SalesView({
               filterStatus === 'Todos' ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]' : 'text-zinc-400 hover:text-white'
             }`}
           >
-            Ativos ({activeCount})
+            Todas ({activeCount})
           </button>
           <button
             type="button"
@@ -734,18 +1218,30 @@ export function SalesView({
           <div className="flex flex-col gap-3.5 lg:hidden">
             {filteredSales.map((sale) => {
               const sInstallments = installments.filter((i) => i.saleId === sale.id);
-              const paidCount = sInstallments.filter((i) => i.status === 'Pago').length;
-              const totalCount = sale.installmentsCount;
-              const progressPercent = totalCount > 0 ? (paidCount / totalCount) * 100 : 0;
-              const isExpanded = expandedSaleId === sale.id;
+              const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
+              const modalityBadge = getSaleModalityBadge(sale);
+              const paidCount = isReceiptSale ? 1 : sInstallments.filter((i) => i.status === 'Pago').length;
+              const totalCount = isReceiptSale ? 1 : sale.installmentsCount;
+              const progressPercent = isReceiptSale
+                ? 100
+                : totalCount > 0
+                  ? (paidCount / totalCount) * 100
+                  : 0;
+              const isExpanded = !isReceiptSale && expandedSaleId === sale.id;
               const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
-              const hasPending = sInstallments.some((i) => i.status === 'Pendente');
+              const hasPending = !isReceiptSale && sInstallments.some((i) => i.status === 'Pendente');
 
               return (
                 <div key={sale.id} className="glass-card overflow-hidden">
                   <div className="p-4 flex flex-col gap-3.5">
                     <div
-                      onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                      onClick={() => {
+                        if (isReceiptSale) {
+                          onViewContract(sale);
+                        } else {
+                          setExpandedSaleId(isExpanded ? null : sale.id);
+                        }
+                      }}
                       className="flex items-start justify-between gap-3 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -753,13 +1249,24 @@ export function SalesView({
                           {sale.client.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <strong className="text-sm font-bold text-white block truncate">{sale.client}</strong>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <strong className="text-sm font-bold text-white block truncate">{sale.client}</strong>
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold border ${modalityBadge.className}`}
+                            >
+                              {modalityBadge.label}
+                            </span>
+                          </div>
                           <span className="text-xs text-zinc-400 block truncate">{sale.productName}</span>
                         </div>
                       </div>
 
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        {isSigned ? (
+                        {isReceiptSale ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
+                            <Check size={10} /> {sale.saleType === 'pix' ? 'À vista' : `${sale.cardInstallments || sale.installmentsCount || 1}x Cartão`}
+                          </span>
+                        ) : isSigned ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
                             <ShieldCheck size={11} /> Assinado
                           </span>
@@ -785,9 +1292,11 @@ export function SalesView({
                         </strong>
                       </div>
                       <div className="text-right">
-                        <span className="text-[11px] text-zinc-500 block">Progresso</span>
+                        <span className="text-[11px] text-zinc-500 block">
+                          {isReceiptSale ? 'Pagamento' : 'Progresso'}
+                        </span>
                         <strong className="text-zinc-200 font-semibold tabular-figure block mt-0.5">
-                          {paidCount}/{totalCount}
+                          {isReceiptSale ? 'Quitada' : `${paidCount}/${totalCount}`}
                         </strong>
                       </div>
                     </div>
@@ -798,19 +1307,21 @@ export function SalesView({
 
                     {/* Ações Mobile */}
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
-                        className={`flex-1 h-9 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer ${
-                          isExpanded
-                            ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
-                            : 'bg-white/[0.04] text-zinc-200 border-white/[0.1]'
-                        }`}
-                      >
-                        <DollarSign size={13} />
-                        <span>{isExpanded ? 'Ocultar Parcelas' : 'Parcelas'}</span>
-                        <ChevronDown size={13} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                      </button>
+                      {!isReceiptSale && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                          className={`flex-1 h-9 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer ${
+                            isExpanded
+                              ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
+                              : 'bg-white/[0.04] text-zinc-200 border-white/[0.1]'
+                          }`}
+                        >
+                          <DollarSign size={13} />
+                          <span>{isExpanded ? 'Ocultar Parcelas' : 'Parcelas'}</span>
+                          <ChevronDown size={13} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
 
                       {hasPending && (
                         <button
@@ -823,22 +1334,29 @@ export function SalesView({
                         </button>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => onOpenShareSignModal(sale)}
-                        className="h-9 w-9 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] grid place-items-center cursor-pointer"
-                        title="Link de Assinatura"
-                      >
-                        <PenTool size={14} />
-                      </button>
+                      {!isReceiptSale && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenShareSignModal(sale)}
+                          className="h-9 w-9 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] grid place-items-center cursor-pointer"
+                          title="Link de Assinatura"
+                        >
+                          <PenTool size={14} />
+                        </button>
+                      )}
 
                       <button
                         type="button"
                         onClick={() => onViewContract(sale)}
-                        className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 grid place-items-center cursor-pointer"
-                        title="Ver Contrato"
+                        className={
+                          isReceiptSale
+                            ? 'flex-1 h-9 px-3 rounded-lg border border-white/[0.15] bg-white/[0.06] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer'
+                            : 'h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 grid place-items-center cursor-pointer'
+                        }
+                        title={isReceiptSale ? 'Ver Recibo de Venda' : 'Ver Contrato'}
                       >
                         <FileText size={14} />
+                        {isReceiptSale && <span>Recibo</span>}
                       </button>
 
                       <button
@@ -849,7 +1367,7 @@ export function SalesView({
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
                         className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:text-white hover:border-white/30 grid place-items-center cursor-pointer"
-                        title="Editar Contrato"
+                        title={isReceiptSale ? 'Editar Venda' : 'Editar Contrato'}
                       >
                         <Pencil size={14} />
                       </button>
@@ -858,7 +1376,7 @@ export function SalesView({
                         type="button"
                         onClick={() => onDeleteSale(sale)}
                         className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-red-400 grid place-items-center cursor-pointer"
-                        title="Excluir Contrato"
+                        title={isReceiptSale ? 'Excluir Venda' : 'Excluir Contrato'}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -986,10 +1504,16 @@ export function SalesView({
                 <tbody className="divide-y divide-white/[0.05] text-zinc-200">
                   {filteredSales.map((sale) => {
                     const sInstallments = installments.filter((i) => i.saleId === sale.id);
-                    const paidCount = sInstallments.filter((i) => i.status === 'Pago').length;
-                    const totalCount = sale.installmentsCount;
-                    const progressPercent = totalCount > 0 ? (paidCount / totalCount) * 100 : 0;
-                    const isExpanded = expandedSaleId === sale.id;
+                    const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
+                    const modalityBadge = getSaleModalityBadge(sale);
+                    const paidCount = isReceiptSale ? 1 : sInstallments.filter((i) => i.status === 'Pago').length;
+                    const totalCount = isReceiptSale ? 1 : sale.installmentsCount;
+                    const progressPercent = isReceiptSale
+                      ? 100
+                      : totalCount > 0
+                        ? (paidCount / totalCount) * 100
+                        : 0;
+                    const isExpanded = !isReceiptSale && expandedSaleId === sale.id;
                     const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
 
                     return (
@@ -997,26 +1521,35 @@ export function SalesView({
                         <tr className="hover:bg-white/[0.02] transition-colors h-20">
                           <td
                             className="px-5 py-3 cursor-pointer"
-                            onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                            onClick={() => {
+                              if (isReceiptSale) onViewContract(sale);
+                              else setExpandedSaleId(isExpanded ? null : sale.id);
+                            }}
                           >
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center font-bold text-sm shrink-0">
                                 {sale.client.charAt(0).toUpperCase()}
                               </div>
                               <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <strong className="text-white font-semibold text-sm truncate max-w-[190px]">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <strong className="text-white font-semibold text-sm truncate max-w-[180px]">
                                     {sale.client}
                                   </strong>
-                                  {isSigned ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
-                                      <ShieldCheck size={10} /> Assinado
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] bg-white/[0.06] px-2 py-0.5 rounded-md border border-[#23272F]">
-                                      <PenTool size={9} /> Pendente
-                                    </span>
-                                  )}
+                                  <span
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${modalityBadge.className}`}
+                                  >
+                                    {modalityBadge.label}
+                                  </span>
+                                  {!isReceiptSale &&
+                                    (isSigned ? (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
+                                        <ShieldCheck size={10} /> Assinado
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] bg-white/[0.06] px-2 py-0.5 rounded-md border border-[#23272F]">
+                                        <PenTool size={9} /> Pendente
+                                      </span>
+                                    ))}
                                 </div>
                                 <span className="text-[11px] text-zinc-500 font-mono tabular-figure block mt-0.5">
                                   #{sale.id.substring(0, 8).toUpperCase()}
@@ -1027,7 +1560,10 @@ export function SalesView({
 
                           <td
                             className="px-4 py-3 cursor-pointer"
-                            onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                            onClick={() => {
+                              if (isReceiptSale) onViewContract(sale);
+                              else setExpandedSaleId(isExpanded ? null : sale.id);
+                            }}
                           >
                             <span className="text-sm font-medium text-zinc-200 block">{sale.productName}</span>
                             <span className="text-[11px] text-zinc-500 tabular-figure block mt-0.5">
@@ -1037,12 +1573,24 @@ export function SalesView({
 
                           <td
                             className="px-4 py-3 text-right cursor-pointer"
-                            onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                            onClick={() => {
+                              if (isReceiptSale) onViewContract(sale);
+                              else setExpandedSaleId(isExpanded ? null : sale.id);
+                            }}
                           >
                             <strong className="text-white text-sm font-bold tabular-figure block">
                               {money(sale.total)}
                             </strong>
-                            {sale.isInterestOnly ? (
+                            {sale.saleType === 'pix' ? (
+                              <span className="text-[11px] text-emerald-400/90 tabular-figure block mt-0.5">
+                                À vista confirmado
+                              </span>
+                            ) : sale.saleType === 'credit_card' ? (
+                              <span className="text-[11px] text-zinc-400 tabular-figure block mt-0.5">
+                                {sale.cardInstallments || sale.installmentsCount || 1}x de{' '}
+                                {money(sale.cardInstallmentValue || sale.installmentValue || sale.total)}
+                              </span>
+                            ) : sale.isInterestOnly ? (
                               <span className="inline-block px-2 py-0.5 rounded bg-white/[0.08] text-[#E5E7EB] border border-white/[0.12] text-[10px] font-semibold mt-0.5 tabular-figure">
                                 Juros {sale.interestRate}% a.m.
                               </span>
@@ -1055,22 +1603,30 @@ export function SalesView({
 
                           <td
                             className="px-4 py-3 text-right cursor-pointer"
-                            onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                            onClick={() => {
+                              if (isReceiptSale) onViewContract(sale);
+                              else setExpandedSaleId(isExpanded ? null : sale.id);
+                            }}
                           >
                             <strong className="text-emerald-400 text-sm font-bold tabular-figure block">
                               +{money(sale.profit)}
                             </strong>
-                            <span className="text-[11px] text-zinc-500 block mt-0.5">Previsto</span>
+                            <span className="text-[11px] text-zinc-500 block mt-0.5">
+                              {isReceiptSale ? 'Realizado' : 'Previsto'}
+                            </span>
                           </td>
 
                           <td
                             className="px-4 py-3 cursor-pointer"
-                            onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                            onClick={() => {
+                              if (isReceiptSale) onViewContract(sale);
+                              else setExpandedSaleId(isExpanded ? null : sale.id);
+                            }}
                           >
                             <div className="flex flex-col max-w-[136px] mx-auto w-full gap-1.5">
                               <div className="flex items-center justify-between text-[11px] tabular-figure">
                                 <span className="text-zinc-400">
-                                  {paidCount}/{totalCount}
+                                  {isReceiptSale ? 'À vista/Cartão' : `${paidCount}/${totalCount}`}
                                 </span>
                                 <span className="font-semibold text-zinc-200">{Math.round(progressPercent)}%</span>
                               </div>
@@ -1085,7 +1641,10 @@ export function SalesView({
 
                           <td
                             className="px-4 py-3 text-center cursor-pointer"
-                            onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                            onClick={() => {
+                              if (isReceiptSale) onViewContract(sale);
+                              else setExpandedSaleId(isExpanded ? null : sale.id);
+                            }}
                           >
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
@@ -1100,25 +1659,27 @@ export function SalesView({
 
                           <td className="px-5 py-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
-                                className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer shrink-0 ${
-                                  isExpanded
-                                    ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
-                                    : 'border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:border-white/[0.2]'
-                                }`}
-                                title={isExpanded ? 'Ocultar Parcelas' : 'Receber / Ver Parcelas'}
-                              >
-                                <DollarSign size={12} />
-                                <span>Parcelas</span>
-                                <ChevronDown
-                                  size={12}
-                                  className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-                                />
-                              </button>
+                              {!isReceiptSale && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
+                                  className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer shrink-0 ${
+                                    isExpanded
+                                      ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
+                                      : 'border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:border-white/[0.2]'
+                                  }`}
+                                  title={isExpanded ? 'Ocultar Parcelas' : 'Receber / Ver Parcelas'}
+                                >
+                                  <DollarSign size={12} />
+                                  <span>Parcelas</span>
+                                  <ChevronDown
+                                    size={12}
+                                    className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
+                              )}
 
-                              {sInstallments.some((i) => i.status === 'Pendente') && (
+                              {!isReceiptSale && sInstallments.some((i) => i.status === 'Pendente') && (
                                 <button
                                   type="button"
                                   onClick={() => onOpenAdvanceModal(sale)}
@@ -1130,7 +1691,7 @@ export function SalesView({
                                 </button>
                               )}
 
-                              {sale.isInterestOnly && sale.status === 'Ativa' && (
+                              {!isReceiptSale && sale.isInterestOnly && sale.status === 'Ativa' && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1148,16 +1709,18 @@ export function SalesView({
                                 </button>
                               )}
 
-                              <button
-                                type="button"
-                                onClick={() => onOpenShareSignModal(sale)}
-                                className="h-8 w-8 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] hover:bg-white hover:text-[#000000] transition-colors grid place-items-center cursor-pointer"
-                                title="Link de Assinatura Eletrônica"
-                              >
-                                <PenTool size={13} />
-                              </button>
+                              {!isReceiptSale && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenShareSignModal(sale)}
+                                  className="h-8 w-8 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] hover:bg-white hover:text-[#000000] transition-colors grid place-items-center cursor-pointer"
+                                  title="Link de Assinatura Eletrônica"
+                                >
+                                  <PenTool size={13} />
+                                </button>
+                              )}
 
-                              {isSigned && (
+                              {!isReceiptSale && isSigned && (
                                 <button
                                   type="button"
                                   onClick={() => onOpenAuditModal(sale)}
@@ -1171,17 +1734,22 @@ export function SalesView({
                               <button
                                 type="button"
                                 onClick={() => onViewContract(sale)}
-                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer"
-                                title="Ver Contrato"
+                                className={
+                                  isReceiptSale
+                                    ? 'h-8 px-2.5 rounded-lg border border-white/[0.15] bg-white/[0.06] text-white hover:bg-white hover:text-[#000000] transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0'
+                                    : 'h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer'
+                                }
+                                title={isReceiptSale ? 'Ver Recibo de Venda' : 'Ver Contrato'}
                               >
                                 <FileText size={13} />
+                                {isReceiptSale && <span>Recibo</span>}
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => onDownloadContract(sale)}
                                 className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/40 transition-colors grid place-items-center cursor-pointer"
-                                title="Baixar PDF"
+                                title={isReceiptSale ? 'Baixar PDF do Recibo' : 'Baixar PDF'}
                               >
                                 <Download size={13} />
                               </button>
@@ -1194,7 +1762,7 @@ export function SalesView({
                                   window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
                                 className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer"
-                                title="Editar Contrato"
+                                title={isReceiptSale ? 'Editar Venda' : 'Editar Contrato'}
                               >
                                 <Pencil size={13} />
                               </button>
@@ -1203,7 +1771,7 @@ export function SalesView({
                                 type="button"
                                 onClick={() => onDeleteSale(sale)}
                                 className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition-colors grid place-items-center cursor-pointer"
-                                title="Excluir Contrato"
+                                title={isReceiptSale ? 'Excluir Venda' : 'Excluir Contrato'}
                               >
                                 <Trash2 size={13} />
                               </button>

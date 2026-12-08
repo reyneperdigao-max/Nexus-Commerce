@@ -48,11 +48,27 @@ export interface SignatureAudit {
   authMethod?: string; // Método de autenticação jurídica
 }
 
+export type SaleType = 'pix' | 'credit_card' | 'crediario';
+
+export interface Client {
+  id: string;
+  name: string;
+  cpf?: string;
+  rg?: string;
+  phone: string;
+  address?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface Sale {
   id: string;
   productId: string;
   productName: string;
   productImei?: string;
+  saleType?: SaleType;
+  clientId?: string;
   client: string;
   clientPhone: string;
   clientCpf?: string;
@@ -70,6 +86,12 @@ export interface Sale {
   clientAddress?: string;
   costPrice?: number;
   sellerName?: string;
+  paymentConfirmed?: boolean;
+  warrantyText?: string;
+  deviceBasePrice?: number;
+  cardInstallments?: number;
+  cardInstallmentValue?: number;
+  cardTotalCharged?: number;
   signature?: SignatureAudit;
   isSigned?: boolean;
   signatureImage?: string;

@@ -30,7 +30,7 @@ import {
 } from './lib/pdfGenerator';
 import { formatLocalDateBR, getLocalDateString, extractDueDay, parseDateToMidnight } from './lib/dateUtils';
 import { auth, signOut, resendVerificationEmail, linkAccountWithGoogle, translateFirebaseAuthError } from './lib/firebase';
-import { Installment, Product, Sale } from './types';
+import { Client, Installment, Product, Sale } from './types';
 
 const VIEW_TITLES: Record<string, string> = {
   dashboard: 'Visão Geral',
@@ -50,12 +50,16 @@ export default function App() {
   const isAuthenticated = Boolean(currentUser);
 
   const {
+    clients,
     products,
     sales,
     installments,
     closings,
     settings,
     setSettings,
+    addClient,
+    updateClient,
+    deleteClientProfile,
     addProduct,
     deleteProduct,
     registerSale,
@@ -144,6 +148,7 @@ export default function App() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
+  const [openNewClientOnNav, setOpenNewClientOnNav] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -265,6 +270,14 @@ export default function App() {
 
     sales.forEach((sale) => {
       if (sale.downPayment > 0) {
+        const txMethod =
+          sale.saleType === 'credit_card' ? 'Cartão de Crédito' : 'Pix';
+        const txLabel =
+          sale.saleType === 'pix'
+            ? 'Venda Pix / À Vista'
+            : sale.saleType === 'credit_card'
+              ? `Cartão de Crédito (${sale.cardInstallments || sale.installmentsCount || 1}x)`
+              : 'Valor de Entrada';
         list.push({
           id: `entrada-${sale.id}`,
           type: 'entrada',
@@ -273,8 +286,8 @@ export default function App() {
           productName: sale.productName,
           value: sale.downPayment,
           date: sale.createdAt || sale.date || new Date().toISOString(),
-          paymentMethod: 'Pix',
-          label: 'Valor de Entrada',
+          paymentMethod: txMethod,
+          label: txLabel,
         });
       }
     });
@@ -324,11 +337,42 @@ export default function App() {
   const [filterStatus, setFilterStatus] = useState<'Todos' | 'Atrasados' | 'Hoje'>('Todos');
   const [selectedSaleForContract, setSelectedSaleForContract] = useState<Sale | null>(null);
 
+  const mergedClients = useMemo<Client[]>(() => {
+    const map = new Map<string, Client>();
+    clients.forEach((c) => {
+      const key = (c.name || '').trim().toLowerCase();
+      if (key) {
+        map.set(key, c);
+      }
+    });
+    sales.forEach((s) => {
+      const cleanName = (s.client || '').trim();
+      if (!cleanName) return;
+      const key = cleanName.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          id: `legacy::${cleanName}`,
+          name: cleanName,
+          cpf: s.clientCpf || undefined,
+          rg: s.clientRg || undefined,
+          phone: s.clientPhone || '',
+          address: s.clientAddress || undefined,
+          createdAt: s.createdAt || s.date || new Date().toISOString(),
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }, [clients, sales]);
+
   useEffect(() => {
-    if (selectedClient && !sales.some((s) => s.client === selectedClient)) {
+    if (
+      selectedClient &&
+      !mergedClients.some((c) => c.name === selectedClient) &&
+      !sales.some((s) => s.client === selectedClient)
+    ) {
       setSelectedClient(null);
     }
-  }, [sales, selectedClient]);
+  }, [mergedClients, sales, selectedClient]);
 
   const [selectedInstallmentForPayment, setSelectedInstallmentForPayment] = useState<Installment | null>(null);
   const [selectedInstallmentForDueDate, setSelectedInstallmentForDueDate] = useState<Installment | null>(null);
@@ -795,23 +839,24 @@ export default function App() {
   const handleDownloadContract = async (saleToDownload?: Sale) => {
     const rawTarget = saleToDownload || selectedSaleForContract;
     if (!rawTarget) {
-      showToast('Erro: Contrato não selecionado.', 'error');
+      showToast('Erro: Documento não selecionado.', 'error');
       return;
     }
     const targetSale = resolveSaleWithImei(rawTarget);
+    const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
 
     setIsContractGenerating(true);
-    showToast('Gerando PDF do contrato...');
+    showToast(isReceipt ? 'Gerando PDF do recibo...' : 'Gerando PDF do contrato...');
 
     try {
       const res = await downloadContractAsPDF(targetSale, settings, installments);
       if (res.success) {
-        showToast('Contrato em PDF baixado com sucesso!');
+        showToast(isReceipt ? 'Recibo em PDF baixado com sucesso!' : 'Contrato em PDF baixado com sucesso!');
       } else {
         showToast('Abrindo diálogo de impressão/salvar PDF...');
       }
     } catch (error) {
-      console.error('Erro ao gerar PDF do contrato:', error);
+      console.error('Erro ao gerar PDF:', error);
       fallbackPrintContract(targetSale, settings, installments);
       showToast('Abrindo opção de impressão/salvar em PDF...');
     } finally {
@@ -831,9 +876,18 @@ export default function App() {
     const rawTarget = saleToShare || selectedSaleForContract;
     if (!rawTarget) return;
     const targetSale = resolveSaleWithImei(rawTarget);
-    showToast('Preparando contrato para envio...');
+    const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
+    showToast(isReceipt ? 'Preparando recibo para envio...' : 'Preparando contrato para envio...');
     const ok = await shareContractFile(targetSale, settings, installments);
-    showToast(ok ? 'Contrato compartilhado com sucesso!' : 'Download do contrato iniciado.');
+    showToast(
+      ok
+        ? isReceipt
+          ? 'Recibo compartilhado com sucesso!'
+          : 'Contrato compartilhado com sucesso!'
+        : isReceipt
+          ? 'Download do recibo iniciado.'
+          : 'Download do contrato iniciado.'
+    );
   };
 
   const handleCopyContractText = (saleToCopy?: Sale) => {
@@ -844,6 +898,42 @@ export default function App() {
     const sellerName = getSystemSellerName(settings, targetSale);
     const cleanId = (targetSale.id || '').substring(0, 8).toUpperCase();
     const dateFormatted = formatLocalDateBR(targetSale.date || targetSale.createdAt || new Date());
+    const contractImei = (targetSale.productImei || '').trim();
+    const contractRg = (targetSale.clientRg || '').trim();
+    const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
+
+    if (isReceipt) {
+      const warranty = (targetSale.warrantyText || '90 dias').trim();
+      const paymentDesc =
+        targetSale.saleType === 'pix'
+          ? 'Pix / À Vista (Pagamento confirmado)'
+          : `Cartão de Crédito • ${targetSale.cardInstallments || targetSale.installmentsCount || 1}x de ${money(targetSale.cardInstallmentValue || targetSale.installmentValue || targetSale.total)}`;
+      const baseDeviceLine =
+        targetSale.saleType === 'credit_card' && targetSale.deviceBasePrice
+          ? `\n• Valor do Aparelho: ${money(targetSale.deviceBasePrice)}`
+          : '';
+
+      const receiptText = `🧾 RECIBO DE VENDA (Nº RV-${cleanId})
+Emissão: ${dateFormatted} • ${company}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 QUADRO-RESUMO DA TRANSAÇÃO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Vendedor(a): ${sellerName} (${company})
+• Comprador(a): ${targetSale.client.toUpperCase()}
+• CPF/Doc: ${targetSale.clientCpf || 'Registrado em Sistema'}${contractRg ? `\n• RG: ${contractRg}` : ''}
+• Telefone: ${targetSale.clientPhone || 'N/A'}${targetSale.clientAddress ? `\n• Endereço: ${targetSale.clientAddress}` : ''}
+• Produto/Aparelho: ${(targetSale.productName || 'Produto Registrado').toUpperCase()}${contractImei ? `\n• IMEI / Série: ${contractImei}` : ''}
+• Garantia: ${warranty}${baseDeviceLine}
+• Forma de Pagamento: ${paymentDesc}
+• Valor Total Pago: ${money(targetSale.total)}
+
+Autenticação: ${targetSale.id.toUpperCase()}`;
+
+      navigator.clipboard.writeText(receiptText);
+      showToast('Texto do recibo copiado com sucesso!');
+      return;
+    }
 
     let dueDay = '—';
     if (installments && installments.length > 0) {
@@ -860,8 +950,6 @@ export default function App() {
     const modalidadeDesc = isInterest
       ? `${targetSale.installmentsCount || 1} parcelas de juros mensais de ${money(targetSale.installmentValue)} (${targetSale.interestRate || 0}% a.m.)`
       : `${targetSale.installmentsCount || 1} parcelas fixas de ${money(targetSale.installmentValue)}`;
-    const contractImei = (targetSale.productImei || '').trim();
-    const contractRg = (targetSale.clientRg || '').trim();
 
     const text = `📋 CONTRATO DE COMPRA E VENDA (Nº CT-${cleanId})
 Emissão: ${dateFormatted} • ${company}
@@ -1089,8 +1177,14 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
     return matchesSearch;
   });
 
-  const clientsList = Array.from(new Set(sales.map((s) => s.client).filter(Boolean))) as string[];
-  const filteredClients = clientsList.filter((c) => !searchTerm || (c || '').toLowerCase().includes(searchLower));
+  const clientsList = useMemo(() => mergedClients.map((c) => c.name), [mergedClients]);
+  const filteredClients = mergedClients
+    .filter(
+      (c) =>
+        !searchTerm ||
+        [c.name, c.cpf, c.phone, c.address].some((v) => (v || '').toLowerCase().includes(searchLower))
+    )
+    .map((c) => c.name);
 
   if (clientSigningSaleId) {
     return (
@@ -1321,12 +1415,15 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   onDeleteSale={(sale) => {
+                    const isReceipt = sale.saleType === 'pix' || sale.saleType === 'credit_card';
                     openConfirm(
-                      'Excluir Contrato Permanentemente',
-                      `Deseja realmente excluir o contrato de ${sale.client} (${money(sale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
+                      isReceipt ? 'Excluir Venda e Recibo' : 'Excluir Contrato Permanentemente',
+                      isReceipt
+                        ? `Deseja realmente excluir a venda de ${sale.client} (${money(sale.total)})? Esta ação é irreversível.`
+                        : `Deseja realmente excluir o contrato de ${sale.client} (${money(sale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
                       async () => {
                         const ok = await deleteSale(sale.id);
-                        if (ok) showToast('Contrato excluído com sucesso!');
+                        if (ok) showToast(isReceipt ? 'Venda excluída com sucesso!' : 'Contrato excluído com sucesso!');
                       }
                     );
                   }}
@@ -1403,6 +1500,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   sales={sales}
                   filteredSales={filteredSales}
                   products={products}
+                  clients={mergedClients}
                   installments={installments}
                   settings={settings}
                   searchTerm={searchTerm}
@@ -1432,6 +1530,13 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   onDownloadReportPDF={handleDownloadReportPDF}
                   onRegisterSale={registerSale}
                   onUpdateSaleFull={updateSaleFull}
+                  onNavigateToNewClient={() => {
+                    setShowSaleForm(false);
+                    setSaleToEdit(null);
+                    setSelectedClient(null);
+                    setOpenNewClientOnNav(true);
+                    setActiveView('clients');
+                  }}
                   onOpenAdvanceModal={openAdvanceModal}
                   onOpenAmortize={(pendingInst) => {
                     setPaymentType('amortization');
@@ -1443,12 +1548,15 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   onViewContract={(sale) => setSelectedSaleForContract(sale)}
                   onDownloadContract={handleDownloadContract}
                   onDeleteSale={(sale) => {
+                    const isReceipt = sale.saleType === 'pix' || sale.saleType === 'credit_card';
                     openConfirm(
-                      'Excluir Contrato Permanentemente',
-                      `Deseja realmente excluir o contrato de ${sale.client} (${money(sale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
+                      isReceipt ? 'Excluir Venda e Recibo' : 'Excluir Contrato Permanentemente',
+                      isReceipt
+                        ? `Deseja realmente excluir a venda de ${sale.client} (${money(sale.total)})? Esta ação é irreversível.`
+                        : `Deseja realmente excluir o contrato de ${sale.client} (${money(sale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
                       async () => {
                         const ok = await deleteSale(sale.id);
-                        if (ok) showToast('Contrato e parcelas excluídos com sucesso!');
+                        if (ok) showToast(isReceipt ? 'Venda excluída com sucesso!' : 'Contrato e parcelas excluídos com sucesso!');
                       }
                     );
                   }}
@@ -1491,6 +1599,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
               {activeView === 'clients' && (
                 <ClientsView
+                  clients={mergedClients}
                   sales={sales}
                   installments={installments}
                   clientsList={clientsList}
@@ -1503,6 +1612,12 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   setSearchTerm={setSearchTerm}
                   todayTime={todayTime}
                   money={money}
+                  openNewClientModal={openNewClientOnNav}
+                  onClearOpenNewClientModal={() => setOpenNewClientOnNav(false)}
+                  onAddClient={addClient}
+                  onUpdateClient={updateClient}
+                  onDeleteClientProfile={deleteClientProfile}
+                  onOpenConfirm={openConfirm}
                   onOpenAmortize={(pendingInst) => {
                     setPaymentType('amortization');
                     setAmortizationAmount('');
@@ -1519,12 +1634,15 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   onDeleteSale={(sale) => {
+                    const isReceipt = sale.saleType === 'pix' || sale.saleType === 'credit_card';
                     openConfirm(
-                      'Excluir Contrato Permanentemente',
-                      `Deseja realmente excluir o contrato de ${sale.client} (${money(sale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
+                      isReceipt ? 'Excluir Venda e Recibo' : 'Excluir Contrato Permanentemente',
+                      isReceipt
+                        ? `Deseja realmente excluir a venda de ${sale.client} (${money(sale.total)})? Esta ação é irreversível.`
+                        : `Deseja realmente excluir o contrato de ${sale.client} (${money(sale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
                       async () => {
                         const ok = await deleteSale(sale.id);
-                        if (ok) showToast('Contrato e parcelas excluídos com sucesso!');
+                        if (ok) showToast(isReceipt ? 'Venda excluída com sucesso!' : 'Contrato e parcelas excluídos com sucesso!');
                       }
                     );
                   }}

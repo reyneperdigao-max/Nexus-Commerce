@@ -12,6 +12,7 @@ import {
   Pencil,
   Percent,
   Printer,
+  Receipt,
   RotateCcw,
   Share2,
   ShieldCheck,
@@ -499,6 +500,15 @@ export function AppModals(props: AppModalsProps) {
             baseContractSale.productImei || !resolvedContractImei
               ? baseContractSale
               : { ...baseContractSale, productImei: resolvedContractImei };
+          const isSaleReceipt =
+            activeContractSale.saleType === 'pix' || activeContractSale.saleType === 'credit_card';
+          const isPixSale = activeContractSale.saleType === 'pix';
+          const cardCount = activeContractSale.cardInstallments || 1;
+          const cardInstVal =
+            activeContractSale.cardInstallmentValue ||
+            activeContractSale.total / Math.max(1, cardCount);
+          const deviceBasePrice = activeContractSale.deviceBasePrice ?? activeContractSale.total;
+          const warrantyLabel = (activeContractSale.warrantyText || '90 dias').trim() || '90 dias';
           const isContractSigned = !!(activeContractSale.isSigned || activeContractSale.signature?.signed);
           const contractSigImg = activeContractSale.signatureImage || activeContractSale.signature?.signatureImage;
           const contractHash = activeContractSale.signature?.signatureHash || activeContractSale.signatureHash;
@@ -528,18 +538,22 @@ export function AppModals(props: AppModalsProps) {
                 <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200 -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 p-3 sm:px-6 flex flex-wrap items-center justify-between gap-2.5 no-print shadow-sm mb-4">
                   <div className="flex items-center gap-2">
                     <div className="w-8 h-8 rounded-xl bg-black text-white flex items-center justify-center font-black">
-                      <FileText size={16} />
+                      {isSaleReceipt ? <Receipt size={16} /> : <FileText size={16} />}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-xs font-black uppercase text-black tracking-wider">
-                          Contrato de Compra e Venda
+                          {isSaleReceipt ? 'Recibo de Venda' : 'Contrato de Compra e Venda'}
                         </h3>
-                        {isContractSigned && (
+                        {isSaleReceipt ? (
+                          <span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-900 border border-zinc-300 text-[9px] font-black uppercase">
+                            {isPixSale ? 'Pix / À Vista' : `Cartão ${cardCount}x`}
+                          </span>
+                        ) : isContractSigned ? (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black uppercase">
                             Assinado
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <p className="text-[10px] text-gray-500 font-bold uppercase">{activeContractSale.client}</p>
                     </div>
@@ -556,16 +570,18 @@ export function AppModals(props: AppModalsProps) {
                       <span>{isContractGenerating ? 'Gerando...' : 'Baixar PDF'}</span>
                     </button>
 
-                    <button
-                      onClick={() => setShareSignModalSale(activeContractSale)}
-                      className="h-9 px-3 rounded-xl bg-zinc-200 text-black hover:bg-zinc-300 border border-zinc-300 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
-                      title="Link de Assinatura Eletrônica"
-                    >
-                      <Link2 size={14} />
-                      <span className="hidden sm:inline">Assinatura</span>
-                    </button>
+                    {!isSaleReceipt && (
+                      <button
+                        onClick={() => setShareSignModalSale(activeContractSale)}
+                        className="h-9 px-3 rounded-xl bg-zinc-200 text-black hover:bg-zinc-300 border border-zinc-300 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
+                        title="Link de Assinatura Eletrônica"
+                      >
+                        <Link2 size={14} />
+                        <span className="hidden sm:inline">Assinatura</span>
+                      </button>
+                    )}
 
-                    {isContractSigned && (
+                    {!isSaleReceipt && isContractSigned && (
                       <>
                         <button
                           onClick={() => setAuditModalSale(activeContractSale)}
@@ -608,7 +624,7 @@ export function AppModals(props: AppModalsProps) {
                     <button
                       onClick={() => onCopyContractText(activeContractSale)}
                       className="h-9 px-3 rounded-xl bg-gray-100 border border-gray-300 text-gray-800 hover:bg-gray-200 transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
-                      title="Copiar Texto do Contrato"
+                      title={isSaleReceipt ? 'Copiar Texto do Recibo' : 'Copiar Texto do Contrato'}
                     >
                       <Copy size={14} />
                       <span className="hidden sm:inline">Copiar Texto</span>
@@ -620,7 +636,7 @@ export function AppModals(props: AppModalsProps) {
                         onEditSaleFromContract(activeContractSale);
                       }}
                       className="h-9 px-3 rounded-xl border bg-zinc-100 border-zinc-300 text-zinc-900 hover:bg-zinc-900 hover:text-white cursor-pointer transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95"
-                      title="Editar este contrato"
+                      title={isSaleReceipt ? 'Editar esta venda' : 'Editar este contrato'}
                     >
                       <Pencil size={14} />
                       <span className="hidden sm:inline">Editar</span>
@@ -629,17 +645,25 @@ export function AppModals(props: AppModalsProps) {
                     <button
                       onClick={() => {
                         openConfirm(
-                          'Excluir Contrato Permanentemente',
-                          `Deseja realmente excluir o contrato de ${activeContractSale.client} (${money(activeContractSale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
+                          isSaleReceipt ? 'Excluir Venda e Recibo' : 'Excluir Contrato Permanentemente',
+                          isSaleReceipt
+                            ? `Deseja realmente excluir a venda de ${activeContractSale.client} (${money(activeContractSale.total)})? Esta ação é irreversível.`
+                            : `Deseja realmente excluir o contrato de ${activeContractSale.client} (${money(activeContractSale.total)}) e todas as suas parcelas? Esta ação é irreversível.`,
                           async () => {
                             setSelectedSaleForContract(null);
                             const ok = await onDeleteSale(activeContractSale.id);
-                            if (ok) showToast('Contrato e parcelas excluídos com sucesso!');
+                            if (ok) {
+                              showToast(
+                                isSaleReceipt
+                                  ? 'Venda e recibo excluídos com sucesso!'
+                                  : 'Contrato e parcelas excluídos com sucesso!'
+                              );
+                            }
                           }
                         );
                       }}
                       className="h-9 px-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 hover:bg-red-600 hover:text-white transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
-                      title="Excluir este contrato permanentemente"
+                      title={isSaleReceipt ? 'Excluir esta venda permanentemente' : 'Excluir este contrato permanentemente'}
                     >
                       <Trash2 size={14} />
                       <span className="hidden sm:inline">Excluir</span>
@@ -691,16 +715,18 @@ export function AppModals(props: AppModalsProps) {
                                 {company}
                               </span>
                               <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900">
-                                Contrato de Compra e Venda
+                                {isSaleReceipt ? 'Recibo de Venda' : 'Contrato de Compra e Venda'}
                               </h1>
                               <span className="text-[9px] text-slate-500 font-semibold">
-                                Instrumento Particular de Compromisso de Venda e Confissão de Dívida
+                                {isSaleReceipt
+                                  ? 'Comprovante Comercial de Aquisição, Pagamento e Garantia'
+                                  : 'Instrumento Particular de Compromisso de Venda e Confissão de Dívida'}
                               </span>
                             </div>
                           </div>
                           <div className="text-left sm:text-right">
                             <div className="px-2.5 py-0.5 bg-slate-100 border border-slate-200 rounded-md font-mono text-[10px] font-black text-slate-900 inline-block">
-                              Nº: CT-{cleanId}
+                              Nº: {isSaleReceipt ? 'RV' : 'CT'}-{cleanId}
                             </div>
                             <div className="text-[9px] text-slate-500 font-medium mt-0.5">
                               Emissão: <strong className="text-slate-800">{dateFormatted}</strong>
@@ -713,7 +739,11 @@ export function AppModals(props: AppModalsProps) {
                             <span className="text-[10px] font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
                               📋 Quadro-Resumo da Transação
                             </span>
-                            {isInterest ? (
+                            {isSaleReceipt ? (
+                              <span className="px-2 py-0.5 bg-zinc-100 border border-zinc-300 text-zinc-900 text-[8.5px] font-black uppercase rounded-full">
+                                {isPixSale ? 'Pix / À Vista' : `Cartão de Crédito (${cardCount}x)`}
+                              </span>
+                            ) : isInterest ? (
                               <span className="px-2 py-0.5 bg-zinc-100 border border-zinc-300 text-zinc-900 text-[8.5px] font-black uppercase rounded-full">
                                 Juros Mensais ({interestRate}% a.m.)
                               </span>
@@ -740,9 +770,29 @@ export function AppModals(props: AppModalsProps) {
                                 {activeContractSale.clientRg ? ` • RG: ${activeContractSale.clientRg}` : ''}
                               </strong>
                             </div>
+                            {isSaleReceipt && (
+                              <>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Telefone
+                                  </span>
+                                  <strong className="text-slate-900">
+                                    {activeContractSale.clientPhone || 'N/A'}
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Endereço
+                                  </span>
+                                  <strong className="text-slate-900 break-words">
+                                    {activeContractSale.clientAddress || 'Conforme cadastro em sistema'}
+                                  </strong>
+                                </div>
+                              </>
+                            )}
                             <div className={resolvedContractImei ? '' : 'sm:col-span-2'}>
                               <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                Produto / Bem Alienado
+                                {isSaleReceipt ? 'Produto / Aparelho' : 'Produto / Bem Alienado'}
                               </span>
                               <strong className="text-slate-900 uppercase">
                                 {(activeContractSale.productName || 'Produto Comercial').toUpperCase()}
@@ -751,152 +801,263 @@ export function AppModals(props: AppModalsProps) {
                             {resolvedContractImei && (
                               <div>
                                 <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                  IMEI do Aparelho
+                                  IMEI / Série do Aparelho
                                 </span>
                                 <strong className="text-slate-900 font-mono tracking-wide">
                                   {resolvedContractImei}
                                 </strong>
                               </div>
                             )}
-                            <div>
-                              <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                Valor Total da Operação
-                              </span>
-                              <strong className="text-xs font-black text-slate-900">
-                                {money(activeContractSale.total)}
-                              </strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                Entrada Liquidada
-                              </span>
-                              <strong
-                                className={
-                                  downPayment > 0 ? 'text-emerald-700 font-bold' : 'text-slate-600 font-medium'
-                                }
-                              >
-                                {downPayment > 0 ? money(downPayment) : 'Sem entrada'}
-                              </strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                Plano de Pagamento
-                              </span>
-                              <strong className="text-slate-900">
-                                {isInterest
-                                  ? `${installmentsCount} parcelas de juros de ${money(installmentVal)}`
-                                  : `${installmentsCount} parcelas de ${money(installmentVal)}`}
-                              </strong>
-                            </div>
-                            <div>
-                              <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                Vencimento Recorrente
-                              </span>
-                              <strong className="text-slate-900">Todo dia {dueDay} de cada mês</strong>
-                            </div>
+
+                            {isSaleReceipt ? (
+                              <>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Garantia
+                                  </span>
+                                  <strong className="text-slate-900">{warrantyLabel}</strong>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Forma de Pagamento
+                                  </span>
+                                  <strong className="text-slate-900">
+                                    {isPixSale
+                                      ? 'Pix / À Vista (Confirmado)'
+                                      : `Cartão de Crédito • ${cardCount}x de ${money(cardInstVal)}`}
+                                  </strong>
+                                </div>
+                                {isPixSale ? (
+                                  <>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Valor Pago
+                                      </span>
+                                      <strong className="text-xs font-black text-emerald-700">
+                                        {money(activeContractSale.total)}
+                                      </strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Situação do Pagamento
+                                      </span>
+                                      <strong className="text-emerald-700 font-bold">Quitado à Vista</strong>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Valor do Aparelho
+                                      </span>
+                                      <strong className="text-slate-900 font-bold">
+                                        {money(deviceBasePrice)}
+                                      </strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Valor Total Cobrado
+                                      </span>
+                                      <strong className="text-xs font-black text-slate-900">
+                                        {money(activeContractSale.total)}
+                                      </strong>
+                                    </div>
+                                  </>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Valor Total da Operação
+                                  </span>
+                                  <strong className="text-xs font-black text-slate-900">
+                                    {money(activeContractSale.total)}
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Entrada Liquidada
+                                  </span>
+                                  <strong
+                                    className={
+                                      downPayment > 0 ? 'text-emerald-700 font-bold' : 'text-slate-600 font-medium'
+                                    }
+                                  >
+                                    {downPayment > 0 ? money(downPayment) : 'Sem entrada'}
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Plano de Pagamento
+                                  </span>
+                                  <strong className="text-slate-900">
+                                    {isInterest
+                                      ? `${installmentsCount} parcelas de juros de ${money(installmentVal)}`
+                                      : `${installmentsCount} parcelas de ${money(installmentVal)}`}
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Vencimento Recorrente
+                                  </span>
+                                  <strong className="text-slate-900">Todo dia {dueDay} de cada mês</strong>
+                                </div>
+                              </>
+                            )}
                           </div>
                         </div>
 
-                        <div className="space-y-2 text-[10px] text-slate-600 pt-0.5">
-                          <div>
-                            <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                              Cláusula 1ª – Das Partes Contratantes
+                        {!isSaleReceipt ? (
+                          <div className="space-y-2 text-[10px] text-slate-600 pt-0.5">
+                            <div>
+                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 1ª – Das Partes Contratantes
+                              </strong>
+                              <p className="text-justify">
+                                Pelo presente instrumento, de um lado denominada(o) <strong>VENDEDOR(A)</strong>:{' '}
+                                <strong>{sellerName}</strong>; e de outro lado denominada(o) <strong>COMPRADOR(A)</strong>
+                                : <strong>{activeContractSale.client.toUpperCase()}</strong>, CPF nº{' '}
+                                <strong>{activeContractSale.clientCpf || 'N/A'}</strong>
+                                {activeContractSale.clientRg ? (
+                                  <>
+                                    , RG nº <strong>{activeContractSale.clientRg}</strong>
+                                  </>
+                                ) : null}
+                                , telefone{' '}
+                                <strong>{activeContractSale.clientPhone || 'N/A'}</strong>
+                                {activeContractSale.clientAddress
+                                  ? `, residente em ${activeContractSale.clientAddress}`
+                                  : ''}
+                                , firmam o presente compromisso de compra e venda mercantil.
+                              </p>
+                            </div>
+
+                            <div>
+                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 2ª – Do Objeto e Reserva de Domínio
+                              </strong>
+                              <p className="text-justify">
+                                O presente contrato tem por objeto a venda com reserva de domínio (nos termos do art. 521 e
+                                seguintes do Código Civil) do bem:{' '}
+                                <strong>
+                                  {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
+                                  {resolvedContractImei ? ` (IMEI: ${resolvedContractImei})` : ''}
+                                </strong>,
+                                entregue em perfeitas condições de uso, conferido e aceito pelo Comprador. A propriedade
+                                resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas
+                                pactuadas neste instrumento.
+                              </p>
+                            </div>
+
+                            <div>
+                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 3ª – Do Preço, Condições e Amortização
+                              </strong>
+                              <p className="text-justify">
+                                O valor integral estipulado é de <strong>{money(activeContractSale.total)}</strong>, a ser
+                                liquidado conforme discriminado no Quadro-Resumo, com vencimento todo dia{' '}
+                                <strong>{dueDay}</strong> de cada mês subsequente. É assegurado ao Comprador o direito de
+                                realizar quitações antecipadas ou amortizações com o devido abatimento proporcional.
+                              </p>
+                            </div>
+
+                            <div>
+                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 4ª – Da Tolerância, Encargos e Restrição por Atraso
+                              </strong>
+                              <p className="text-justify">
+                                EVENTUAL ATRASO NA QUITAÇÃO DE PARCELAS ACARRETARÁ MULTA MORATÓRIA DE 2% (DOIS POR CENTO)
+                                SOBRE O VALOR VENCIDO, ACRESCIDA DE JUROS DE MORA DE 1% (UM POR CENTO) AO MÊS, CALCULADOS{' '}
+                                <em>PRO RATA DIE</em> ATÉ A EFETIVA QUITAÇÃO. APÓS 3 (TRÊS) DIAS CORRIDOS DE ATRASO, O
+                                VENDEDOR FICA AUTORIZADO A APLICAR RESTRIÇÃO PARCIAL DE FUNCIONALIDADES DO APARELHO,
+                                EXIBINDO NA TELA O CONTATO PARA NEGOCIAÇÃO. PERSISTINDO A INADIMPLÊNCIA APÓS 5 (CINCO)
+                                DIAS CORRIDOS DE ATRASO, O VENDEDOR FICA AUTORIZADO A REALIZAR O BLOQUEIO TOTAL DO
+                                FUNCIONAMENTO DO APARELHO ATÉ A REGULARIZAÇÃO DO DÉBITO. O DESBLOQUEIO SERÁ EFETUADO EM
+                                ATÉ 24 (VINTE E QUATRO) HORAS APÓS A CONFIRMAÇÃO DO PAGAMENTO INTEGRAL. Fica expressamente
+                                proibida qualquer tentativa de remoção, formatação clandestina ou burla do sistema de
+                                segurança do dispositivo pelo comprador, sob pena de vencimento antecipado de todo o saldo
+                                devedor e adoção das medidas legais cabíveis.
+                              </p>
+                            </div>
+
+                            <div>
+                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 5ª – Da Eficácia, Notificações e Confissão de Dívida
+                              </strong>
+                              <p className="text-justify">
+                                As partes reconhecem a plena validade jurídica deste instrumento eletrônico e de seus
+                                respectivos comprovantes, constituindo confissão líquida, certa e exigível de dívida nos
+                                termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Fica acordado que
+                                avisos, notificações e cobranças enviadas por meio do aplicativo de mensagens WhatsApp ao
+                                número cadastrado pelo Comprador possuem plena validade jurídica para fins de comunicação
+                                formal.
+                              </p>
+                            </div>
+
+                            <div>
+                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 6ª – Do Foro
+                              </strong>
+                              <p className="text-justify">
+                                Fica eleito o foro da comarca da sede do Vendedor para dirimir quaisquer dúvidas decorrentes
+                                do presente contrato.
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 sm:p-4 text-[10.5px] text-slate-700 leading-relaxed">
+                            <strong className="text-slate-900 uppercase block mb-1 text-[9.5px] tracking-wider">
+                              Declaração de Recebimento, Quitação e Garantia
                             </strong>
                             <p className="text-justify">
-                              Pelo presente instrumento, de um lado denominada(o) <strong>VENDEDOR(A)</strong>:{' '}
-                              <strong>{sellerName}</strong>; e de outro lado denominada(o) <strong>COMPRADOR(A)</strong>
-                              : <strong>{activeContractSale.client.toUpperCase()}</strong>, CPF nº{' '}
-                              <strong>{activeContractSale.clientCpf || 'N/A'}</strong>
-                              {activeContractSale.clientRg ? (
+                              {isPixSale ? (
                                 <>
-                                  , RG nº <strong>{activeContractSale.clientRg}</strong>
+                                  Confirmamos o recebimento integral do valor de{' '}
+                                  <strong>{money(activeContractSale.total)}</strong> via{' '}
+                                  <strong>Pix / À Vista</strong> referente à venda do aparelho{' '}
+                                  <strong>
+                                    {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
+                                  </strong>
+                                  {resolvedContractImei ? (
+                                    <>
+                                      {' '}
+                                      (IMEI/Série: <strong>{resolvedContractImei}</strong>)
+                                    </>
+                                  ) : null}
+                                  , entregue ao comprador em plenas condições de funcionamento, com garantia de{' '}
+                                  <strong>{warrantyLabel}</strong>.
                                 </>
-                              ) : null}
-                              , telefone{' '}
-                              <strong>{activeContractSale.clientPhone || 'N/A'}</strong>
-                              {activeContractSale.clientAddress
-                                ? `, residente em ${activeContractSale.clientAddress}`
-                                : ''}
-                              , firmam o presente compromisso de compra e venda mercantil.
+                              ) : (
+                                <>
+                                  Confirmamos a operação comercial via <strong>Cartão de Crédito</strong> em{' '}
+                                  <strong>
+                                    {cardCount}x de {money(cardInstVal)}
+                                  </strong>{' '}
+                                  (total cobrado de <strong>{money(activeContractSale.total)}</strong>) referente à venda
+                                  do aparelho{' '}
+                                  <strong>
+                                    {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
+                                  </strong>
+                                  {resolvedContractImei ? (
+                                    <>
+                                      {' '}
+                                      (IMEI/Série: <strong>{resolvedContractImei}</strong>)
+                                    </>
+                                  ) : null}
+                                  , entregue ao comprador em plenas condições de funcionamento, com garantia de{' '}
+                                  <strong>{warrantyLabel}</strong>.
+                                </>
+                              )}
                             </p>
                           </div>
-
-                          <div>
-                            <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                              Cláusula 2ª – Do Objeto e Reserva de Domínio
-                            </strong>
-                            <p className="text-justify">
-                              O presente contrato tem por objeto a venda com reserva de domínio (nos termos do art. 521 e
-                              seguintes do Código Civil) do bem:{' '}
-                              <strong>
-                                {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
-                                {resolvedContractImei ? ` (IMEI: ${resolvedContractImei})` : ''}
-                              </strong>,
-                              entregue em perfeitas condições de uso, conferido e aceito pelo Comprador. A propriedade
-                              resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas
-                              pactuadas neste instrumento.
-                            </p>
-                          </div>
-
-                          <div>
-                            <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                              Cláusula 3ª – Do Preço, Condições e Amortização
-                            </strong>
-                            <p className="text-justify">
-                              O valor integral estipulado é de <strong>{money(activeContractSale.total)}</strong>, a ser
-                              liquidado conforme discriminado no Quadro-Resumo, com vencimento todo dia{' '}
-                              <strong>{dueDay}</strong> de cada mês subsequente. É assegurado ao Comprador o direito de
-                              realizar quitações antecipadas ou amortizações com o devido abatimento proporcional.
-                            </p>
-                          </div>
-
-                          <div>
-                            <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                              Cláusula 4ª – Da Tolerância, Encargos e Restrição por Atraso
-                            </strong>
-                            <p className="text-justify">
-                              EVENTUAL ATRASO NA QUITAÇÃO DE PARCELAS ACARRETARÁ MULTA MORATÓRIA DE 2% (DOIS POR CENTO)
-                              SOBRE O VALOR VENCIDO, ACRESCIDA DE JUROS DE MORA DE 1% (UM POR CENTO) AO MÊS, CALCULADOS{' '}
-                              <em>PRO RATA DIE</em> ATÉ A EFETIVA QUITAÇÃO. APÓS 3 (TRÊS) DIAS CORRIDOS DE ATRASO, O
-                              VENDEDOR FICA AUTORIZADO A APLICAR RESTRIÇÃO PARCIAL DE FUNCIONALIDADES DO APARELHO,
-                              EXIBINDO NA TELA O CONTATO PARA NEGOCIAÇÃO. PERSISTINDO A INADIMPLÊNCIA APÓS 5 (CINCO)
-                              DIAS CORRIDOS DE ATRASO, O VENDEDOR FICA AUTORIZADO A REALIZAR O BLOQUEIO TOTAL DO
-                              FUNCIONAMENTO DO APARELHO ATÉ A REGULARIZAÇÃO DO DÉBITO. O DESBLOQUEIO SERÁ EFETUADO EM
-                              ATÉ 24 (VINTE E QUATRO) HORAS APÓS A CONFIRMAÇÃO DO PAGAMENTO INTEGRAL. Fica expressamente
-                              proibida qualquer tentativa de remoção, formatação clandestina ou burla do sistema de
-                              segurança do dispositivo pelo comprador, sob pena de vencimento antecipado de todo o saldo
-                              devedor e adoção das medidas legais cabíveis.
-                            </p>
-                          </div>
-
-                          <div>
-                            <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                              Cláusula 5ª – Da Eficácia, Notificações e Confissão de Dívida
-                            </strong>
-                            <p className="text-justify">
-                              As partes reconhecem a plena validade jurídica deste instrumento eletrônico e de seus
-                              respectivos comprovantes, constituindo confissão líquida, certa e exigível de dívida nos
-                              termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Fica acordado que
-                              avisos, notificações e cobranças enviadas por meio do aplicativo de mensagens WhatsApp ao
-                              número cadastrado pelo Comprador possuem plena validade jurídica para fins de comunicação
-                              formal.
-                            </p>
-                          </div>
-
-                          <div>
-                            <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                              Cláusula 6ª – Do Foro
-                            </strong>
-                            <p className="text-justify">
-                              Fica eleito o foro da comarca da sede do Vendedor para dirimir quaisquer dúvidas decorrentes
-                              do presente contrato.
-                            </p>
-                          </div>
-                        </div>
+                        )}
 
                         <div className="mt-4 pt-3 border-t border-slate-200">
                           <p className="text-center text-[8.5px] text-slate-400 uppercase tracking-wider mb-5">
-                            E por estarem de pleno acordo, firmam o presente compromisso.
+                            {isSaleReceipt
+                              ? 'Documento emitido para comprovação de aquisição, pagamento e garantia.'
+                              : 'E por estarem de pleno acordo, firmam o presente compromisso.'}
                           </p>
                           <div className="grid grid-cols-2 gap-8 sm:gap-14 px-4 items-end">
                             <div className="text-center space-y-1">
@@ -904,12 +1065,12 @@ export function AppModals(props: AppModalsProps) {
                               <div className="flex flex-col">
                                 <strong className="text-[9.5px] font-bold uppercase text-slate-900">{sellerName}</strong>
                                 <span className="text-[7.5px] text-slate-400 font-bold uppercase tracking-widest">
-                                  Vendedor(a)
+                                  {isSaleReceipt ? 'Vendedor(a) / Emissor' : 'Vendedor(a)'}
                                 </span>
                               </div>
                             </div>
                             <div className="text-center space-y-1 flex flex-col items-center">
-                              {isContractSigned && contractSigImg && (
+                              {!isSaleReceipt && isContractSigned && contractSigImg && (
                                 <div className="mb-1 flex flex-col items-center">
                                   <img
                                     src={contractSigImg}
@@ -935,7 +1096,7 @@ export function AppModals(props: AppModalsProps) {
                           </div>
                         </div>
 
-                        {isContractSigned && contractHash ? (
+                        {!isSaleReceipt && isContractSigned && contractHash ? (
                           <div className="mt-3 p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[7.5px] text-emerald-950 font-mono space-y-0.5">
                             <div className="font-bold break-all">HASH SHA-256: {contractHash}</div>
                             <div className="flex flex-wrap justify-between text-emerald-800 gap-2">
@@ -945,7 +1106,10 @@ export function AppModals(props: AppModalsProps) {
                           </div>
                         ) : (
                           <div className="mt-3 pt-2 flex justify-between border-t border-dashed border-slate-200 text-[7.5px] text-slate-400 uppercase font-mono">
-                            <span>Autenticação: {activeContractSale.id.toUpperCase()}</span>
+                            <span>
+                              Autenticação: {activeContractSale.id.toUpperCase()}
+                              {isSaleReceipt ? ' • Recibo de Venda' : ''}
+                            </span>
                             <span>Via Original Digital • Emissão: {dateFormatted}</span>
                           </div>
                         )}

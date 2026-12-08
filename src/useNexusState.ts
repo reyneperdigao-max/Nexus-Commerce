@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { type User, sendEmailVerification } from 'firebase/auth';
-import { Product, Sale, Installment, Settings, Closing, SignatureAudit } from './types';
+import { Client, Product, Sale, SaleType, Installment, Settings, Closing, SignatureAudit } from './types';
 import {
   db,
   auth,
@@ -151,17 +151,47 @@ function sanitizeSignatureAudit(sig: any): SignatureAudit | undefined {
   });
 }
 
+function sanitizeClientForFirestore(raw: any, id: string): Client {
+  const cleanStr = (val: any, max: number) =>
+    val !== undefined && val !== null && String(val).trim()
+      ? String(val).trim().slice(0, max)
+      : undefined;
+
+  return cleanData({
+    id,
+    name: String(raw?.name || 'Cliente').trim().slice(0, 200) || 'Cliente',
+    cpf: cleanStr(raw?.cpf, 40),
+    rg: cleanStr(raw?.rg, 40),
+    phone: String(raw?.phone || '').trim().slice(0, 40),
+    address: cleanStr(raw?.address, 400),
+    notes: cleanStr(raw?.notes, 1000),
+    createdAt: String(raw?.createdAt || new Date().toISOString()).slice(0, 64),
+    updatedAt: cleanStr(raw?.updatedAt, 64),
+  }) as Client;
+}
+
 function sanitizeSaleForFirestore(raw: any, id: string): Sale {
   const status: 'Ativa' | 'Liquidada' = raw?.status === 'Liquidada' ? 'Liquidada' : 'Ativa';
   const cleanImei =
     typeof raw?.productImei === 'string' && raw.productImei.trim()
       ? raw.productImei.trim().slice(0, 64)
       : undefined;
+  const rawSaleType = raw?.saleType;
+  const saleType: SaleType | undefined =
+    rawSaleType === 'pix' || rawSaleType === 'credit_card' || rawSaleType === 'crediario'
+      ? rawSaleType
+      : undefined;
+
   return cleanData({
     id,
     productId: String(raw?.productId || '').slice(0, 128),
     productName: String(raw?.productName || 'Produto Comercial').slice(0, 200),
     productImei: cleanImei,
+    saleType,
+    clientId:
+      typeof raw?.clientId === 'string' && raw.clientId.trim()
+        ? raw.clientId.trim().slice(0, 128)
+        : undefined,
     client: String(raw?.client || 'Cliente').slice(0, 200),
     clientPhone: String(raw?.clientPhone || '').slice(0, 40),
     clientCpf: raw?.clientCpf !== undefined ? String(raw.clientCpf).slice(0, 40) : undefined,
@@ -182,6 +212,17 @@ function sanitizeSaleForFirestore(raw: any, id: string): Sale {
     interestRate: Number.isFinite(Number(raw?.interestRate)) ? Number(raw.interestRate) : undefined,
     costPrice: Number.isFinite(Number(raw?.costPrice)) ? Number(raw.costPrice) : undefined,
     sellerName: raw?.sellerName ? String(raw.sellerName).slice(0, 200) : undefined,
+    paymentConfirmed: typeof raw?.paymentConfirmed === 'boolean' ? raw.paymentConfirmed : undefined,
+    warrantyText:
+      raw?.warrantyText !== undefined && String(raw.warrantyText).trim()
+        ? String(raw.warrantyText).trim().slice(0, 200)
+        : undefined,
+    deviceBasePrice: Number.isFinite(Number(raw?.deviceBasePrice)) ? Number(raw.deviceBasePrice) : undefined,
+    cardInstallments: Number.isFinite(Number(raw?.cardInstallments)) ? Number(raw.cardInstallments) : undefined,
+    cardInstallmentValue: Number.isFinite(Number(raw?.cardInstallmentValue))
+      ? Number(raw.cardInstallmentValue)
+      : undefined,
+    cardTotalCharged: Number.isFinite(Number(raw?.cardTotalCharged)) ? Number(raw.cardTotalCharged) : undefined,
     isSigned: typeof raw?.isSigned === 'boolean' ? raw.isSigned : undefined,
     signatureImage:
       typeof raw?.signatureImage === 'string' && raw.signatureImage.length <= 750000
@@ -368,6 +409,7 @@ export function useNexusState(user: User | null) {
   const uid = user?.uid;
 
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(false);
+  const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [installments, setInstallments] = useState<Installment[]>([]);
@@ -677,6 +719,7 @@ export function useNexusState(user: User | null) {
   // Reset state immediately when user changes & attach strictly scoped Firestore listeners
   useEffect(() => {
     if (!user || !uid) {
+      setClients([]);
       setProducts([]);
       setSales([]);
       setInstallments([]);
@@ -689,12 +732,14 @@ export function useNexusState(user: User | null) {
     }
 
     // Load only THIS user's isolated local cache (never shared across users)
+    const cachedClients = loadUserCached<Client[]>(uid, 'clients', []);
     const cachedProducts = loadUserCached<Product[]>(uid, 'products', []);
     const cachedSales = loadUserCached<Sale[]>(uid, 'sales', []);
     const cachedInstallments = loadUserCached<Installment[]>(uid, 'installments', []);
     const cachedClosings = loadUserCached<Closing[]>(uid, 'closings', []);
     const cachedSettings = loadUserCached<Settings | null>(uid, 'settings', null);
 
+    setClients(cachedClients);
     setProducts(cachedProducts);
     setSales(cachedSales);
     setInstallments(cachedInstallments);
@@ -786,6 +831,21 @@ export function useNexusState(user: User | null) {
     const safetyTimer = setTimeout(() => {
       setIsInitialLoading(false);
     }, 1800);
+
+    const unsubClients = onSnapshot(
+      collection(db, 'users', uid, 'clients'),
+      (snapshot) => {
+        const data = snapshot.docs.map((d) => ({ ...d.data(), id: d.id } as Client));
+        setClients(data);
+        saveUserCached(uid, 'clients', data);
+      },
+      (err) => {
+        console.warn('Snapshot notice [user clients]:', err?.code || err);
+        if (err?.code !== 'permission-denied' && err?.code !== 'unavailable') {
+          handleFirestoreError(err, OperationType.LIST, `users/${uid}/clients`);
+        }
+      }
+    );
 
     const unsubProducts = onSnapshot(
       collection(db, 'users', uid, 'products'),
@@ -919,6 +979,7 @@ export function useNexusState(user: User | null) {
 
     return () => {
       clearTimeout(safetyTimer);
+      unsubClients();
       unsubProducts();
       unsubSales();
       unsubInstallments();
@@ -932,6 +993,7 @@ export function useNexusState(user: User | null) {
   const syncPublicContract = useCallback(
     async (sale: Sale, currentSettings?: Settings, saleInstallments?: Installment[]) => {
       if (!uid || !sale?.id) return;
+      if (sale.saleType && sale.saleType !== 'crediario') return;
       try {
         const effSettings = currentSettings || settings;
         const firstInst = (saleInstallments || installments)
@@ -947,10 +1009,12 @@ export function useNexusState(user: User | null) {
     [uid, settings, installments]
   );
 
-  // Lazily backfill publicContracts for any loaded sales not yet mirrored in this session
+  // Lazily backfill publicContracts for any loaded crediário sales not yet mirrored in this session
   useEffect(() => {
     if (!uid || sales.length === 0) return;
-    const missing = sales.filter((s) => s.id && !syncedPublicIdsRef.current.has(s.id));
+    const missing = sales.filter(
+      (s) => s.id && (!s.saleType || s.saleType === 'crediario') && !syncedPublicIdsRef.current.has(s.id)
+    );
     if (missing.length === 0) return;
 
     missing.forEach((sale) => {
@@ -1052,9 +1116,90 @@ export function useNexusState(user: User | null) {
     }
   };
 
+  const addClient = async (
+    c: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<Client | null> => {
+    if (!uid) return null;
+    const id = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const newClient = sanitizeClientForFirestore(
+      {
+        ...c,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      id
+    );
+    const nextList = [newClient, ...clients.filter((item) => item.id !== id)];
+    setClients(nextList);
+    saveUserCached(uid, 'clients', nextList);
+    try {
+      await setDoc(doc(db, 'users', uid, 'clients', id), newClient);
+      return newClient;
+    } catch (err: any) {
+      if (err?.code !== 'unavailable') {
+        handleFirestoreError(err, OperationType.CREATE, `users/${uid}/clients/${id}`);
+      }
+      return newClient;
+    }
+  };
+
+  const updateClient = async (id: string, updates: Partial<Client>): Promise<boolean> => {
+    if (!uid) return false;
+    const cleanId = (id || '').trim();
+    const existingClient = clients.find((c) => c.id === cleanId || c.id === id);
+    if (!existingClient) return false;
+
+    const nowIso = new Date().toISOString();
+    const updatedClient = sanitizeClientForFirestore(
+      {
+        ...existingClient,
+        ...updates,
+        createdAt: existingClient.createdAt,
+        updatedAt: nowIso,
+      },
+      cleanId
+    );
+
+    const nextList = clients.map((c) => (c.id === cleanId || c.id === id ? updatedClient : c));
+    setClients(nextList);
+    saveUserCached(uid, 'clients', nextList);
+
+    try {
+      await setDoc(doc(db, 'users', uid, 'clients', cleanId), updatedClient);
+      return true;
+    } catch (err: any) {
+      if (err?.code !== 'unavailable') {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/clients/${cleanId}`);
+        return false;
+      }
+      return true;
+    }
+  };
+
+  const deleteClientProfile = async (id: string): Promise<boolean> => {
+    if (!uid) return false;
+    const cleanId = (id || '').trim();
+    const nextList = clients.filter((c) => c.id !== cleanId && c.id !== id);
+    setClients(nextList);
+    saveUserCached(uid, 'clients', nextList);
+    try {
+      await deleteDoc(doc(db, 'users', uid, 'clients', cleanId));
+      return true;
+    } catch (err: any) {
+      if (err?.code !== 'unavailable') {
+        handleFirestoreError(err, OperationType.DELETE, `users/${uid}/clients/${cleanId}`);
+        return false;
+      }
+      return true;
+    }
+  };
+
   const registerSale = async (data: {
     productId: string;
     productName?: string;
+    saleType?: SaleType;
+    clientId?: string;
     client: string;
     clientPhone: string;
     clientCpf: string;
@@ -1071,8 +1216,14 @@ export function useNexusState(user: User | null) {
     costPrice?: number;
     sellerName?: string;
     productImei?: string;
-  }): Promise<boolean> => {
-    if (!uid) return false;
+    paymentConfirmed?: boolean;
+    warrantyText?: string;
+    deviceBasePrice?: number;
+    cardInstallments?: number;
+    cardInstallmentValue?: number;
+    cardTotalCharged?: number;
+  }): Promise<Sale | null> => {
+    if (!uid) return null;
     try {
       const cleanProdId = (data.productId || '').trim();
       const matchedProduct = products.find(
@@ -1091,16 +1242,60 @@ export function useNexusState(user: User | null) {
         quantity: 0,
       };
 
-      const salePrice = data.manualSalePrice || product.sale || 0;
-      const adjustAmount = (salePrice * (data.percentageAdjustment || 0)) / 100;
-      const finalTotal = salePrice + adjustAmount;
+      const resolvedSaleType: SaleType =
+        data.saleType === 'pix' || data.saleType === 'credit_card' ? data.saleType : 'crediario';
 
+      let finalTotal = 0;
+      let downPayment = 0;
+      let installmentsCount = 1;
       let installmentValue = 0;
-      if (data.isInterestOnly) {
-        installmentValue = finalTotal * ((data.interestRate || 0) / 100);
+      let status: 'Ativa' | 'Liquidada' = 'Ativa';
+      let isInterestOnly = false;
+      let interestRate = 0;
+      let deviceBasePrice: number | undefined = undefined;
+      let cardInstallments: number | undefined = undefined;
+      let cardInstallmentValue: number | undefined = undefined;
+      let cardTotalCharged: number | undefined = undefined;
+
+      if (resolvedSaleType === 'pix') {
+        const paid = Math.max(0, Number(data.manualSalePrice) || product.sale || 0);
+        finalTotal = Number(paid.toFixed(2));
+        downPayment = finalTotal;
+        installmentsCount = 1;
+        installmentValue = finalTotal;
+        status = 'Liquidada';
+      } else if (resolvedSaleType === 'credit_card') {
+        cardInstallments = Math.min(18, Math.max(1, Math.round(Number(data.cardInstallments) || 1)));
+        deviceBasePrice = Number(
+          Math.max(0, Number(data.deviceBasePrice ?? data.manualSalePrice) || product.sale || 0).toFixed(2)
+        );
+        cardTotalCharged = Number(
+          Math.max(0, Number(data.cardTotalCharged ?? data.manualSalePrice) || deviceBasePrice).toFixed(2)
+        );
+        cardInstallmentValue =
+          Number(data.cardInstallmentValue) > 0
+            ? Number(Number(data.cardInstallmentValue).toFixed(2))
+            : Number((cardTotalCharged / cardInstallments).toFixed(2));
+        finalTotal = cardTotalCharged;
+        downPayment = cardTotalCharged;
+        installmentsCount = cardInstallments;
+        installmentValue = cardInstallmentValue;
+        status = 'Liquidada';
       } else {
-        const remainingToFinance = Math.max(0, finalTotal - (data.downPayment || 0));
-        installmentValue = data.installments > 0 ? remainingToFinance / data.installments : 0;
+        const salePrice = data.manualSalePrice || product.sale || 0;
+        const adjustAmount = (salePrice * (data.percentageAdjustment || 0)) / 100;
+        finalTotal = salePrice + adjustAmount;
+        downPayment = data.downPayment || 0;
+        installmentsCount = Math.max(1, Number(data.installments) || 1);
+        isInterestOnly = Boolean(data.isInterestOnly);
+        interestRate = Number(data.interestRate) || 0;
+
+        if (isInterestOnly) {
+          installmentValue = finalTotal * (interestRate / 100);
+        } else {
+          const remainingToFinance = Math.max(0, finalTotal - downPayment);
+          installmentValue = installmentsCount > 0 ? remainingToFinance / installmentsCount : 0;
+        }
       }
 
       const costForProfit =
@@ -1126,23 +1321,31 @@ export function useNexusState(user: User | null) {
           productId: product.id,
           productName: resolvedProductName,
           productImei: resolvedProductImei || undefined,
+          saleType: resolvedSaleType,
+          clientId: data.clientId ? String(data.clientId).trim().slice(0, 128) : undefined,
           client: (data.client || '').trim(),
           clientPhone: (data.clientPhone || '').trim(),
           clientCpf: (data.clientCpf || '').trim(),
           clientRg: (data.clientRg || '').trim() || undefined,
           clientAddress: (data.clientAddress || '').trim(),
           total: finalTotal,
-          downPayment: data.downPayment || 0,
-          profit: profit,
-          installmentsCount: data.installments,
-          installmentValue: installmentValue,
+          downPayment,
+          profit,
+          installmentsCount,
+          installmentValue,
           date: actualSaleDate,
-          status: 'Ativa',
+          status,
           createdAt: new Date().toISOString(),
-          isInterestOnly: data.isInterestOnly || false,
-          interestRate: data.interestRate || 0,
+          isInterestOnly,
+          interestRate,
           costPrice: costForProfit,
           sellerName: data.sellerName || defaultSeller,
+          paymentConfirmed: resolvedSaleType === 'pix' ? Boolean(data.paymentConfirmed) : undefined,
+          warrantyText: data.warrantyText ? String(data.warrantyText).trim().slice(0, 200) : undefined,
+          deviceBasePrice,
+          cardInstallments,
+          cardInstallmentValue,
+          cardTotalCharged,
         },
         saleId
       );
@@ -1151,49 +1354,51 @@ export function useNexusState(user: User | null) {
       const updatedProductQty = currentQty > 1 ? currentQty - 1 : 0;
       const updatedProductStatus = currentQty > 1 ? 'Disponivel' : 'Vendido';
 
-      const parsedDate = parseDateSafe(data.firstDueDate) || {
-        year: new Date().getFullYear(),
-        month: new Date().getMonth() + 1,
-        day: new Date().getDate(),
-      };
-      const y = parsedDate.year;
-      const m = parsedDate.month;
-      const d = parsedDate.day;
-
       const newInstallmentsList: Installment[] = [];
-      for (let i = 1; i <= data.installments; i++) {
-        const dueDate = new Date(y, m - 1 + (i - 1), d, 12, 0, 0);
-        if (dueDate.getDate() !== d) dueDate.setDate(0);
+      if (resolvedSaleType === 'crediario') {
+        const parsedDate = parseDateSafe(data.firstDueDate) || {
+          year: new Date().getFullYear(),
+          month: new Date().getMonth() + 1,
+          day: new Date().getDate(),
+        };
+        const y = parsedDate.year;
+        const m = parsedDate.month;
+        const d = parsedDate.day;
 
-        const instId = crypto.randomUUID();
-        newInstallmentsList.push(
-          sanitizeInstallmentForFirestore(
-            {
-              id: instId,
-              saleId: saleId,
-              client: (data.client || '').trim(),
-              productName: product.name,
-              number: i,
-              total: data.installments,
-              value: installmentValue,
-              dueDate: dueDate.toISOString(),
-              status: 'Pendente',
-            },
-            instId
-          )
-        );
+        for (let i = 1; i <= installmentsCount; i++) {
+          const dueDate = new Date(y, m - 1 + (i - 1), d, 12, 0, 0);
+          if (dueDate.getDate() !== d) dueDate.setDate(0);
+
+          const instId = crypto.randomUUID();
+          newInstallmentsList.push(
+            sanitizeInstallmentForFirestore(
+              {
+                id: instId,
+                saleId: saleId,
+                client: (data.client || '').trim(),
+                productName: resolvedProductName,
+                number: i,
+                total: installmentsCount,
+                value: installmentValue,
+                dueDate: dueDate.toISOString(),
+                status: 'Pendente',
+              },
+              instId
+            )
+          );
+        }
       }
 
-      const publicContractPayload = buildPublicContractPayload(
-        newSale,
-        uid,
-        settings,
-        newInstallmentsList[0]?.dueDate
-      );
+      const publicContractPayload =
+        resolvedSaleType === 'crediario'
+          ? buildPublicContractPayload(newSale, uid, settings, newInstallmentsList[0]?.dueDate)
+          : null;
 
       // Update local state immediately
       setSales((prev) => [newSale, ...prev.filter((s) => s.id !== saleId)]);
-      setInstallments((prev) => [...prev.filter((i) => i.saleId !== saleId), ...newInstallmentsList]);
+      if (newInstallmentsList.length > 0) {
+        setInstallments((prev) => [...prev.filter((i) => i.saleId !== saleId), ...newInstallmentsList]);
+      }
       if (productExistsInStock) {
         setProducts((prev) =>
           prev.map((p) =>
@@ -1203,10 +1408,12 @@ export function useNexusState(user: User | null) {
       }
 
       saveUserCached(uid, 'sales', [newSale, ...sales.filter((s) => s.id !== saleId)]);
-      saveUserCached(uid, 'installments', [
-        ...installments.filter((i) => i.saleId !== saleId),
-        ...newInstallmentsList,
-      ]);
+      if (newInstallmentsList.length > 0) {
+        saveUserCached(uid, 'installments', [
+          ...installments.filter((i) => i.saleId !== saleId),
+          ...newInstallmentsList,
+        ]);
+      }
       if (productExistsInStock) {
         saveUserCached(
           uid,
@@ -1217,12 +1424,16 @@ export function useNexusState(user: User | null) {
         );
       }
 
-      syncedPublicIdsRef.current.add(saleId);
+      if (publicContractPayload) {
+        syncedPublicIdsRef.current.add(saleId);
+      }
 
       try {
         const batch = writeBatch(db);
         batch.set(doc(db, 'users', uid, 'sales', saleId), newSale);
-        batch.set(doc(db, 'publicContracts', saleId), publicContractPayload);
+        if (publicContractPayload) {
+          batch.set(doc(db, 'publicContracts', saleId), publicContractPayload);
+        }
 
         if (productExistsInStock && product.id) {
           batch.update(doc(db, 'users', uid, 'products', product.id), {
@@ -1236,12 +1447,14 @@ export function useNexusState(user: User | null) {
         }
 
         await batch.commit();
-        return true;
+        return newSale;
       } catch (err: any) {
         console.warn('Erro ao gravar lote de venda no Firestore, tentando persistência direta:', err);
         try {
           await setDoc(doc(db, 'users', uid, 'sales', saleId), newSale);
-          await setDoc(doc(db, 'publicContracts', saleId), publicContractPayload);
+          if (publicContractPayload) {
+            await setDoc(doc(db, 'publicContracts', saleId), publicContractPayload);
+          }
           if (productExistsInStock && product.id) {
             await updateDoc(doc(db, 'users', uid, 'products', product.id), {
               quantity: updatedProductQty,
@@ -1251,18 +1464,18 @@ export function useNexusState(user: User | null) {
           for (const inst of newInstallmentsList) {
             await setDoc(doc(db, 'users', uid, 'installments', inst.id), inst);
           }
-          return true;
+          return newSale;
         } catch (innerErr: any) {
           console.error('Falha no fallback de gravação da venda:', innerErr);
           if (innerErr?.code !== 'unavailable') {
             handleFirestoreError(innerErr, OperationType.WRITE, `users/${uid}/sales/${saleId}`);
           }
-          return true;
+          return newSale;
         }
       }
     } catch (fatalErr) {
       console.error('Erro inesperado em registerSale:', fatalErr);
-      return false;
+      return null;
     }
   };
 
@@ -1627,6 +1840,8 @@ export function useNexusState(user: User | null) {
     data: {
       productId?: string;
       productName?: string;
+      saleType?: SaleType;
+      clientId?: string;
       client: string;
       clientPhone: string;
       clientCpf: string;
@@ -1643,6 +1858,12 @@ export function useNexusState(user: User | null) {
       costPrice?: number;
       sellerName?: string;
       productImei?: string;
+      paymentConfirmed?: boolean;
+      warrantyText?: string;
+      deviceBasePrice?: number;
+      cardInstallments?: number;
+      cardInstallmentValue?: number;
+      cardTotalCharged?: number;
     },
     fallbackSale?: Partial<Sale>
   ): Promise<boolean> => {
@@ -1683,22 +1904,66 @@ export function useNexusState(user: User | null) {
       product?.name ||
       'Produto Comercial';
 
-    const salePrice =
-      data.manualSalePrice !== undefined && Number.isFinite(data.manualSalePrice) && data.manualSalePrice > 0
-        ? data.manualSalePrice
-        : product?.sale || sale.total || 0;
+    const resolvedSaleType: SaleType =
+      data.saleType === 'pix' || data.saleType === 'credit_card' || data.saleType === 'crediario'
+        ? data.saleType
+        : sale.saleType || 'crediario';
 
-    const adjustAmount = (salePrice * (Number(data.percentageAdjustment) || 0)) / 100;
-    const finalTotal = Math.max(0, salePrice + adjustAmount);
-    const installmentsCount = Math.max(1, Number(data.installments) || 1);
-    const downPayment = Number.isFinite(data.downPayment) ? Math.max(0, data.downPayment) : 0;
-
+    let finalTotal = 0;
+    let downPayment = 0;
+    let installmentsCount = 1;
     let installmentValue = 0;
-    if (data.isInterestOnly) {
-      installmentValue = finalTotal * ((Number(data.interestRate) || 0) / 100);
+    let nextStatus: 'Ativa' | 'Liquidada' = sale.status;
+    let isInterestOnly = false;
+    let interestRate = 0;
+    let deviceBasePrice: number | undefined = undefined;
+    let cardInstallments: number | undefined = undefined;
+    let cardInstallmentValue: number | undefined = undefined;
+    let cardTotalCharged: number | undefined = undefined;
+
+    if (resolvedSaleType === 'pix') {
+      finalTotal = Number(Math.max(0, Number(data.manualSalePrice) || sale.total || 0).toFixed(2));
+      downPayment = finalTotal;
+      installmentsCount = 1;
+      installmentValue = finalTotal;
+      nextStatus = 'Liquidada';
+    } else if (resolvedSaleType === 'credit_card') {
+      cardInstallments = Math.min(18, Math.max(1, Math.round(Number(data.cardInstallments) || 1)));
+      deviceBasePrice = Number(
+        Math.max(0, Number(data.deviceBasePrice ?? data.manualSalePrice) || sale.total || 0).toFixed(2)
+      );
+      cardTotalCharged = Number(
+        Math.max(0, Number(data.cardTotalCharged ?? data.manualSalePrice) || deviceBasePrice).toFixed(2)
+      );
+      cardInstallmentValue =
+        Number(data.cardInstallmentValue) > 0
+          ? Number(Number(data.cardInstallmentValue).toFixed(2))
+          : Number((cardTotalCharged / cardInstallments).toFixed(2));
+      finalTotal = cardTotalCharged;
+      downPayment = cardTotalCharged;
+      installmentsCount = cardInstallments;
+      installmentValue = cardInstallmentValue;
+      nextStatus = 'Liquidada';
     } else {
-      const remainingToFinance = Math.max(0, finalTotal - downPayment);
-      installmentValue = installmentsCount > 0 ? remainingToFinance / installmentsCount : 0;
+      const salePrice =
+        data.manualSalePrice !== undefined && Number.isFinite(data.manualSalePrice) && data.manualSalePrice > 0
+          ? data.manualSalePrice
+          : product?.sale || sale.total || 0;
+
+      const adjustAmount = (salePrice * (Number(data.percentageAdjustment) || 0)) / 100;
+      finalTotal = Math.max(0, salePrice + adjustAmount);
+      installmentsCount = Math.max(1, Number(data.installments) || 1);
+      downPayment = Number.isFinite(data.downPayment) ? Math.max(0, data.downPayment) : 0;
+      isInterestOnly = Boolean(data.isInterestOnly);
+      interestRate = Number(data.interestRate) || 0;
+      nextStatus = sale.saleType && sale.saleType !== 'crediario' ? 'Ativa' : sale.status;
+
+      if (isInterestOnly) {
+        installmentValue = finalTotal * (interestRate / 100);
+      } else {
+        const remainingToFinance = Math.max(0, finalTotal - downPayment);
+        installmentValue = installmentsCount > 0 ? remainingToFinance / installmentsCount : 0;
+      }
     }
 
     const costForProfit =
@@ -1726,24 +1991,36 @@ export function useNexusState(user: User | null) {
     const updatedSaleDate = data.saleDate || sale.date || getLocalDateString();
     const cleanRg = (data.clientRg !== undefined ? data.clientRg : sale.clientRg || '').trim().slice(0, 40);
     const updatedSaleFields: Partial<Sale> = {
+      saleType: resolvedSaleType,
+      clientId: data.clientId !== undefined ? data.clientId : sale.clientId,
       client: (data.client || '').trim(),
       clientPhone: data.clientPhone || '',
       clientCpf: data.clientCpf || '',
       clientRg: cleanRg || undefined,
       clientAddress: data.clientAddress || '',
       total: finalTotal,
-      downPayment: downPayment,
-      profit: profit,
-      installmentsCount: installmentsCount,
-      installmentValue: installmentValue,
+      downPayment,
+      profit,
+      installmentsCount,
+      installmentValue,
       date: updatedSaleDate,
-      isInterestOnly: Boolean(data.isInterestOnly),
-      interestRate: Number(data.interestRate) || 0,
+      status: nextStatus,
+      isInterestOnly,
+      interestRate,
       costPrice: costForProfit,
       productId: newProductId,
-      productName: productName,
+      productName,
       productImei: resolvedProductImei || undefined,
       sellerName: data.sellerName || sale.sellerName || defaultSeller,
+      paymentConfirmed: resolvedSaleType === 'pix' ? Boolean(data.paymentConfirmed ?? true) : undefined,
+      warrantyText:
+        data.warrantyText !== undefined
+          ? String(data.warrantyText).trim().slice(0, 200) || undefined
+          : sale.warrantyText,
+      deviceBasePrice,
+      cardInstallments,
+      cardInstallmentValue,
+      cardTotalCharged,
     };
 
     const fullUpdatedSale = sanitizeSaleForFirestore({ ...sale, ...updatedSaleFields }, cleanId);
@@ -1752,6 +2029,20 @@ export function useNexusState(user: User | null) {
     }
     if (!cleanRg) {
       delete fullUpdatedSale.clientRg;
+    }
+    if (resolvedSaleType === 'crediario') {
+      delete fullUpdatedSale.paymentConfirmed;
+      delete fullUpdatedSale.deviceBasePrice;
+      delete fullUpdatedSale.cardInstallments;
+      delete fullUpdatedSale.cardInstallmentValue;
+      delete fullUpdatedSale.cardTotalCharged;
+    } else if (resolvedSaleType === 'pix') {
+      delete fullUpdatedSale.deviceBasePrice;
+      delete fullUpdatedSale.cardInstallments;
+      delete fullUpdatedSale.cardInstallmentValue;
+      delete fullUpdatedSale.cardTotalCharged;
+    } else if (resolvedSaleType === 'credit_card') {
+      delete fullUpdatedSale.paymentConfirmed;
     }
 
     setSales((prev) => {
@@ -1799,129 +2090,147 @@ export function useNexusState(user: User | null) {
       (i) => (i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId) && i.number === 1
     );
     const existingDue = firstInst?.dueDate ? getLocalDateString(firstInst.dueDate) : '';
-    const dueDateChanged = Boolean(data.firstDueDate && existingDue && data.firstDueDate !== existingDue);
-    const needsRegen =
-      sale.installmentsCount !== installmentsCount ||
-      Math.abs((sale.total || 0) - finalTotal) > 0.01 ||
-      Boolean(sale.isInterestOnly) !== Boolean(data.isInterestOnly) ||
-      (data.isInterestOnly && sale.interestRate !== data.interestRate) ||
-      dueDateChanged;
-
     let effectiveFirstDue = existingDue || data.firstDueDate;
 
-    if (needsRegen && (data.firstDueDate || existingDue)) {
-      const targetDueDateStr = data.firstDueDate || existingDue;
-      const parsedDate = parseDateSafe(targetDueDateStr) || {
-        year: new Date().getFullYear(),
-        month: new Date().getMonth() + 1,
-        day: new Date().getDate(),
-      };
-      const y = parsedDate.year;
-      const m = parsedDate.month;
-      const d = parsedDate.day;
-
-      const existingPaid = installments.filter(
-        (i) =>
-          (i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId) &&
-          i.status === 'Pago'
+    if (resolvedSaleType !== 'crediario') {
+      const saleInsts = installments.filter(
+        (i) => i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId
       );
-      const paidNumbers = new Set(existingPaid.map((i) => i.number));
+      if (saleInsts.length > 0) {
+        saleInsts.forEach((inst) => {
+          batch.delete(doc(db, 'users', uid, 'installments', inst.id));
+        });
+        setInstallments((prev) => {
+          const next = prev.filter((i) => String(i.saleId).trim() !== cleanId && i.saleId !== id);
+          saveUserCached(uid, 'installments', next);
+          return next;
+        });
+      }
+      batch.delete(doc(db, 'publicContracts', cleanId));
+    } else {
+      const dueDateChanged = Boolean(data.firstDueDate && existingDue && data.firstDueDate !== existingDue);
+      const needsRegen =
+        sale.saleType !== 'crediario' ||
+        sale.installmentsCount !== installmentsCount ||
+        Math.abs((sale.total || 0) - finalTotal) > 0.01 ||
+        Boolean(sale.isInterestOnly) !== isInterestOnly ||
+        (isInterestOnly && sale.interestRate !== interestRate) ||
+        dueDateChanged;
 
-      installments
-        .filter(
+      if (needsRegen && (data.firstDueDate || existingDue)) {
+        const targetDueDateStr = data.firstDueDate || existingDue;
+        const parsedDate = parseDateSafe(targetDueDateStr) || {
+          year: new Date().getFullYear(),
+          month: new Date().getMonth() + 1,
+          day: new Date().getDate(),
+        };
+        const y = parsedDate.year;
+        const m = parsedDate.month;
+        const d = parsedDate.day;
+
+        const existingPaid = installments.filter(
           (i) =>
             (i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId) &&
-            i.status !== 'Pago'
-        )
-        .forEach((i) => {
-          batch.delete(doc(db, 'users', uid, 'installments', i.id));
-        });
-
-      existingPaid.forEach((paidInst) => {
-        batch.update(
-          doc(db, 'users', uid, 'installments', paidInst.id),
-          cleanData({
-            client: (data.client || '').trim(),
-            productName: productName,
-            total: installmentsCount,
-          })
+            i.status === 'Pago'
         );
-      });
+        const paidNumbers = new Set(existingPaid.map((i) => i.number));
 
-      const newInstallmentsList: Installment[] = [];
-      for (let i = 1; i <= installmentsCount; i++) {
-        if (paidNumbers.has(i)) continue;
+        installments
+          .filter(
+            (i) =>
+              (i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId) &&
+              i.status !== 'Pago'
+          )
+          .forEach((i) => {
+            batch.delete(doc(db, 'users', uid, 'installments', i.id));
+          });
 
-        const dueDate = new Date(y, m - 1 + (i - 1), d, 12, 0, 0);
-        if (dueDate.getDate() !== d) dueDate.setDate(0);
-
-        const instId = crypto.randomUUID();
-        const newInst = sanitizeInstallmentForFirestore(
-          {
-            id: instId,
-            saleId: cleanId,
-            client: (data.client || '').trim(),
-            productName: productName,
-            number: i,
-            total: installmentsCount,
-            value: installmentValue,
-            dueDate: dueDate.toISOString(),
-            status: 'Pendente',
-          },
-          instId
-        );
-        newInstallmentsList.push(newInst);
-        batch.set(doc(db, 'users', uid, 'installments', instId), newInst);
-      }
-
-      if (newInstallmentsList[0]?.dueDate) {
-        effectiveFirstDue = newInstallmentsList[0].dueDate;
-      }
-
-      const updatedPaidList = existingPaid.map((p) => ({
-        ...p,
-        client: (data.client || '').trim(),
-        productName: productName,
-        total: installmentsCount,
-      }));
-
-      setInstallments((prev) => {
-        const next = [
-          ...prev.filter((i) => String(i.saleId).trim() !== cleanId && i.saleId !== id),
-          ...updatedPaidList,
-          ...newInstallmentsList,
-        ];
-        saveUserCached(uid, 'installments', next);
-        return next;
-      });
-    } else {
-      installments
-        .filter((i) => i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId)
-        .forEach((i) => {
+        existingPaid.forEach((paidInst) => {
           batch.update(
-            doc(db, 'users', uid, 'installments', i.id),
+            doc(db, 'users', uid, 'installments', paidInst.id),
             cleanData({
               client: (data.client || '').trim(),
               productName: productName,
+              total: installmentsCount,
             })
           );
         });
 
-      setInstallments((prev) => {
-        const next = prev.map((i) =>
-          i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId
-            ? { ...i, client: (data.client || '').trim(), productName }
-            : i
-        );
-        saveUserCached(uid, 'installments', next);
-        return next;
-      });
-    }
+        const newInstallmentsList: Installment[] = [];
+        for (let i = 1; i <= installmentsCount; i++) {
+          if (paidNumbers.has(i)) continue;
 
-    batch.set(
-      doc(db, 'publicContracts', cleanId),
-      buildPublicContractPayload(fullUpdatedSale, uid, settings, effectiveFirstDue)
-    );
+          const dueDate = new Date(y, m - 1 + (i - 1), d, 12, 0, 0);
+          if (dueDate.getDate() !== d) dueDate.setDate(0);
+
+          const instId = crypto.randomUUID();
+          const newInst = sanitizeInstallmentForFirestore(
+            {
+              id: instId,
+              saleId: cleanId,
+              client: (data.client || '').trim(),
+              productName: productName,
+              number: i,
+              total: installmentsCount,
+              value: installmentValue,
+              dueDate: dueDate.toISOString(),
+              status: 'Pendente',
+            },
+            instId
+          );
+          newInstallmentsList.push(newInst);
+          batch.set(doc(db, 'users', uid, 'installments', instId), newInst);
+        }
+
+        if (newInstallmentsList[0]?.dueDate) {
+          effectiveFirstDue = newInstallmentsList[0].dueDate;
+        }
+
+        const updatedPaidList = existingPaid.map((p) => ({
+          ...p,
+          client: (data.client || '').trim(),
+          productName: productName,
+          total: installmentsCount,
+        }));
+
+        setInstallments((prev) => {
+          const next = [
+            ...prev.filter((i) => String(i.saleId).trim() !== cleanId && i.saleId !== id),
+            ...updatedPaidList,
+            ...newInstallmentsList,
+          ];
+          saveUserCached(uid, 'installments', next);
+          return next;
+        });
+      } else {
+        installments
+          .filter((i) => i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId)
+          .forEach((i) => {
+            batch.update(
+              doc(db, 'users', uid, 'installments', i.id),
+              cleanData({
+                client: (data.client || '').trim(),
+                productName: productName,
+              })
+            );
+          });
+
+        setInstallments((prev) => {
+          const next = prev.map((i) =>
+            i.saleId === cleanId || i.saleId === id || String(i.saleId).trim() === cleanId
+              ? { ...i, client: (data.client || '').trim(), productName }
+              : i
+          );
+          saveUserCached(uid, 'installments', next);
+          return next;
+        });
+      }
+
+      batch.set(
+        doc(db, 'publicContracts', cleanId),
+        buildPublicContractPayload(fullUpdatedSale, uid, settings, effectiveFirstDue)
+      );
+    }
 
     try {
       await batch.commit();
@@ -1930,10 +2239,12 @@ export function useNexusState(user: User | null) {
       console.warn('Erro ao atualizar venda/contrato no lote, tentando persistência direta:', err);
       try {
         await setDoc(doc(db, 'users', uid, 'sales', cleanId), fullUpdatedSale);
-        await setDoc(
-          doc(db, 'publicContracts', cleanId),
-          buildPublicContractPayload(fullUpdatedSale, uid, settings, effectiveFirstDue)
-        );
+        if (resolvedSaleType === 'crediario') {
+          await setDoc(
+            doc(db, 'publicContracts', cleanId),
+            buildPublicContractPayload(fullUpdatedSale, uid, settings, effectiveFirstDue)
+          );
+        }
         return true;
       } catch (fallbackErr: any) {
         console.error('Falha no fallback de atualização do contrato:', fallbackErr);
@@ -2285,12 +2596,16 @@ export function useNexusState(user: User | null) {
 
 
   return {
+    clients,
     products,
     sales,
     installments,
     closings,
     settings,
     setSettings: saveSettings,
+    addClient,
+    updateClient,
+    deleteClientProfile,
     addProduct,
     deleteProduct,
     registerSale,

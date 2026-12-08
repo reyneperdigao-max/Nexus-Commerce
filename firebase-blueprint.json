@@ -31,15 +31,34 @@
       },
       "required": ["name", "category", "cost", "sale", "status", "createdAt"]
     },
+    "Client": {
+      "title": "Client",
+      "description": "User-scoped registered customer profile managed exclusively in Clientes tab",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "cpf": { "type": "string", "maxLength": 40 },
+        "rg": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["name", "createdAt"]
+    },
     "Sale": {
       "title": "Sale",
-      "description": "User-scoped commercial contract record",
+      "description": "User-scoped commercial contract or receipt record",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "productId": { "type": "string", "maxLength": 128 },
         "productName": { "type": "string", "maxLength": 200 },
         "productImei": { "type": "string", "maxLength": 64 },
+        "saleType": { "type": "string", "enum": ["pix", "credit_card", "crediario"], "maxLength": 32 },
+        "clientId": { "type": "string", "maxLength": 128 },
         "client": { "type": "string", "maxLength": 200 },
         "clientPhone": { "type": "string", "maxLength": 40 },
         "clientCpf": { "type": "string", "maxLength": 40 },
@@ -57,6 +76,12 @@
         "interestRate": { "type": "number" },
         "costPrice": { "type": "number" },
         "sellerName": { "type": "string", "maxLength": 200 },
+        "paymentConfirmed": { "type": "boolean" },
+        "warrantyText": { "type": "string", "maxLength": 200 },
+        "deviceBasePrice": { "type": "number" },
+        "cardInstallments": { "type": "number" },
+        "cardInstallmentValue": { "type": "number" },
+        "cardTotalCharged": { "type": "number" },
         "isSigned": { "type": "boolean" },
         "signatureImage": { "type": "string", "maxLength": 900000 },
         "signedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
@@ -196,6 +221,10 @@
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User profile document"
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": "Client",
+      "description": "User-isolated registered customers collection"
     },
     "/users/{userId}/products/{productId}": {
       "schema": "Product",

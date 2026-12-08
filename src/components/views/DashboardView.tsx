@@ -114,7 +114,21 @@ export function DashboardView({
               </div>
             ) : (
               recentSales.map((sale) => {
+                const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
                 const signed = Boolean(sale.isSigned || sale.signature?.signed);
+                const modalityLabel =
+                  sale.saleType === 'pix'
+                    ? 'Pix'
+                    : sale.saleType === 'credit_card'
+                      ? 'Crédito'
+                      : 'Crediário';
+                const modalityClass =
+                  sale.saleType === 'pix'
+                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                    : sale.saleType === 'credit_card'
+                      ? 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.18]'
+                      : 'bg-white/[0.04] text-zinc-400 border-[#23272F]';
+
                 return (
                   <div
                     key={sale.id}
@@ -124,25 +138,31 @@ export function DashboardView({
                       type="button"
                       onClick={() => onViewContract(sale)}
                       className="flex items-center gap-3 min-w-0 cursor-pointer flex-1 text-left"
-                      title="Visualizar contrato"
+                      title={isReceiptSale ? 'Visualizar recibo' : 'Visualizar contrato'}
                     >
                       <div className="w-10 h-10 rounded-xl bg-white/[0.08] text-[#E5E7EB] flex items-center justify-center border border-white/[0.14] shrink-0 font-bold text-sm">
                         {sale.client?.charAt(0).toUpperCase() || 'C'}
                       </div>
                       <div className="flex flex-col min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-zinc-100 text-sm truncate group-hover:text-white transition-colors">
                             {sale.productName}
                           </span>
-                          {signed ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 shrink-0">
-                              <ShieldCheck size={12} /> Assinado
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] shrink-0">
-                              <PenTool size={11} /> Pendente
-                            </span>
-                          )}
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold border shrink-0 ${modalityClass}`}
+                          >
+                            {modalityLabel}
+                          </span>
+                          {!isReceiptSale &&
+                            (signed ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 shrink-0">
+                                <ShieldCheck size={12} /> Assinado
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] shrink-0">
+                                <PenTool size={11} /> Pendente
+                              </span>
+                            ))}
                         </div>
                         <span className="text-xs text-zinc-400 truncate mt-0.5">
                           {sale.client} · {formatLocalDateBR(sale.date || sale.createdAt)}
@@ -156,8 +176,17 @@ export function DashboardView({
                           {hideDashboardValues ? 'R$ ••••••' : money(sale.total)}
                         </p>
                         <span className="text-[11px] text-zinc-400 tabular-figure block">
-                          {sale.installmentsCount || 1}x de{' '}
-                          {hideDashboardValues ? 'R$ •••' : money(sale.installmentValue)}
+                          {sale.saleType === 'pix'
+                            ? 'Pix / À Vista'
+                            : sale.saleType === 'credit_card'
+                              ? `${sale.cardInstallments || sale.installmentsCount || 1}x de ${
+                                  hideDashboardValues
+                                    ? 'R$ •••'
+                                    : money(sale.cardInstallmentValue || sale.installmentValue || sale.total)
+                                }`
+                              : `${sale.installmentsCount || 1}x de ${
+                                  hideDashboardValues ? 'R$ •••' : money(sale.installmentValue)
+                                }`}
                         </span>
                       </div>
 
@@ -166,7 +195,7 @@ export function DashboardView({
                           type="button"
                           onClick={() => onViewContract(sale)}
                           className="h-9 w-9 rounded-lg border border-[#23272F] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/[0.25] transition-colors grid place-items-center cursor-pointer"
-                          title="Visualizar Contrato"
+                          title={isReceiptSale ? 'Visualizar Recibo' : 'Visualizar Contrato'}
                         >
                           <FileText size={14} />
                         </button>
@@ -174,7 +203,7 @@ export function DashboardView({
                           type="button"
                           onClick={() => onEditSale(sale)}
                           className="h-9 w-9 rounded-lg border border-[#23272F] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/[0.25] transition-colors grid place-items-center cursor-pointer"
-                          title="Editar Contrato"
+                          title={isReceiptSale ? 'Editar Venda' : 'Editar Contrato'}
                         >
                           <Pencil size={14} />
                         </button>
@@ -182,7 +211,7 @@ export function DashboardView({
                           type="button"
                           onClick={() => onDeleteSale(sale)}
                           className="h-9 w-9 rounded-lg border border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition-colors grid place-items-center cursor-pointer"
-                          title="Excluir Contrato"
+                          title={isReceiptSale ? 'Excluir Venda' : 'Excluir Contrato'}
                         >
                           <Trash2 size={14} />
                         </button>
