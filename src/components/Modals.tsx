@@ -27,6 +27,7 @@ import { getSystemSellerName } from '../lib/pdfGenerator';
 import { SignatureAuditModal } from './SignatureAuditModal';
 import { ShareSigningLinkModal } from './ShareSigningLinkModal';
 import { LogoEmblem } from './CommonUI';
+import { getIphoneThumbnail } from '../lib/iphoneThumbnails';
 
 interface AppModalsProps {
   products: Product[];
@@ -349,7 +350,9 @@ export function AppModals(props: AppModalsProps) {
                       imei: imeiVal || undefined,
                       quantity: qtyVal,
                       status: newStatus as any,
-                      photo: photoUrl,
+                      photo:
+                        photoUrl ||
+                        (f.category.value === 'Celular' ? getIphoneThumbnail(f.name.value) : undefined),
                     });
                     showToast('Produto cadastrado no estoque.');
                   }
@@ -1850,10 +1853,14 @@ export function AppModals(props: AppModalsProps) {
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
-              {products.length === 0 ? (
-                <p className="text-xs text-zinc-500 text-center py-8">Nenhum produto cadastrado no estoque.</p>
-              ) : (
-                products.map((p) => {
+              {(() => {
+                const availableProducts = products.filter(
+                  (p) => (p.quantity !== undefined ? p.quantity > 0 : p.status === 'Disponivel') && p.status !== 'Vendido'
+                );
+                if (availableProducts.length === 0) {
+                  return <p className="text-xs text-zinc-500 text-center py-8">Nenhum ativo disponível no estoque.</p>;
+                }
+                return availableProducts.map((p) => {
                   const qty = p.quantity !== undefined ? p.quantity : 1;
                   const batchVal = capitalBatchCosts[p.id] ?? p.cost ?? 0;
                   return (
@@ -1884,8 +1891,8 @@ export function AppModals(props: AppModalsProps) {
                       </div>
                     </div>
                   );
-                })
-              )}
+                });
+              })()}
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/[0.08]">

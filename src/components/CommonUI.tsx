@@ -389,30 +389,30 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('sales')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-blue-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
+          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-sky-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
         >
           <div className="flex items-center justify-between w-full gap-2">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-500/10 border border-blue-500/20 text-blue-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-sky-500/12 border border-sky-500/25 text-sky-400 shrink-0">
               <TrendingUp size={18} />
             </div>
 
             <div
-              className={`opacity-80 group-hover:opacity-100 transition-opacity duration-200 ${
+              className={`opacity-85 group-hover:opacity-100 transition-opacity duration-200 ${
                 hideValues ? 'blur-sm opacity-20 pointer-events-none' : ''
               }`}
             >
               <svg width="96" height="28" viewBox="0 0 96 28" className="overflow-visible">
                 <defs>
-                  <linearGradient id="blue-grad-exec" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
+                  <linearGradient id="sky-grad-exec" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.26" />
+                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
                   </linearGradient>
                 </defs>
-                <path d={drawSparklineArea(getReceivablesTrendPoints(), 96, 28)} fill="url(#blue-grad-exec)" />
+                <path d={drawSparklineArea(getReceivablesTrendPoints(), 96, 28)} fill="url(#sky-grad-exec)" />
                 <path
                   d={drawSparkline(getReceivablesTrendPoints(), 96, 28)}
                   fill="none"
-                  stroke="#60a5fa"
+                  stroke="#38bdf8"
                   strokeWidth="1.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -423,7 +423,7 @@ export function DashboardStats({
 
           <div className="mt-4 w-full">
             <span className="text-xs font-medium text-zinc-400 block">Valores a Receber</span>
-            <strong className="text-2xl sm:text-[26px] font-bold block text-white tracking-tight tabular-figure mt-0.5">
+            <strong className="text-2xl sm:text-[26px] font-bold block text-sky-400 tracking-tight tabular-figure mt-0.5">
               {displayMoney(receivablesValue)}
             </strong>
             <p className="text-[11px] text-zinc-400 mt-1.5 truncate tabular-figure">
@@ -432,7 +432,7 @@ export function DashboardStats({
           </div>
         </button>
 
-        {/* Card 4: Faturamento Realizado */}
+        {/* Card 3: Faturamento Realizado */}
         <button
           type="button"
           onClick={() => onNavigate('reports')}
@@ -440,19 +440,19 @@ export function DashboardStats({
           title="Acessar Relatórios Mensais e Fechamento de Caixa"
         >
           <div className="flex items-center justify-between w-full gap-2">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 shrink-0">
               <DollarSign size={18} />
             </div>
 
             <div
-              className={`opacity-80 group-hover:opacity-100 transition-opacity duration-200 ${
+              className={`opacity-85 group-hover:opacity-100 transition-opacity duration-200 ${
                 hideValues ? 'blur-sm opacity-20 pointer-events-none' : ''
               }`}
             >
               <svg width="96" height="28" viewBox="0 0 96 28" className="overflow-visible">
                 <defs>
                   <linearGradient id="emerald-grad-exec" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
+                    <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
                     <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
                   </linearGradient>
                 </defs>
@@ -472,7 +472,7 @@ export function DashboardStats({
           <div className="mt-4 w-full">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-400">Faturamento Realizado</span>
-              {lastClosingDate && <span className="text-[10px] font-medium text-[#9CA3AF]">Ciclo aberto</span>}
+              {lastClosingDate && <span className="text-[10px] font-medium text-emerald-400/80">Ciclo aberto</span>}
             </div>
             <strong className="text-2xl sm:text-[26px] font-bold block text-emerald-400 tracking-tight tabular-figure mt-0.5">
               {displayMoney(currentProfit)}
@@ -525,7 +525,7 @@ export function DashboardStats({
         <button
           type="button"
           onClick={() => onNavigate('sales', 'Todos')}
-          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#121418] hover:border-white/[0.25] transition-colors cursor-pointer"
+          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#121418] hover:border-sky-400/35 transition-colors cursor-pointer"
         >
           <div className="min-w-0">
             <span className="text-[11px] font-medium text-zinc-400 block truncate">Contratos Ativos</span>
@@ -536,7 +536,7 @@ export function DashboardStats({
               {sales.length} totais na base
             </span>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.14] text-[#E5E7EB] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
             <Layers size={17} />
           </div>
         </button>
@@ -547,23 +547,23 @@ export function DashboardStats({
           onClick={() => onNavigate('sales', 'Hoje')}
           className={`glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
             dueTodayCount > 0
-              ? 'border-purple-400/30 hover:border-purple-400/50 hover:bg-[#121418]'
+              ? 'border-amber-400/30 hover:border-amber-400/50 hover:bg-[#121418]'
               : 'hover:border-white/[0.2] hover:bg-[#121418]'
           }`}
         >
           <div className="min-w-0">
             <span className="text-[11px] font-medium text-zinc-400 block truncate">Vencem Hoje</span>
-            <strong className="text-lg sm:text-xl font-bold text-zinc-100 tabular-figure block mt-0.5">
+            <strong className={`text-lg sm:text-xl font-bold tabular-figure block mt-0.5 ${dueTodayCount > 0 ? 'text-amber-300' : 'text-zinc-100'}`}>
               {displayCount(dueTodayCount, 'parcela', 'parcelas')}
             </strong>
-            <span className={`text-[11px] block truncate mt-0.5 tabular-figure ${dueTodayCount > 0 ? 'text-purple-300 font-medium' : 'text-zinc-500'}`}>
+            <span className={`text-[11px] block truncate mt-0.5 tabular-figure ${dueTodayCount > 0 ? 'text-amber-300/90 font-medium' : 'text-zinc-500'}`}>
               {dueTodayCount > 0 ? displayMoney(dueTodayAmount) : 'Sem vencimentos'}
             </span>
           </div>
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
               dueTodayCount > 0
-                ? 'bg-purple-500/15 border border-purple-500/30 text-purple-300'
+                ? 'bg-amber-500/15 border border-amber-500/30 text-amber-300'
                 : 'bg-white/[0.04] border border-white/[0.08] text-zinc-400'
             }`}
           >

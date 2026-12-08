@@ -86,18 +86,18 @@ function getSaleModalityBadge(sale: Sale) {
   if (sale.saleType === 'pix') {
     return {
       label: 'Pix',
-      className: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+      className: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25',
     };
   }
   if (sale.saleType === 'credit_card') {
     return {
       label: 'Crédito',
-      className: 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.18]',
+      className: 'bg-sky-500/12 text-sky-300 border-sky-500/25',
     };
   }
   return {
     label: 'Crediário',
-    className: 'bg-white/[0.04] text-zinc-400 border-[#23272F]',
+    className: 'bg-white/[0.06] text-zinc-300 border-[#23272F]',
   };
 }
 
@@ -788,7 +788,7 @@ export function SalesView({
 
         {saleToEdit && Boolean(saleToEdit.isSigned || saleToEdit.signature?.signed) && (
           <div className="mb-5 p-3.5 rounded-xl bg-white/[0.04] border border-[#23272F] flex items-start gap-2.5 text-xs text-zinc-300">
-            <ShieldCheck size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+            <ShieldCheck size={16} className="text-[#E5E7EB] shrink-0 mt-0.5" />
             <span>
               Este contrato já possui assinatura digital. As alterações salvas (como modelo/GB, IMEI, RG ou endereço) serão atualizadas imediatamente no contrato, no PDF e no link público.
             </span>
@@ -1076,13 +1076,19 @@ export function SalesView({
                 {saleToEdit && saleToEdit.productId && !products.some((p) => p.id === saleToEdit.productId) && (
                   <option value={saleToEdit.productId}>{saleToEdit.productName}</option>
                 )}
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.imei ? ` • IMEI ${p.imei}` : ''} ({money(p.sale)}){' '}
-                    {p.status !== 'Disponivel' && p.id !== saleToEdit?.productId ? `— [${p.status}]` : ''}
-                  </option>
-                ))}
+                {products
+                  .filter((p) => {
+                    const isAvailable =
+                      (p.quantity !== undefined ? p.quantity > 0 : p.status === 'Disponivel') &&
+                      p.status !== 'Vendido';
+                    return isAvailable || p.id === saleToEdit?.productId;
+                  })
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.imei ? ` • IMEI ${p.imei}` : ''} ({money(p.sale)})
+                    </option>
+                  ))}
               </select>
             </div>
 
@@ -1521,7 +1527,7 @@ export function SalesView({
           <button
             type="button"
             onClick={onQuickAdvance}
-            className="h-10 px-3.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="h-10 px-3.5 bg-[#0E1014] hover:bg-[#121418] border border-[#23272F] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Zap size={15} className="text-[#E5E7EB]" />
             <span>Antecipar</span>
@@ -1575,7 +1581,7 @@ export function SalesView({
             type="button"
             onClick={() => setFilterStatus('Hoje')}
             className={`flex-1 sm:flex-initial h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              filterStatus === 'Hoje' ? 'bg-purple-500 text-white' : 'text-purple-300 hover:bg-purple-500/10'
+              filterStatus === 'Hoje' ? 'bg-amber-500 text-[#000000]' : 'text-amber-300 hover:bg-amber-500/10'
             }`}
           >
             Vence Hoje ({dueTodayCount})
@@ -1601,8 +1607,8 @@ export function SalesView({
             filterStatus === 'Atrasados'
               ? 'border-red-500/25'
               : filterStatus === 'Hoje'
-                ? 'border-purple-500/25'
-                : ''
+                ? 'border-amber-500/25'
+                : 'border-[#23272F]'
           }`}
         >
           <div
@@ -1610,7 +1616,7 @@ export function SalesView({
               filterStatus === 'Atrasados'
                 ? 'bg-red-500/15 text-red-400 border border-red-500/25'
                 : filterStatus === 'Hoje'
-                  ? 'bg-purple-500/15 text-purple-300 border border-purple-500/25'
+                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
                   : 'bg-white/[0.08] text-[#E5E7EB] border border-white/[0.15]'
             }`}
           >
@@ -1705,7 +1711,7 @@ export function SalesView({
                             <ShieldCheck size={11} /> Assinado
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#9CA3AF] bg-white/[0.06] px-2 py-0.5 rounded-md border border-[#23272F]">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25">
                             <PenTool size={10} /> Pendente
                           </span>
                         )}
@@ -1850,7 +1856,7 @@ export function SalesView({
                                     : isOverdue
                                       ? 'border-red-500/35 bg-red-500/[0.06]'
                                       : isDueToday
-                                        ? 'border-purple-500/35 bg-purple-500/[0.06]'
+                                        ? 'border-amber-500/35 bg-amber-500/[0.06]'
                                         : 'border-white/[0.08] bg-white/[0.02]'
                                 }`}
                               >
@@ -1863,14 +1869,14 @@ export function SalesView({
                                           : isOverdue
                                             ? 'text-red-400'
                                             : isDueToday
-                                              ? 'text-purple-300'
+                                              ? 'text-amber-300'
                                               : 'text-zinc-300'
                                       }`}
                                     >
                                       Parcela {inst.number}/{totalCount}
                                     </span>
                                     {isOverdue && <span className="text-[10px] text-red-400">(Atrasada)</span>}
-                                    {isDueToday && <span className="text-[10px] text-purple-300">(Hoje)</span>}
+                                    {isDueToday && <span className="text-[10px] text-amber-300">(Hoje)</span>}
                                   </div>
                                   <p className="text-sm font-bold text-white tabular-figure mt-0.5">
                                     {money(inst.value)}
@@ -1980,7 +1986,7 @@ export function SalesView({
                                         <ShieldCheck size={10} /> Assinado
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] bg-white/[0.06] px-2 py-0.5 rounded-md border border-[#23272F]">
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25">
                                         <PenTool size={9} /> Pendente
                                       </span>
                                     ))}
@@ -2087,7 +2093,7 @@ export function SalesView({
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
                                 sale.status === 'Ativa'
-                                  ? 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.15]'
+                                  ? 'bg-sky-500/10 text-sky-300 border-sky-500/25'
                                   : 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25'
                               }`}
                             >
@@ -2276,7 +2282,7 @@ export function SalesView({
                                               : isOverdue
                                                 ? 'border-red-500/35 bg-red-500/[0.06]'
                                                 : isDueToday
-                                                  ? 'border-purple-500/35 bg-purple-500/[0.06]'
+                                                  ? 'border-amber-500/35 bg-amber-500/[0.06]'
                                                   : 'border-white/[0.08] bg-white/[0.02]'
                                           }`}
                                         >
@@ -2289,11 +2295,12 @@ export function SalesView({
                                                     : isOverdue
                                                       ? 'text-red-400'
                                                       : isDueToday
-                                                        ? 'text-purple-300'
+                                                        ? 'text-amber-300'
                                                         : 'text-zinc-400'
                                                 }`}
                                               >
                                                 Parcela {inst.number}
+                                                {isOverdue ? ' · Atrasada' : isDueToday ? ' · Hoje' : ''}
                                               </span>
                                               {isPaid ? (
                                                 <Check size={12} className="text-emerald-400" />

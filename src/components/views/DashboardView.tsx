@@ -52,7 +52,10 @@ export function DashboardView({
 
   const recentSales = sales.slice(-6).reverse();
   const featuredProducts = products
-    .filter((p) => (p.quantity !== undefined ? p.quantity > 0 : p.status === 'Disponivel'))
+    .filter(
+      (p) =>
+        (p.quantity !== undefined ? p.quantity > 0 : p.status === 'Disponivel') && p.status !== 'Vendido'
+    )
     .slice(0, 4);
 
   return (
@@ -124,10 +127,10 @@ export function DashboardView({
                       : 'Crediário';
                 const modalityClass =
                   sale.saleType === 'pix'
-                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                    ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25'
                     : sale.saleType === 'credit_card'
-                      ? 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.18]'
-                      : 'bg-white/[0.04] text-zinc-400 border-[#23272F]';
+                      ? 'bg-sky-500/12 text-sky-300 border-sky-500/25'
+                      : 'bg-white/[0.06] text-zinc-300 border-[#23272F]';
 
                 return (
                   <div
@@ -159,7 +162,7 @@ export function DashboardView({
                                 <ShieldCheck size={12} /> Assinado
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9CA3AF] shrink-0">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300/90 shrink-0">
                                 <PenTool size={11} /> Pendente
                               </span>
                             ))}

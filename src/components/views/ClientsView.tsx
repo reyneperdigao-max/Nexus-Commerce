@@ -800,7 +800,7 @@ export function ClientsView({
                           <button
                             type="button"
                             onClick={() => onDownloadContract(sale)}
-                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-emerald-400 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-emerald-400 hover:border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Download size={13} />
                             <span>PDF</span>
@@ -858,7 +858,7 @@ export function ClientsView({
                                           : isOverdue
                                             ? 'border-red-500/35 bg-red-500/[0.06]'
                                             : isDueToday
-                                              ? 'border-purple-500/35 bg-purple-500/[0.06]'
+                                              ? 'border-amber-500/35 bg-amber-500/[0.06]'
                                               : 'border-white/[0.08] bg-white/[0.02]'
                                       }`}
                                     >
@@ -871,11 +871,12 @@ export function ClientsView({
                                                 : isOverdue
                                                   ? 'text-red-400'
                                                   : isDueToday
-                                                    ? 'text-purple-300'
+                                                    ? 'text-amber-300'
                                                     : 'text-zinc-400'
                                             }`}
                                           >
                                             Parcela {inst.number}/{sale.installmentsCount}
+                                            {isOverdue ? ' · Atrasada' : isDueToday ? ' · Hoje' : ''}
                                           </span>
                                           <strong className="text-sm font-bold text-white tabular-figure block mt-0.5">
                                             {money(inst.value)}
@@ -1004,7 +1005,7 @@ export function ClientsView({
                     </span>
                     <span
                       className={`text-[11px] font-medium block mt-0.5 tabular-figure ${
-                        pendingCount > 0 ? 'text-[#D1D5DB]' : 'text-emerald-400'
+                        pendingCount > 0 ? 'text-amber-300/90' : 'text-emerald-400'
                       }`}
                     >
                       {pendingCount > 0

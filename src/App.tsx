@@ -61,6 +61,7 @@ export default function App() {
     updateClient,
     deleteClientProfile,
     addProduct,
+    addProductsBatch,
     deleteProduct,
     registerSale,
     deleteSale,
@@ -722,10 +723,11 @@ export default function App() {
 
     products.forEach((p) => {
       const qty = Math.max(0, p.quantity !== undefined ? p.quantity : p.status === 'Disponivel' ? 1 : 0);
+      const isAvailable = qty > 0 && p.status !== 'Vendido';
       const cost = Number(p.cost) || 0;
       const salePrice = Number(p.sale) || 0;
 
-      if (qty > 0) {
+      if (isAvailable) {
         totalInvested += cost * qty;
         totalProjectedSale += salePrice * qty;
         totalUnits += qty;
@@ -748,9 +750,11 @@ export default function App() {
 
   const openCapitalManager = () => {
     const initialMap: { [productId: string]: number } = {};
-    products.forEach((p) => {
-      initialMap[p.id] = p.cost !== undefined ? p.cost : 0;
-    });
+    products
+      .filter((p) => (p.quantity !== undefined ? p.quantity > 0 : p.status === 'Disponivel') && p.status !== 'Vendido')
+      .forEach((p) => {
+        initialMap[p.id] = p.cost !== undefined ? p.cost : 0;
+      });
     setCapitalBatchCosts(initialMap);
     setCapitalBatchPercent(0);
     setShowCapitalManagerModal(true);
@@ -1206,11 +1210,15 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
   todayTime.setHours(0, 0, 0, 0);
   const searchLower = (searchTerm || '').toLowerCase();
 
-  const filteredProducts = products.filter(
-    (p) =>
+  const filteredProducts = products.filter((p) => {
+    const qty = p.quantity !== undefined ? p.quantity : p.status === 'Disponivel' ? 1 : 0;
+    const isAvailable = qty > 0 && p.status !== 'Vendido';
+    if (!isAvailable) return false;
+    return (
       !searchTerm ||
       [p.name, p.category, p.status, p.imei].some((v) => (v || '').toLowerCase().includes(searchLower))
-  );
+    );
+  });
 
   const filteredSales = sales.filter((s) => {
     const sInsts = installments.filter((i) => i.saleId === s.id);
@@ -1503,11 +1511,13 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
               {activeView === 'stock' && (
                 <StockView
                   products={products}
+                  sales={sales}
                   filteredProducts={filteredProducts}
                   searchTerm={searchTerm}
                   setSearchTerm={setSearchTerm}
                   stockFinancials={stockFinancials}
                   money={money}
+                  onImportProductsBatch={addProductsBatch}
                   onOpenCapitalManager={openCapitalManager}
                   onQuickPayment={() => handleGlobalQuickPaymentClick()}
                   onQuickAdvance={() => handleGlobalAdvanceClick()}

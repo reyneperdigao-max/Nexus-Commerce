@@ -1100,6 +1100,47 @@ export function useNexusState(user: User | null) {
     }
   };
 
+  const addProductsBatch = async (items: Array<Omit<Product, 'id' | 'createdAt'>>): Promise<Product[]> => {
+    if (!uid || items.length === 0) return [];
+    const nowIso = new Date().toISOString();
+    const createdProducts: Product[] = items.map((item) => {
+      const id = crypto.randomUUID();
+      return sanitizeProductForFirestore(
+        {
+          ...item,
+          quantity: item.quantity !== undefined ? item.quantity : 1,
+          status: item.status || 'Disponivel',
+          createdAt: nowIso,
+        },
+        id
+      );
+    });
+
+    // Update local state & cache immediately so new devices appear without delay
+    const nextList = [...createdProducts, ...products];
+    setProducts(nextList);
+    saveUserCached(uid, 'products', nextList);
+
+    try {
+      const chunkSize = 400;
+      for (let i = 0; i < createdProducts.length; i += chunkSize) {
+        const chunk = createdProducts.slice(i, i + chunkSize);
+        const batch = writeBatch(db);
+        chunk.forEach((prod) => {
+          batch.set(doc(db, 'users', uid, 'products', prod.id), prod);
+        });
+        await batch.commit();
+      }
+      return createdProducts;
+    } catch (err: any) {
+      if (err?.code !== 'unavailable') {
+        handleFirestoreError(err, OperationType.CREATE, `users/${uid}/products`);
+        return [];
+      }
+      return createdProducts;
+    }
+  };
+
   const deleteProduct = async (id: string) => {
     if (!uid) return;
     try {
@@ -2657,6 +2698,7 @@ export function useNexusState(user: User | null) {
     updateClient,
     deleteClientProfile,
     addProduct,
+    addProductsBatch,
     deleteProduct,
     registerSale,
     payInstallment,
