@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import {
+  ArrowLeft,
   DollarSign,
   Zap,
   FileText,
@@ -65,6 +66,7 @@ interface SalesViewProps {
   onNavigateToNewClient: () => void;
   preselectedClientId?: string;
   onClearPreselectedClient?: () => void;
+  onAddClient: (c: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Client | null>;
   onOpenAdvanceModal: (sale: Sale) => void;
   onOpenAmortize: (pendingInstallment: Installment) => void;
   onOpenShareSignModal: (sale: Sale) => void;
@@ -133,9 +135,10 @@ export function SalesView({
   onDownloadReportPDF,
   onRegisterSale,
   onUpdateSaleFull,
-  onNavigateToNewClient,
+  onNavigateToNewClient: _onNavigateToNewClient,
   preselectedClientId,
   onClearPreselectedClient,
+  onAddClient,
   onOpenAdvanceModal,
   onOpenAmortize,
   onOpenShareSignModal,
@@ -152,12 +155,28 @@ export function SalesView({
 }: SalesViewProps) {
   const [saleFormImei, setSaleFormImei] = useState('');
   const [saleFormProductName, setSaleFormProductName] = useState('');
+  const [saleFormSeller, setSaleFormSeller] = useState('');
   const [saleFormWarranty, setSaleFormWarranty] = useState('90 dias');
   const [saleFormDate, setSaleFormDate] = useState(getLocalDateString());
   const [saleTypeForm, setSaleTypeForm] = useState<SaleType>('crediario');
   const [selectedClientId, setSelectedClientId] = useState<string>('');
   const [clientPickerFilter, setClientPickerFilter] = useState('');
-  const [isClientPickerOpen, setIsClientPickerOpen] = useState(false);
+  const [isClientSelectionScreenOpen, setIsClientSelectionScreenOpen] = useState(false);
+  const [clientScreenTab, setClientScreenTab] = useState<'existing' | 'new'>('existing');
+
+  // Dedicated new-client form state inside SalesView
+  const [newClientName, setNewClientName] = useState('');
+  const [newClientCpf, setNewClientCpf] = useState('');
+  const [newClientRg, setNewClientRg] = useState('');
+  const [newClientPhone, setNewClientPhone] = useState('');
+  const [newClientAddress, setNewClientAddress] = useState('');
+  const [newClientNotes, setNewClientNotes] = useState('');
+  const [savingNewClient, setSavingNewClient] = useState(false);
+
+  // Crediário controlled fields (preserved when toggling to dedicated client screen)
+  const [crediarioDownPayment, setCrediarioDownPayment] = useState('0');
+  const [crediarioInstallments, setCrediarioInstallments] = useState('12');
+  const [crediarioFirstDueDate, setCrediarioFirstDueDate] = useState(getFutureLocalDateString(30));
 
   // Pix / À Vista state
   const [pixPaidAmount, setPixPaidAmount] = useState<string>('');
@@ -176,6 +195,7 @@ export function SalesView({
   useEffect(() => {
     if (!showSaleForm) {
       initFormKeyRef.current = null;
+      setIsClientSelectionScreenOpen(false);
       return;
     }
 
@@ -193,6 +213,28 @@ export function SalesView({
     initFormKeyRef.current = currentKey;
 
     setClientPickerFilter('');
+    setIsClientSelectionScreenOpen(false);
+    setClientScreenTab('existing');
+    setNewClientName('');
+    setNewClientCpf('');
+    setNewClientRg('');
+    setNewClientPhone('');
+    setNewClientAddress('');
+    setNewClientNotes('');
+
+    const initFirstInst = saleToEdit
+      ? installments.find(
+          (i) => (i.saleId === saleToEdit.id || String(i.saleId).trim() === String(saleToEdit.id).trim()) && i.number === 1
+        )
+      : null;
+    const initDefaultDue = initFirstInst?.dueDate
+      ? getLocalDateString(initFirstInst.dueDate)
+      : saleToEdit?.date
+        ? getLocalDateString(saleToEdit.date)
+        : getFutureLocalDateString(30);
+
+    setSaleFormSeller(saleToEdit?.sellerName || getSystemSellerName(settings, saleToEdit));
+    setCrediarioFirstDueDate(initDefaultDue);
 
     if (saleToEdit) {
       const linkedProd = products.find((p) => p.id === saleToEdit.productId);
@@ -201,12 +243,17 @@ export function SalesView({
       setSaleFormProductName(saleToEdit.productName || linkedProd?.name || '');
       setSaleFormWarranty(saleToEdit.warrantyText || '90 dias');
       setSaleFormDate(saleToEdit.date ? getLocalDateString(saleToEdit.date) : getLocalDateString());
+      setCrediarioDownPayment(
+        saleToEdit.downPayment !== undefined ? String(saleToEdit.downPayment) : '0'
+      );
+      setCrediarioInstallments(
+        saleToEdit.installmentsCount !== undefined ? String(saleToEdit.installmentsCount) : '12'
+      );
 
       const matchedClient =
         (saleToEdit.clientId && clients.find((c) => c.id === saleToEdit.clientId)) ||
         clients.find((c) => c.name.trim().toLowerCase() === (saleToEdit.client || '').trim().toLowerCase());
       setSelectedClientId(matchedClient?.id || '');
-      setIsClientPickerOpen(false);
 
       const editType: SaleType = saleToEdit.saleType || 'crediario';
       setSaleTypeForm(editType);
@@ -255,11 +302,12 @@ export function SalesView({
     } else {
       setSaleFormWarranty('90 dias');
       setSaleFormDate(getLocalDateString());
+      setCrediarioDownPayment('0');
+      setCrediarioInstallments('12');
       const resolvedPreId = preselectedClientId && clients.some((c) => c.id === preselectedClientId)
         ? preselectedClientId
         : '';
       setSelectedClientId(resolvedPreId);
-      setIsClientPickerOpen(!resolvedPreId);
       setSaleTypeForm('crediario');
       setPixPaymentConfirmed(false);
       setCardDownPayment('0.00');
@@ -286,7 +334,7 @@ export function SalesView({
         setCardInstallmentVal('');
       }
     }
-  }, [showSaleForm, saleToEdit, saleFormSelectedProductId, preselectedClientId, products, clients]);
+  }, [showSaleForm, saleToEdit, saleFormSelectedProductId, preselectedClientId, products, clients, installments, settings]);
 
   const activeCount = sales.filter((s) => {
     const sInsts = installments.filter((i) => i.saleId === s.id);
@@ -402,6 +450,310 @@ export function SalesView({
       }
     };
 
+    const handleSaveNewClientInSale = async (e: FormEvent) => {
+      e.preventDefault();
+      const cleanName = newClientName.trim();
+      if (!cleanName) {
+        onShowToast('Informe o nome completo do cliente.', 'error');
+        return;
+      }
+
+      const duplicate = clients.find(
+        (c) => c.name.trim().toLowerCase() === cleanName.toLowerCase()
+      );
+      if (duplicate) {
+        onShowToast(
+          `Já existe um cliente cadastrado como "${duplicate.name}". Selecione-o na aba Cliente cadastrado.`,
+          'error'
+        );
+        return;
+      }
+
+      setSavingNewClient(true);
+      try {
+        const created = await onAddClient({
+          name: cleanName,
+          cpf: newClientCpf.trim() || undefined,
+          rg: newClientRg.trim() || undefined,
+          phone: newClientPhone.trim(),
+          address: newClientAddress.trim() || undefined,
+          notes: newClientNotes.trim() || undefined,
+        });
+        if (created) {
+          setSelectedClientId(created.id);
+          setNewClientName('');
+          setNewClientCpf('');
+          setNewClientRg('');
+          setNewClientPhone('');
+          setNewClientAddress('');
+          setNewClientNotes('');
+          setClientPickerFilter('');
+          setIsClientSelectionScreenOpen(false);
+          onShowToast('Cliente cadastrado e vinculado à venda!');
+        } else {
+          onShowToast('Não foi possível cadastrar o cliente.', 'error');
+        }
+      } finally {
+        setSavingNewClient(false);
+      }
+    };
+
+    if (isClientSelectionScreenOpen) {
+      return (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-5 sm:p-8 glass-card max-w-4xl mx-auto w-full border-[#23272F]"
+        >
+          {/* Cabeçalho com botão Voltar */}
+          <div className="flex items-center justify-between gap-3 pb-5 mb-5 border-b border-[#23272F]">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                disabled={savingNewClient}
+                onClick={() => setIsClientSelectionScreenOpen(false)}
+                className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowLeft size={14} />
+                <span>Voltar</span>
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight truncate">
+                  Selecionar Cliente
+                </h2>
+                <p className="text-xs text-zinc-400 truncate">
+                  Escolha um cliente cadastrado ou cadastre um novo para esta venda
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Duas opções claras logo no início */}
+          <div className="grid grid-cols-2 gap-2.5 p-1 rounded-xl bg-[#000000] border border-[#23272F] mb-5">
+            <button
+              type="button"
+              disabled={savingNewClient}
+              onClick={() => setClientScreenTab('existing')}
+              className={`h-10 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                clientScreenTab === 'existing'
+                  ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] shadow-[0_2px_10px_rgba(255,255,255,0.12)]'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <User size={14} />
+              <span>Cliente cadastrado</span>
+            </button>
+            <button
+              type="button"
+              disabled={savingNewClient}
+              onClick={() => setClientScreenTab('new')}
+              className={`h-10 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                clientScreenTab === 'new'
+                  ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] shadow-[0_2px_10px_rgba(255,255,255,0.12)]'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <UserPlus size={14} />
+              <span>Cadastrar novo cliente</span>
+            </button>
+          </div>
+
+          {clientScreenTab === 'existing' ? (
+            <div className="flex flex-col gap-3.5">
+              <div className="relative">
+                <Search
+                  size={15}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                />
+                <input
+                  type="search"
+                  value={clientPickerFilter}
+                  onChange={(e) => setClientPickerFilter(e.target.value)}
+                  placeholder="Buscar por Nome ou CPF..."
+                  className="fintech-input w-full pl-10 pr-4 text-xs sm:text-sm"
+                />
+              </div>
+
+              {clients.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-[#000000]/70 border border-dashed border-[#23272F] text-center flex flex-col items-center gap-3">
+                  <User size={30} className="text-zinc-600" />
+                  <p className="text-xs text-zinc-400 max-w-sm">
+                    Ainda não há clientes cadastrados no sistema.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setClientScreenTab('new')}
+                    className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <UserPlus size={14} />
+                    <span>Cadastrar novo cliente</span>
+                  </button>
+                </div>
+              ) : filteredClientsForSelect.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-[#000000]/70 border border-[#23272F] text-center flex flex-col items-center gap-3">
+                  <p className="text-xs text-zinc-400">
+                    Nenhum cliente encontrado para &ldquo;{clientPickerFilter}&rdquo;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewClientName(clientPickerFilter.trim());
+                      setClientScreenTab('new');
+                    }}
+                    className="h-9 px-4 rounded-xl bg-white/[0.08] hover:bg-white hover:text-[#000000] border border-[#23272F] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <UserPlus size={13} />
+                    <span>Cadastrar como novo cliente</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="max-h-[55dvh] overflow-y-auto overscroll-contain custom-scrollbar rounded-2xl border border-[#23272F] bg-[#000000]/80 divide-y divide-[#23272F]">
+                  {filteredClientsForSelect.map((c) => {
+                    const isChosen = c.id === selectedClientId;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedClientId(c.id);
+                          setClientPickerFilter('');
+                          setIsClientSelectionScreenOpen(false);
+                        }}
+                        className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                          isChosen ? 'bg-white/[0.1] text-white' : 'hover:bg-white/[0.04] text-zinc-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 ${
+                              isChosen
+                                ? 'bg-white text-[#000000]'
+                                : 'bg-white/[0.06] border border-[#23272F] text-[#E5E7EB]'
+                            }`}
+                          >
+                            {c.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <strong className="text-xs sm:text-sm font-semibold text-white block truncate">
+                              {c.name}
+                            </strong>
+                            <span className="text-[11px] text-zinc-400 block truncate mt-0.5">
+                              {[c.cpf ? `CPF ${c.cpf}` : null, c.phone || null]
+                                .filter(Boolean)
+                                .join(' • ') || 'Cliente cadastrado'}
+                            </span>
+                          </div>
+                        </div>
+                        {isChosen && (
+                          <span className="w-6 h-6 rounded-full bg-white text-[#000000] grid place-items-center shrink-0">
+                            <Check size={13} strokeWidth={2.8} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleSaveNewClientInSale} className="space-y-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Nome Completo *</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={200}
+                  value={newClientName}
+                  onChange={(e) => setNewClientName(e.target.value)}
+                  placeholder="Ex: João da Silva"
+                  className="fintech-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">CPF / Documento</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={newClientCpf}
+                    onChange={(e) => setNewClientCpf(e.target.value)}
+                    placeholder="000.000.000-00"
+                    className="fintech-input"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">RG</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={newClientRg}
+                    onChange={(e) => setNewClientRg(e.target.value)}
+                    placeholder="Ex: 00.000.000-0 (Opcional)"
+                    className="fintech-input"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={newClientPhone}
+                  onChange={(e) => setNewClientPhone(e.target.value)}
+                  placeholder="(00) 00000-0000"
+                  className="fintech-input"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Endereço Completo</label>
+                <input
+                  type="text"
+                  maxLength={400}
+                  value={newClientAddress}
+                  onChange={(e) => setNewClientAddress(e.target.value)}
+                  placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
+                  className="fintech-input"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-300">Observações (Opcional)</label>
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={newClientNotes}
+                  onChange={(e) => setNewClientNotes(e.target.value)}
+                  placeholder="Referências, preferências ou observações do cadastro..."
+                  className="fintech-input min-h-[72px] py-2.5 resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={savingNewClient}
+                  onClick={() => setIsClientSelectionScreenOpen(false)}
+                  className="h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] text-zinc-300 font-semibold text-xs cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingNewClient}
+                  className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer disabled:opacity-50"
+                >
+                  {savingNewClient ? 'Salvando...' : 'Cadastrar e Selecionar'}
+                </button>
+              </div>
+            </form>
+          )}
+        </motion.div>
+      );
+    }
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 8 }}
@@ -487,7 +839,7 @@ export function SalesView({
               productName: (f.productName?.value !== undefined ? f.productName.value : saleFormProductName)
                 .trim()
                 .slice(0, 200),
-              sellerName: f.sellerName?.value ? f.sellerName.value.trim() : currentSeller,
+              sellerName: saleFormSeller.trim() || currentSeller,
               saleType: saleTypeForm,
               clientId: selectedClientRecord?.id.startsWith('legacy::')
                 ? undefined
@@ -571,12 +923,12 @@ export function SalesView({
               }
 
               const parsedDown =
-                f.downPayment?.value !== '' && !isNaN(Number(f.downPayment?.value))
-                  ? Number(f.downPayment.value)
+                crediarioDownPayment !== '' && !isNaN(Number(crediarioDownPayment))
+                  ? Number(crediarioDownPayment)
                   : saleToEdit?.downPayment || 0;
               const parsedInst =
-                f.installments?.value !== '' && !isNaN(Number(f.installments?.value))
-                  ? Math.max(1, Number(f.installments.value))
+                crediarioInstallments !== '' && !isNaN(Number(crediarioInstallments))
+                  ? Math.max(1, Number(crediarioInstallments))
                   : saleToEdit?.installmentsCount || 12;
               const parsedInterestRate =
                 isInterestOnlyForm && f.interestRate?.value !== '' && !isNaN(Number(f.interestRate?.value))
@@ -590,7 +942,7 @@ export function SalesView({
                 manualSalePrice: parsedTotal,
                 downPayment: parsedDown,
                 installments: parsedInst,
-                firstDueDate: f.firstDueDate?.value || defaultFirstDue,
+                firstDueDate: crediarioFirstDueDate || defaultFirstDue,
                 isInterestOnly: isInterestOnlyForm,
                 interestRate: parsedInterestRate,
               };
@@ -636,172 +988,55 @@ export function SalesView({
             }
           }}
         >
-          {/* 1. Seleção Exclusiva de Cliente Cadastrado (aba Clientes) */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#000000]/75 border border-[#23272F] flex flex-col gap-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <User size={15} className="text-[#E5E7EB]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#E5E7EB]">
-                  Cliente Cadastrado
-                </span>
-                {clients.length > 0 && (
-                  <span className="text-[11px] text-zinc-400 font-medium tabular-figure">
-                    ({clients.length} disponível{clients.length === 1 ? '' : 'is'})
+          {/* 1. Botão único "Adicionar cliente" ou Cartão compacto do cliente escolhido */}
+          {!selectedClientRecord && !saleToEdit ? (
+            <button
+              type="button"
+              onClick={() => {
+                setClientPickerFilter('');
+                setClientScreenTab('existing');
+                setIsClientSelectionScreenOpen(true);
+              }}
+              className="w-full h-12 px-4 rounded-xl bg-[#000000]/80 hover:bg-white/[0.06] border border-[#23272F] hover:border-white/30 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+            >
+              <UserPlus size={16} className="text-[#E5E7EB]" />
+              <span>Adicionar cliente</span>
+            </button>
+          ) : (
+            <div className="p-3.5 sm:p-4 rounded-xl bg-[#000000]/75 border border-[#23272F] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-white/[0.08] border border-white/[0.14] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  {(selectedClientRecord?.name || saleToEdit?.client || 'C').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <strong className="text-xs sm:text-sm font-bold text-white block truncate">
+                    {selectedClientRecord?.name || saleToEdit?.client}
+                  </strong>
+                  <span className="text-[11px] text-zinc-400 block truncate mt-0.5">
+                    {[
+                      (selectedClientRecord?.cpf || saleToEdit?.clientCpf)
+                        ? `CPF ${selectedClientRecord?.cpf || saleToEdit?.clientCpf}`
+                        : null,
+                      selectedClientRecord?.phone || saleToEdit?.clientPhone || null,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ') || 'Cliente selecionado'}
                   </span>
-                )}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {clients.length > 0 && (selectedClientRecord || saleToEdit) && (
-                  <button
-                    type="button"
-                    onClick={() => setIsClientPickerOpen((prev) => !prev)}
-                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white hover:text-[#000000] border border-white/15 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Search size={12} />
-                    <span>{isClientPickerOpen ? 'Fechar lista' : 'Trocar cliente'}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onNavigateToNewClient}
-                  className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-[#E5E7EB] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <UserPlus size={12} />
-                  <span>Cadastrar novo cliente</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setClientPickerFilter('');
+                  setClientScreenTab('existing');
+                  setIsClientSelectionScreenOpen(true);
+                }}
+                className="h-9 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-white text-xs font-semibold shrink-0 transition-colors cursor-pointer"
+              >
+                Trocar
+              </button>
             </div>
-
-            {clients.length === 0 ? (
-              <div className="p-4 rounded-xl bg-white/[0.03] border border-dashed border-[#23272F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-xs text-zinc-400">
-                  Nenhum cliente cadastrado ainda. Todo cadastro de clientes é feito exclusivamente na aba Clientes.
-                </p>
-                <button
-                  type="button"
-                  onClick={onNavigateToNewClient}
-                  className="h-9 px-3.5 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold shrink-0 cursor-pointer"
-                >
-                  Ir para Clientes
-                </button>
-              </div>
-            ) : (
-              <>
-                {(isClientPickerOpen || (!selectedClientRecord && !saleToEdit)) && (
-                  <div className="flex flex-col gap-2.5">
-                    <div className="relative">
-                      <Search
-                        size={14}
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-                      />
-                      <input
-                        type="search"
-                        value={clientPickerFilter}
-                        onChange={(e) => setClientPickerFilter(e.target.value)}
-                        placeholder="Buscar cliente cadastrado por nome, CPF ou telefone..."
-                        className="fintech-input w-full pl-9 pr-3 text-xs"
-                      />
-                    </div>
-
-                    <div className="max-h-56 overflow-y-auto overscroll-contain custom-scrollbar rounded-xl border border-[#23272F] bg-[#0E1014] divide-y divide-[#23272F]">
-                      {filteredClientsForSelect.length === 0 ? (
-                        <div className="p-4 text-center text-xs text-zinc-500">
-                          Nenhum cliente encontrado para &ldquo;{clientPickerFilter}&rdquo;.
-                        </div>
-                      ) : (
-                        filteredClientsForSelect.map((c) => {
-                          const isChosen = c.id === selectedClientId;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedClientId(c.id);
-                                setIsClientPickerOpen(false);
-                                setClientPickerFilter('');
-                              }}
-                              className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                                isChosen
-                                  ? 'bg-white/[0.1] text-white'
-                                  : 'hover:bg-white/[0.04] text-zinc-200'
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div
-                                  className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                                    isChosen
-                                      ? 'bg-white text-[#000000]'
-                                      : 'bg-white/[0.06] border border-[#23272F] text-[#E5E7EB]'
-                                  }`}
-                                >
-                                  {c.name.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="min-w-0">
-                                  <strong className="text-xs font-semibold text-white block truncate">
-                                    {c.name}
-                                  </strong>
-                                  <span className="text-[11px] text-zinc-400 block truncate">
-                                    {[c.cpf ? `CPF ${c.cpf}` : null, c.phone || null]
-                                      .filter(Boolean)
-                                      .join(' • ') || 'Cliente cadastrado'}
-                                  </span>
-                                </div>
-                              </div>
-                              {isChosen && (
-                                <span className="w-6 h-6 rounded-full bg-white text-[#000000] grid place-items-center shrink-0">
-                                  <Check size={13} strokeWidth={2.8} />
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {(selectedClientRecord || saleToEdit) && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/[0.06] text-xs">
-                    <div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                        Comprador Selecionado
-                      </span>
-                      <strong className="text-white block truncate mt-0.5">
-                        {selectedClientRecord?.name || saleToEdit?.client}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                        CPF / RG
-                      </span>
-                      <span className="text-zinc-300 block truncate mt-0.5">
-                        {selectedClientRecord?.cpf || saleToEdit?.clientCpf || 'Não informado'}
-                        {(selectedClientRecord?.rg || saleToEdit?.clientRg)
-                          ? ` • RG ${selectedClientRecord?.rg || saleToEdit?.clientRg}`
-                          : ''}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                        Telefone
-                      </span>
-                      <span className="text-zinc-300 block truncate mt-0.5">
-                        {selectedClientRecord?.phone || saleToEdit?.clientPhone || 'Não informado'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                        Endereço
-                      </span>
-                      <span className="text-zinc-300 block truncate mt-0.5">
-                        {selectedClientRecord?.address || saleToEdit?.clientAddress || 'Não informado'}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          )}
 
           {/* 2. Produto / Aparelho, Vendedor, Garantia & Data */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -856,7 +1091,8 @@ export function SalesView({
               <input
                 name="sellerName"
                 required
-                defaultValue={currentSeller}
+                value={saleFormSeller}
+                onChange={(e) => setSaleFormSeller(e.target.value)}
                 placeholder="Nome do operador / vendedor"
                 className="fintech-input text-white font-semibold"
               />
@@ -1162,7 +1398,8 @@ export function SalesView({
                     name="downPayment"
                     type="number"
                     step="0.01"
-                    defaultValue={saleToEdit?.downPayment || '0'}
+                    value={crediarioDownPayment}
+                    onChange={(e) => setCrediarioDownPayment(e.target.value)}
                     className="fintech-input tabular-figure"
                   />
                 </div>
@@ -1172,7 +1409,8 @@ export function SalesView({
                     name="installments"
                     type="number"
                     min="1"
-                    defaultValue={saleToEdit?.installmentsCount || '12'}
+                    value={crediarioInstallments}
+                    onChange={(e) => setCrediarioInstallments(e.target.value)}
                     className="fintech-input tabular-figure"
                   />
                 </div>
@@ -1182,7 +1420,8 @@ export function SalesView({
                     name="firstDueDate"
                     type="date"
                     required
-                    defaultValue={defaultFirstDue}
+                    value={crediarioFirstDueDate}
+                    onChange={(e) => setCrediarioFirstDueDate(e.target.value)}
                     className="fintech-input tabular-figure"
                   />
                 </div>
@@ -1231,6 +1470,7 @@ export function SalesView({
               onClick={() => {
                 setShowSaleForm(false);
                 setSaleToEdit(null);
+                onClearPreselectedClient?.();
               }}
               className="h-12 px-6 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 rounded-xl font-semibold text-xs cursor-pointer"
             >

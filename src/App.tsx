@@ -1607,6 +1607,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   }}
                   preselectedClientId={saleFormPreselectedClientId}
                   onClearPreselectedClient={() => setSaleFormPreselectedClientId('')}
+                  onAddClient={addClient}
                   onOpenAdvanceModal={openAdvanceModal}
                   onOpenAmortize={(pendingInst) => {
                     setPaymentType('amortization');
