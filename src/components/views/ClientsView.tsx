@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Search,
@@ -1004,117 +1005,29 @@ export function ClientsView({
       )}
 
       {/* Modal: Cadastrar / Editar Cliente (Exclusivo da aba Clientes) */}
-      {showClientModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            onClick={() => {
-              if (!savingClient) {
-                setShowClientModal(false);
-                setEditingClientRecord(null);
-              }
-            }}
-            className="absolute inset-0 bg-black/80 backdrop-blur-md"
-          />
-          <div className="relative glass-card w-full max-w-lg p-5 sm:p-7 bg-[#0E1014] border-[#23272F] max-h-[90vh] overflow-y-auto custom-scrollbar">
-            <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#23272F]">
-              <div>
-                <h3 className="text-lg font-bold text-white">
-                  {editingClientRecord ? 'Editar Cadastro do Cliente' : 'Cadastrar Novo Cliente'}
-                </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Cadastro centralizado para uso automático nas vendas e recibos/contratos
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={savingClient}
-                onClick={() => {
+      {showClientModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-20 sm:p-6">
+            <div
+              onClick={() => {
+                if (!savingClient) {
                   setShowClientModal(false);
                   setEditingClientRecord(null);
-                }}
-                className="w-9 h-9 rounded-lg bg-white/[0.04] border border-[#23272F] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveClientForm} className="space-y-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">Nome Completo *</label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  maxLength={200}
-                  value={clientNameInput}
-                  onChange={(e) => setClientNameInput(e.target.value)}
-                  placeholder="Ex: João da Silva"
-                  className="fintech-input"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">CPF / Documento</label>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={clientCpfInput}
-                    onChange={(e) => setClientCpfInput(e.target.value)}
-                    placeholder="000.000.000-00"
-                    className="fintech-input"
-                  />
+                }
+              }}
+              className="fixed inset-0 bg-black/80"
+            />
+            <div className="relative z-10 w-full max-w-lg rounded-2xl bg-[#0E1014] border border-[#23272F] p-5 sm:p-7 max-h-[85dvh] overflow-y-auto overscroll-contain custom-scrollbar shadow-[0_24px_60px_rgba(0,0,0,0.9)]">
+              <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#23272F]">
+                <div>
+                  <h3 className="text-lg font-bold text-white">
+                    {editingClientRecord ? 'Editar Cadastro do Cliente' : 'Cadastrar Novo Cliente'}
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Cadastro centralizado para uso automático nas vendas e recibos/contratos
+                  </p>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">RG</label>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={clientRgInput}
-                    onChange={(e) => setClientRgInput(e.target.value)}
-                    placeholder="Ex: 00.000.000-0 (Opcional)"
-                    className="fintech-input"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
-                <input
-                  type="text"
-                  maxLength={40}
-                  value={clientPhoneInput}
-                  onChange={(e) => setClientPhoneInput(e.target.value)}
-                  placeholder="(00) 00000-0000"
-                  className="fintech-input"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">Endereço Completo</label>
-                <input
-                  type="text"
-                  maxLength={400}
-                  value={clientAddressInput}
-                  onChange={(e) => setClientAddressInput(e.target.value)}
-                  placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
-                  className="fintech-input"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">Observações (Opcional)</label>
-                <textarea
-                  rows={2}
-                  maxLength={1000}
-                  value={clientNotesInput}
-                  onChange={(e) => setClientNotesInput(e.target.value)}
-                  placeholder="Referências, preferências ou observações do cadastro..."
-                  className="fintech-input min-h-[72px] py-2.5 resize-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   type="button"
                   disabled={savingClient}
@@ -1122,26 +1035,117 @@ export function ClientsView({
                     setShowClientModal(false);
                     setEditingClientRecord(null);
                   }}
-                  className="h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] text-zinc-300 font-semibold text-xs cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-white/[0.04] border border-[#23272F] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingClient}
-                  className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer disabled:opacity-50"
-                >
-                  {savingClient
-                    ? 'Salvando...'
-                    : editingClientRecord
-                      ? 'Salvar Cadastro'
-                      : 'Cadastrar Cliente'}
+                  <X size={16} />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              <form onSubmit={handleSaveClientForm} className="space-y-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">Nome Completo *</label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    maxLength={200}
+                    value={clientNameInput}
+                    onChange={(e) => setClientNameInput(e.target.value)}
+                    placeholder="Ex: João da Silva"
+                    className="fintech-input"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">CPF / Documento</label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={clientCpfInput}
+                      onChange={(e) => setClientCpfInput(e.target.value)}
+                      placeholder="000.000.000-00"
+                      className="fintech-input"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">RG</label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={clientRgInput}
+                      onChange={(e) => setClientRgInput(e.target.value)}
+                      placeholder="Ex: 00.000.000-0 (Opcional)"
+                      className="fintech-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={clientPhoneInput}
+                    onChange={(e) => setClientPhoneInput(e.target.value)}
+                    placeholder="(00) 00000-0000"
+                    className="fintech-input"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">Endereço Completo</label>
+                  <input
+                    type="text"
+                    maxLength={400}
+                    value={clientAddressInput}
+                    onChange={(e) => setClientAddressInput(e.target.value)}
+                    placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
+                    className="fintech-input"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">Observações (Opcional)</label>
+                  <textarea
+                    rows={2}
+                    maxLength={1000}
+                    value={clientNotesInput}
+                    onChange={(e) => setClientNotesInput(e.target.value)}
+                    placeholder="Referências, preferências ou observações do cadastro..."
+                    className="fintech-input min-h-[72px] py-2.5 resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={savingClient}
+                    onClick={() => {
+                      setShowClientModal(false);
+                      setEditingClientRecord(null);
+                    }}
+                    className="h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] text-zinc-300 font-semibold text-xs cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingClient}
+                    className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer disabled:opacity-50"
+                  >
+                    {savingClient
+                      ? 'Salvando...'
+                      : editingClientRecord
+                        ? 'Salvar Cadastro'
+                        : 'Cadastrar Cliente'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
