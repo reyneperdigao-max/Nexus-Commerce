@@ -62,6 +62,7 @@ interface ClientsViewProps {
   onShareInstallmentWhatsApp: (sale: Sale, inst: Installment) => void;
   onShareSaleTableWhatsApp: (sale: Sale) => void;
   onUpdateSaleCost: (saleId: string, costPrice: number) => Promise<boolean>;
+  onStartNewSaleForClient?: (client: Client) => void;
   onShowToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
@@ -117,6 +118,7 @@ export function ClientsView({
   onShareInstallmentWhatsApp,
   onShareSaleTableWhatsApp,
   onUpdateSaleCost,
+  onStartNewSaleForClient,
   onShowToast,
 }: ClientsViewProps) {
   const [editingCostSaleId, setEditingCostSaleId] = useState<string | null>(null);
@@ -349,6 +351,26 @@ export function ClientsView({
                     Cadastro Ativo
                   </span>
                 </div>
+
+                {onStartNewSaleForClient && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onStartNewSaleForClient(
+                        clientRecord || {
+                          id: `legacy::${selectedClient}`,
+                          name: selectedClient,
+                          createdAt: new Date().toISOString(),
+                          phone: '',
+                        }
+                      )
+                    }
+                    className="w-full h-10 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.12)] transition-all cursor-pointer"
+                  >
+                    <ShoppingBag size={14} strokeWidth={2.5} />
+                    <span>Nova Venda para este Cliente</span>
+                  </button>
+                )}
 
                 {/* Ficha Cadastral do Cliente */}
                 <div className="w-full p-4 rounded-xl bg-[#000000]/75 border border-[#23272F] text-left flex flex-col gap-2.5">

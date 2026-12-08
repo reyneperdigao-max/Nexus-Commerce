@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   DollarSign,
@@ -63,6 +63,8 @@ interface SalesViewProps {
   onRegisterSale: (data: any) => Promise<Sale | null>;
   onUpdateSaleFull: (id: string, data: any, oldSale: Sale) => Promise<boolean>;
   onNavigateToNewClient: () => void;
+  preselectedClientId?: string;
+  onClearPreselectedClient?: () => void;
   onOpenAdvanceModal: (sale: Sale) => void;
   onOpenAmortize: (pendingInstallment: Installment) => void;
   onOpenShareSignModal: (sale: Sale) => void;
@@ -132,6 +134,8 @@ export function SalesView({
   onRegisterSale,
   onUpdateSaleFull,
   onNavigateToNewClient,
+  preselectedClientId,
+  onClearPreselectedClient,
   onOpenAdvanceModal,
   onOpenAmortize,
   onOpenShareSignModal,
@@ -153,6 +157,7 @@ export function SalesView({
   const [saleTypeForm, setSaleTypeForm] = useState<SaleType>('crediario');
   const [selectedClientId, setSelectedClientId] = useState<string>('');
   const [clientPickerFilter, setClientPickerFilter] = useState('');
+  const [isClientPickerOpen, setIsClientPickerOpen] = useState(false);
 
   // Pix / À Vista state
   const [pixPaidAmount, setPixPaidAmount] = useState<string>('');
@@ -166,9 +171,27 @@ export function SalesView({
   const [cardInstallmentVal, setCardInstallmentVal] = useState<string>('');
   const [cardTotalVal, setCardTotalVal] = useState<string>('');
   const [isSubmittingSale, setIsSubmittingSale] = useState(false);
+  const initFormKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!showSaleForm) return;
+    if (!showSaleForm) {
+      initFormKeyRef.current = null;
+      return;
+    }
+
+    const currentKey = saleToEdit
+      ? `edit:${saleToEdit.id}`
+      : `new:${preselectedClientId || ''}:${saleFormSelectedProductId || ''}`;
+    const alreadyInitializedSameMode =
+      initFormKeyRef.current !== null &&
+      ((saleToEdit && initFormKeyRef.current === `edit:${saleToEdit.id}`) ||
+        (!saleToEdit && initFormKeyRef.current.startsWith('new:') && !preselectedClientId));
+
+    if (alreadyInitializedSameMode) {
+      return;
+    }
+    initFormKeyRef.current = currentKey;
+
     setClientPickerFilter('');
 
     if (saleToEdit) {
@@ -183,6 +206,7 @@ export function SalesView({
         (saleToEdit.clientId && clients.find((c) => c.id === saleToEdit.clientId)) ||
         clients.find((c) => c.name.trim().toLowerCase() === (saleToEdit.client || '').trim().toLowerCase());
       setSelectedClientId(matchedClient?.id || '');
+      setIsClientPickerOpen(false);
 
       const editType: SaleType = saleToEdit.saleType || 'crediario';
       setSaleTypeForm(editType);
@@ -231,7 +255,11 @@ export function SalesView({
     } else {
       setSaleFormWarranty('90 dias');
       setSaleFormDate(getLocalDateString());
-      setSelectedClientId('');
+      const resolvedPreId = preselectedClientId && clients.some((c) => c.id === preselectedClientId)
+        ? preselectedClientId
+        : '';
+      setSelectedClientId(resolvedPreId);
+      setIsClientPickerOpen(!resolvedPreId);
       setSaleTypeForm('crediario');
       setPixPaymentConfirmed(false);
       setCardDownPayment('0.00');
@@ -258,7 +286,7 @@ export function SalesView({
         setCardInstallmentVal('');
       }
     }
-  }, [showSaleForm, saleToEdit, saleFormSelectedProductId, products, clients]);
+  }, [showSaleForm, saleToEdit, saleFormSelectedProductId, preselectedClientId, products, clients]);
 
   const activeCount = sales.filter((s) => {
     const sInsts = installments.filter((i) => i.saleId === s.id);
@@ -398,6 +426,7 @@ export function SalesView({
             onClick={() => {
               setShowSaleForm(false);
               setSaleToEdit(null);
+              onClearPreselectedClient?.();
             }}
             className="h-9 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-semibold text-zinc-300 self-start sm:self-auto cursor-pointer"
           >
@@ -615,15 +644,32 @@ export function SalesView({
                 <span className="text-xs font-bold uppercase tracking-wider text-[#E5E7EB]">
                   Cliente Cadastrado
                 </span>
+                {clients.length > 0 && (
+                  <span className="text-[11px] text-zinc-400 font-medium tabular-figure">
+                    ({clients.length} disponível{clients.length === 1 ? '' : 'is'})
+                  </span>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={onNavigateToNewClient}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-[#E5E7EB] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto"
-              >
-                <UserPlus size={12} />
-                <span>Cadastrar novo cliente (aba Clientes)</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {clients.length > 0 && (selectedClientRecord || saleToEdit) && (
+                  <button
+                    type="button"
+                    onClick={() => setIsClientPickerOpen((prev) => !prev)}
+                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white hover:text-[#000000] border border-white/15 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Search size={12} />
+                    <span>{isClientPickerOpen ? 'Fechar lista' : 'Trocar cliente'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onNavigateToNewClient}
+                  className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-[#E5E7EB] text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <UserPlus size={12} />
+                  <span>Cadastrar novo cliente</span>
+                </button>
+              </div>
             </div>
 
             {clients.length === 0 ? (
@@ -640,84 +686,120 @@ export function SalesView({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                {clients.length > 5 && (
-                  <div className="sm:col-span-5 relative">
-                    <Search
-                      size={14}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-                    />
-                    <input
-                      type="search"
-                      value={clientPickerFilter}
-                      onChange={(e) => setClientPickerFilter(e.target.value)}
-                      placeholder="Filtrar cliente por nome/CPF..."
-                      className="fintech-input w-full pl-9 pr-3 text-xs"
-                    />
+              <>
+                {(isClientPickerOpen || (!selectedClientRecord && !saleToEdit)) && (
+                  <div className="flex flex-col gap-2.5">
+                    <div className="relative">
+                      <Search
+                        size={14}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                      />
+                      <input
+                        type="search"
+                        value={clientPickerFilter}
+                        onChange={(e) => setClientPickerFilter(e.target.value)}
+                        placeholder="Buscar cliente cadastrado por nome, CPF ou telefone..."
+                        className="fintech-input w-full pl-9 pr-3 text-xs"
+                      />
+                    </div>
+
+                    <div className="max-h-56 overflow-y-auto overscroll-contain custom-scrollbar rounded-xl border border-[#23272F] bg-[#0E1014] divide-y divide-[#23272F]">
+                      {filteredClientsForSelect.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-zinc-500">
+                          Nenhum cliente encontrado para &ldquo;{clientPickerFilter}&rdquo;.
+                        </div>
+                      ) : (
+                        filteredClientsForSelect.map((c) => {
+                          const isChosen = c.id === selectedClientId;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedClientId(c.id);
+                                setIsClientPickerOpen(false);
+                                setClientPickerFilter('');
+                              }}
+                              className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                                isChosen
+                                  ? 'bg-white/[0.1] text-white'
+                                  : 'hover:bg-white/[0.04] text-zinc-200'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div
+                                  className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    isChosen
+                                      ? 'bg-white text-[#000000]'
+                                      : 'bg-white/[0.06] border border-[#23272F] text-[#E5E7EB]'
+                                  }`}
+                                >
+                                  {c.name.charAt(0).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <strong className="text-xs font-semibold text-white block truncate">
+                                    {c.name}
+                                  </strong>
+                                  <span className="text-[11px] text-zinc-400 block truncate">
+                                    {[c.cpf ? `CPF ${c.cpf}` : null, c.phone || null]
+                                      .filter(Boolean)
+                                      .join(' • ') || 'Cliente cadastrado'}
+                                  </span>
+                                </div>
+                              </div>
+                              {isChosen && (
+                                <span className="w-6 h-6 rounded-full bg-white text-[#000000] grid place-items-center shrink-0">
+                                  <Check size={13} strokeWidth={2.8} />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
                 )}
-                <div className={clients.length > 5 ? 'sm:col-span-7' : 'sm:col-span-12'}>
-                  <select
-                    value={selectedClientId}
-                    onChange={(e) => setSelectedClientId(e.target.value)}
-                    required={!saleToEdit}
-                    className="fintech-select text-white font-medium"
-                  >
-                    <option value="">
-                      {saleToEdit && !selectedClientId
-                        ? `${saleToEdit.client} (Manter cliente atual)`
-                        : 'Selecione um cliente cadastrado...'}
-                    </option>
-                    {filteredClientsForSelect.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {c.cpf ? ` • CPF ${c.cpf}` : ''}
-                        {c.phone ? ` • ${c.phone}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
 
-            {(selectedClientRecord || saleToEdit) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/[0.06] text-xs">
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                    Comprador
-                  </span>
-                  <strong className="text-white block truncate mt-0.5">
-                    {selectedClientRecord?.name || saleToEdit?.client}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                    CPF / RG
-                  </span>
-                  <span className="text-zinc-300 block truncate mt-0.5">
-                    {selectedClientRecord?.cpf || saleToEdit?.clientCpf || 'Não informado'}
-                    {(selectedClientRecord?.rg || saleToEdit?.clientRg)
-                      ? ` • RG ${selectedClientRecord?.rg || saleToEdit?.clientRg}`
-                      : ''}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                    Telefone
-                  </span>
-                  <span className="text-zinc-300 block truncate mt-0.5">
-                    {selectedClientRecord?.phone || saleToEdit?.clientPhone || 'Não informado'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
-                    Endereço
-                  </span>
-                  <span className="text-zinc-300 block truncate mt-0.5">
-                    {selectedClientRecord?.address || saleToEdit?.clientAddress || 'Não informado'}
-                  </span>
-                </div>
-              </div>
+                {(selectedClientRecord || saleToEdit) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/[0.06] text-xs">
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                        Comprador Selecionado
+                      </span>
+                      <strong className="text-white block truncate mt-0.5">
+                        {selectedClientRecord?.name || saleToEdit?.client}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                        CPF / RG
+                      </span>
+                      <span className="text-zinc-300 block truncate mt-0.5">
+                        {selectedClientRecord?.cpf || saleToEdit?.clientCpf || 'Não informado'}
+                        {(selectedClientRecord?.rg || saleToEdit?.clientRg)
+                          ? ` • RG ${selectedClientRecord?.rg || saleToEdit?.clientRg}`
+                          : ''}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                        Telefone
+                      </span>
+                      <span className="text-zinc-300 block truncate mt-0.5">
+                        {selectedClientRecord?.phone || saleToEdit?.clientPhone || 'Não informado'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                        Endereço
+                      </span>
+                      <span className="text-zinc-300 block truncate mt-0.5">
+                        {selectedClientRecord?.address || saleToEdit?.clientAddress || 'Não informado'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 

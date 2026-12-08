@@ -228,6 +228,7 @@ export default function App() {
   // Sale Form State
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [saleFormSelectedProductId, setSaleFormSelectedProductId] = useState('');
+  const [saleFormPreselectedClientId, setSaleFormPreselectedClientId] = useState('');
   const [saleFormCostPrice, setSaleFormCostPrice] = useState<string | number>('');
   const [saleFormSalePrice, setSaleFormSalePrice] = useState<string | number>('');
   const [saleToEdit, setSaleToEdit] = useState<Sale | null>(null);
@@ -249,12 +250,14 @@ export default function App() {
       setIsInterestOnlyForm(saleToEdit.isInterestOnly || false);
       setInterestRateForm(saleToEdit.interestRate !== undefined ? saleToEdit.interestRate : 5);
       setSaleFormSelectedProductId(saleToEdit.productId || '');
+      setSaleFormPreselectedClientId('');
       setSaleFormCostPrice(saleToEdit.costPrice !== undefined ? saleToEdit.costPrice : '');
       setSaleFormSalePrice(saleToEdit.total !== undefined ? saleToEdit.total : '');
     } else if (!showSaleForm) {
       setIsInterestOnlyForm(false);
       setInterestRateForm(5);
       setSaleFormSelectedProductId('');
+      setSaleFormPreselectedClientId('');
       setSaleFormCostPrice('');
       setSaleFormSalePrice('');
     }
@@ -698,6 +701,7 @@ export default function App() {
     const totalPrazo = Math.round((pmt * n + (simDownPayment || 0)) * 100) / 100;
 
     setSaleToEdit(null);
+    setSaleFormPreselectedClientId('');
     setSaleFormSelectedProductId(simSelectedProductId);
     const matchingProd = products.find((p) => p.id === simSelectedProductId);
     setSaleFormCostPrice(matchingProd && matchingProd.cost !== undefined ? matchingProd.cost : '');
@@ -1289,6 +1293,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
   const handleOpenNewSale = () => {
     setSaleToEdit(null);
+    setSaleFormPreselectedClientId('');
     setSaleFormSelectedProductId('');
     setSaleFormCostPrice('');
     setSaleFormSalePrice('');
@@ -1519,6 +1524,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   onUpdateProduct={updateProduct}
                   onSellProduct={(product) => {
                     setSaleToEdit(null);
+                    setSaleFormPreselectedClientId('');
                     setSaleFormSelectedProductId(product.id);
                     setSaleFormCostPrice(product.cost !== undefined ? product.cost : 0);
                     setSaleFormSalePrice(product.sale !== undefined ? product.sale : 0);
@@ -1594,10 +1600,13 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   onNavigateToNewClient={() => {
                     setShowSaleForm(false);
                     setSaleToEdit(null);
+                    setSaleFormPreselectedClientId('');
                     setSelectedClient(null);
                     setOpenNewClientOnNav(true);
                     setActiveView('clients');
                   }}
+                  preselectedClientId={saleFormPreselectedClientId}
+                  onClearPreselectedClient={() => setSaleFormPreselectedClientId('')}
                   onOpenAdvanceModal={openAdvanceModal}
                   onOpenAmortize={(pendingInst) => {
                     setPaymentType('amortization');
@@ -1717,6 +1726,16 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   onShareInstallmentWhatsApp={shareInstallmentWhatsApp}
                   onShareSaleTableWhatsApp={shareSaleTableWhatsApp}
                   onUpdateSaleCost={updateSaleCostPrice}
+                  onStartNewSaleForClient={(clientRecord) => {
+                    setSaleToEdit(null);
+                    setSaleFormSelectedProductId('');
+                    setSaleFormCostPrice('');
+                    setSaleFormSalePrice('');
+                    setSaleFormPreselectedClientId(clientRecord.id);
+                    setShowSaleForm(true);
+                    setActiveView('sales');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                   onShowToast={showToast}
                 />
               )}
