@@ -1350,6 +1350,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
           onToggleDesktopSidebar={() => setDesktopSidebarOpen(!desktopSidebarOpen)}
           desktopSidebarOpen={desktopSidebarOpen}
           viewTitle={VIEW_TITLES[activeView] || 'Nexus Commerce'}
+          profilePhoto={settings.profilePhoto}
+          userName={settings.userName}
           hideDashboardValues={hideDashboardValues}
           onToggleHideDashboardValues={toggleHideDashboardValues}
           onQuickNewSale={handleOpenNewSale}
@@ -1792,6 +1794,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     showToast('Nexus sincronizado com sucesso.');
                   }}
                   openConfirm={openConfirm}
+                  onShowToast={showToast}
                 />
               )}
             </motion.div>

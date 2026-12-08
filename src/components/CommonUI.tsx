@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import {
   Settings as SettingsIcon,
-  Menu,
+  User,
   Activity,
   AlertCircle,
   Calendar,
@@ -100,6 +100,8 @@ export function Topbar({
   onToggleDesktopSidebar,
   desktopSidebarOpen,
   viewTitle,
+  profilePhoto,
+  userName,
   hideDashboardValues = false,
   onToggleHideDashboardValues,
   onQuickNewSale,
@@ -109,6 +111,8 @@ export function Topbar({
   onToggleDesktopSidebar: () => void;
   desktopSidebarOpen: boolean;
   viewTitle: string;
+  profilePhoto?: string;
+  userName?: string;
   hideDashboardValues?: boolean;
   onToggleHideDashboardValues?: () => void;
   onQuickNewSale?: () => void;
@@ -116,14 +120,23 @@ export function Topbar({
   return (
     <header className="h-14 sm:h-16 bg-[#000000]/90 backdrop-blur-xl border-b border-[#23272F] px-3 sm:px-8 flex items-center justify-between sticky top-0 z-40">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-        {/* Mobile menu button */}
+        {/* Mobile sidebar trigger (circular profile avatar) */}
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          className="sm:hidden w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-300 hover:text-white active:scale-95 transition-all cursor-pointer shrink-0"
+          className="sm:hidden w-9 h-9 rounded-full bg-[#12151B] border border-white/[0.18] hover:border-white/35 flex items-center justify-center text-zinc-300 hover:text-white active:scale-95 transition-all cursor-pointer shrink-0 overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
           aria-label="Abrir menu"
+          title="Abrir menu"
         >
-          <Menu size={18} />
+          {profilePhoto ? (
+            <img
+              src={profilePhoto}
+              alt={userName || 'Perfil'}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <User size={16} className="text-zinc-300" />
+          )}
         </button>
 
         {/* Desktop sidebar toggle */}

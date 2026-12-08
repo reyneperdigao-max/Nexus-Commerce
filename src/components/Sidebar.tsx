@@ -126,7 +126,7 @@ export function Sidebar({
             }`}
             title="Configurar perfil do operador"
           >
-            <div className="w-9 h-9 rounded-lg bg-white/[0.08] border border-[#23272F] text-[#E5E7EB] flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+            <div className="w-9 h-9 rounded-full bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
               {settings.profilePhoto ? (
                 <img src={settings.profilePhoto} alt={settings.userName || 'Operador'} className="w-full h-full object-cover" />
               ) : (

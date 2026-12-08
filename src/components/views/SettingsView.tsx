@@ -20,6 +20,37 @@ interface SettingsViewProps {
   currentUserUid?: string | null;
   onSyncAndReturn: () => void;
   openConfirm: (title: string, message: string, onConfirm: () => void) => void;
+  onShowToast?: (msg: string, type?: 'success' | 'error') => void;
+}
+
+function compressProfilePhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler arquivo de imagem.'));
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const img = new Image();
+      img.onerror = () => reject(new Error('Formato de imagem não suportado.'));
+      img.onload = () => {
+        const size = 320;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        const minSide = Math.min(img.width, img.height);
+        const sx = Math.max(0, (img.width - minSide) / 2);
+        const sy = Math.max(0, (img.height - minSide) / 2);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export function SettingsView({
@@ -31,6 +62,7 @@ export function SettingsView({
   currentUserUid,
   onSyncAndReturn,
   openConfirm,
+  onShowToast,
 }: SettingsViewProps) {
   const categories = [
     {
@@ -124,9 +156,19 @@ export function SettingsView({
                 className="glass-card hover:bg-[#121418] hover:border-white/25 p-5 sm:p-6 text-left transition-colors group flex flex-col justify-between min-h-[195px] cursor-pointer"
               >
                 <div className="flex justify-between items-start w-full">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-[#23272F] text-zinc-300 group-hover:text-white group-hover:border-white/30 group-hover:bg-white/[0.1] flex items-center justify-center transition-colors shrink-0">
-                    <option.icon size={20} />
-                  </div>
+                  {option.id === 'profile' && settings.profilePhoto ? (
+                    <div className="w-11 h-11 rounded-full border border-white/25 overflow-hidden shrink-0">
+                      <img
+                        src={settings.profilePhoto}
+                        alt={settings.userName || 'Perfil'}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-11 h-11 rounded-xl bg-white/[0.04] border border-[#23272F] text-zinc-300 group-hover:text-white group-hover:border-white/30 group-hover:bg-white/[0.1] flex items-center justify-center transition-colors shrink-0">
+                      <option.icon size={20} />
+                    </div>
+                  )}
                   <span className="text-[11px] font-medium text-[#D1D5DB]">{option.tag}</span>
                 </div>
 
@@ -174,6 +216,69 @@ export function SettingsView({
 
                 {renderOperatorSwitcher()}
 
+                {/* Foto de Perfil (exibida no círculo do topo e na barra lateral) */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#000000]/75 border border-[#23272F] flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#0E1014] border-2 border-white/[0.18] flex items-center justify-center overflow-hidden shrink-0 relative group/avatar shadow-[0_4px_16px_rgba(0,0,0,0.5)]">
+                    {settings.profilePhoto ? (
+                      <img src={settings.profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <User size={26} className="text-zinc-500" />
+                    )}
+                    <label className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
+                      <ImageIcon size={18} className="text-white" />
+                      <input
+                        id="profile-upload"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const input = e.target;
+                          const file = input.files?.[0];
+                          if (!file) return;
+                          try {
+                            const compressed = await compressProfilePhoto(file);
+                            setSettings({ ...settings, profilePhoto: compressed });
+                            onShowToast?.('Foto de perfil atualizada com sucesso!');
+                          } catch (err: any) {
+                            onShowToast?.(err?.message || 'Não foi possível carregar a imagem.', 'error');
+                          } finally {
+                            input.value = '';
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-col gap-2 min-w-0">
+                    <div>
+                      <span className="text-xs font-semibold text-zinc-100 block">Foto de Perfil</span>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Exibida no círculo superior de acesso ao menu e no perfil do operador.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById('profile-upload')?.click()}
+                        className="h-9 px-4 bg-white/[0.08] border border-white/[0.16] text-white rounded-xl text-xs font-semibold hover:bg-white hover:text-[#000000] transition-all cursor-pointer"
+                      >
+                        {settings.profilePhoto ? 'Alterar Foto' : 'Escolher Foto'}
+                      </button>
+                      {settings.profilePhoto && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSettings({ ...settings, profilePhoto: undefined });
+                            onShowToast?.('Foto de perfil removida.');
+                          }}
+                          className="h-9 px-3.5 bg-transparent border border-[#23272F] text-zinc-400 hover:text-red-400 hover:border-red-500/30 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          Remover
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   <div className="flex flex-col gap-1.5 md:col-span-2">
                     <label className="text-xs font-medium text-zinc-300">Nome Completo</label>
@@ -214,48 +319,6 @@ export function SettingsView({
                       onChange={(e) => setSettings({ ...settings, userEmail: e.target.value })}
                       className="fintech-input"
                     />
-                  </div>
-
-                  <div className="flex flex-col gap-2 md:col-span-2 pt-2">
-                    <label className="text-xs font-medium text-zinc-300">Foto de Perfil</label>
-                    <div className="flex items-center gap-4 sm:gap-5">
-                      <div className="w-20 h-20 rounded-2xl bg-[#000000] border border-[#23272F] flex items-center justify-center overflow-hidden shrink-0 relative group/avatar">
-                        {settings.profilePhoto ? (
-                          <img src={settings.profilePhoto} alt="Avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          <User size={28} className="text-zinc-600" />
-                        )}
-                        <label className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
-                          <ImageIcon size={18} className="text-white" />
-                          <input
-                            id="profile-upload"
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => {
-                                  setSettings({ ...settings, profilePhoto: reader.result as string });
-                                };
-                                reader.readAsDataURL(file);
-                              }
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <div className="flex flex-col gap-2">
-                        <p className="text-xs text-zinc-400">Escolha uma foto da galeria do seu dispositivo</p>
-                        <button
-                          type="button"
-                          onClick={() => document.getElementById('profile-upload')?.click()}
-                          className="h-9 px-4 bg-white/[0.08] border border-white/[0.16] text-white rounded-xl text-xs font-semibold hover:bg-white hover:text-[#000000] transition-all w-fit cursor-pointer"
-                        >
-                          Escolher Foto
-                        </button>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </motion.div>
