@@ -156,59 +156,21 @@ export function LoginScreen() {
 
       {/* Main Content Container */}
       <div className="w-full max-w-[420px] mx-auto flex flex-col items-center z-10">
-        {/* Hexagonal Metallic Silver Emblem */}
+        {/* Official Nexus Commerce Logo */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0, scale: 0.94, y: -8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="relative mb-4 flex items-center justify-center"
-        >
-          <div className="relative w-16 h-16 flex items-center justify-center">
-            <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-[0_8px_24px_rgba(255,255,255,0.16)]">
-              <defs>
-                <linearGradient id="silverGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#FFFFFF" />
-                  <stop offset="50%" stopColor="#D1D5DB" />
-                  <stop offset="100%" stopColor="#6B7280" />
-                </linearGradient>
-                <radialGradient id="loginGloss" cx="35%" cy="28%" r="72%">
-                  <stop offset="0%" stopColor="#1B1F27" />
-                  <stop offset="55%" stopColor="#090B0E" />
-                  <stop offset="100%" stopColor="#000000" />
-                </radialGradient>
-              </defs>
-              <polygon
-                points="50,3 93,26 93,74 50,97 7,74 7,26"
-                fill="url(#loginGloss)"
-                stroke="url(#silverGradient)"
-                strokeWidth="3.2"
-                strokeLinejoin="round"
-              />
-              <polygon
-                points="50,10 86,30 86,70 50,90 14,70 14,30"
-                fill="#000000"
-                stroke="rgba(255,255,255,0.18)"
-                strokeWidth="1"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-b from-[#FFFFFF] via-[#E5E7EB] to-[#9CA3AF] bg-clip-text text-transparent">
-                NC
-              </span>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Brand Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.05 }}
           className="flex flex-col items-center text-center mb-6"
         >
-          <h1 className="text-2xl font-bold text-white tracking-tight">Nexus Commerce</h1>
-          <p className="text-xs text-zinc-400 mt-1">Gestão Comercial &amp; Controle de Recebíveis</p>
+          <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-3xl bg-[#000000] border border-white/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.85)] overflow-hidden flex items-center justify-center mb-3">
+            <img
+              src="/assets/aistudio/IMG_8637_2_3058179b.png"
+              alt="Nexus Commerce"
+              className="w-full h-full object-cover scale-[1.52] select-none pointer-events-none"
+            />
+          </div>
+          <p className="text-xs text-zinc-400">Gestão Comercial &amp; Controle de Recebíveis</p>
         </motion.div>
 
         {/* Elevated Executive Login Card */}

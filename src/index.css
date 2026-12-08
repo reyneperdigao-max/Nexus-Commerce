@@ -2,12 +2,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg-main: #000000;
-  --color-card: #0e1014;
-  --color-card-2: #121418;
-  --color-silver: #e5e7eb;
-  --color-platinum: #d1d5db;
-  --color-metal-border: #23272f;
+  --color-bg-main: #09090b;
+  --color-card: #121215;
+  --color-card-2: #18181b;
+  --color-silver: #e4e4e7;
+  --color-platinum: #d4d4d8;
+  --color-metal-border: rgba(255, 255, 255, 0.08);
   --color-silver-soft: rgba(255, 255, 255, 0.08);
   --color-green-neon: #10b981;
   --color-green-soft: rgba(16, 185, 129, 0.12);
@@ -59,10 +59,9 @@
   }
 
   body {
-    @apply bg-[#000000] text-zinc-100 font-sans antialiased selection:bg-white/20 selection:text-white;
+    @apply bg-[#09090B] text-zinc-100 font-sans antialiased selection:bg-white/20 selection:text-white;
     background-image:
-      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.045) 0%, rgba(0, 0, 0, 0) 70%),
-      radial-gradient(ellipse 55% 40% at 88% 12%, rgba(209, 213, 219, 0.025) 0%, rgba(0, 0, 0, 0) 65%);
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 255, 255, 0.03) 0%, rgba(9, 9, 11, 0) 70%);
     background-attachment: fixed;
     overflow-x: clip;
     text-rendering: optimizeLegibility;
@@ -94,10 +93,10 @@
 
 @layer components {
   .glass-card {
-    @apply bg-[#0E1014]/95 backdrop-blur-xl border border-[#23272F] rounded-2xl overflow-hidden;
+    @apply bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden;
     box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
-      0 14px 36px -14px rgba(0, 0, 0, 0.85);
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.03),
+      0 10px 28px -12px rgba(0, 0, 0, 0.75);
   }
 
   .fintech-input {

@@ -70,8 +70,14 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   let y = 16;
 
   // 1. Cabeçalho Institucional com Logo NC
-  const logoCx = left + 7.2;
-  const logoCy = 20.3;
+  const logoBoxSize = 14.2;
+  const logoBoxX = left;
+  const logoBoxY = y - 4.3;
+  doc.setFillColor(0, 0, 0);
+  doc.roundedRect(logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 2.2, 2.2, 'F');
+
+  const logoCx = logoBoxX + logoBoxSize / 2;
+  const logoCy = logoBoxY + logoBoxSize / 2;
   const drawHexagon = (radius: number) => {
     for (let i = 0; i < 6; i++) {
       const rad = ((-90 + i * 60) * Math.PI) / 180;
@@ -83,21 +89,20 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
     doc.close();
   };
 
-  doc.setFillColor(9, 11, 14);
-  doc.setDrawColor(82, 82, 91);
-  doc.setLineWidth(1.05);
-  drawHexagon(7.3);
-  doc.fillStroke();
+  doc.setDrawColor(255, 255, 255);
+  doc.setLineWidth(0.75);
+  drawHexagon(5.4);
+  doc.stroke();
 
-  doc.setDrawColor(212, 212, 216);
-  doc.setLineWidth(0.45);
-  drawHexagon(6.6);
+  doc.setDrawColor(255, 255, 255);
+  doc.setLineWidth(0.28);
+  drawHexagon(4.3);
   doc.stroke();
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(244, 244, 245);
-  doc.text('NC', logoCx, logoCy + 1.35, { align: 'center' });
+  doc.setFontSize(8.8);
+  doc.setTextColor(255, 255, 255);
+  doc.text('NC', logoCx, logoCy + 1.05, { align: 'center' });
 
   const headerTextLeft = left + 17.2;
   doc.setFont('helvetica', 'bold');
@@ -411,8 +416,14 @@ export function createContractPDFDoc(
   let y = 16;
 
   // 1. Cabeçalho Institucional com Logo NC
-  const logoCx = left + 7.2;
-  const logoCy = 20.3;
+  const logoBoxSize = 14.2;
+  const logoBoxX = left;
+  const logoBoxY = y - 4.3;
+  doc.setFillColor(0, 0, 0);
+  doc.roundedRect(logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 2.2, 2.2, 'F');
+
+  const logoCx = logoBoxX + logoBoxSize / 2;
+  const logoCy = logoBoxY + logoBoxSize / 2;
   const drawHexagon = (radius: number) => {
     for (let i = 0; i < 6; i++) {
       const rad = ((-90 + i * 60) * Math.PI) / 180;
@@ -424,21 +435,20 @@ export function createContractPDFDoc(
     doc.close();
   };
 
-  doc.setFillColor(9, 11, 14);
-  doc.setDrawColor(82, 82, 91);
-  doc.setLineWidth(1.05);
-  drawHexagon(7.3);
-  doc.fillStroke();
+  doc.setDrawColor(255, 255, 255);
+  doc.setLineWidth(0.75);
+  drawHexagon(5.4);
+  doc.stroke();
 
-  doc.setDrawColor(212, 212, 216);
-  doc.setLineWidth(0.45);
-  drawHexagon(6.6);
+  doc.setDrawColor(255, 255, 255);
+  doc.setLineWidth(0.28);
+  drawHexagon(4.3);
   doc.stroke();
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(244, 244, 245);
-  doc.text('NC', logoCx, logoCy + 1.35, { align: 'center' });
+  doc.setFontSize(8.8);
+  doc.setTextColor(255, 255, 255);
+  doc.text('NC', logoCx, logoCy + 1.05, { align: 'center' });
 
   const headerTextLeft = left + 17.2;
   doc.setFont('helvetica', 'bold');
@@ -1406,22 +1416,13 @@ export function buildSaleReceiptHTML(sale: Sale, settings: Settings): string {
         <div style="border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <svg width="42" height="42" viewBox="0 0 100 100" style="flex-shrink: 0;">
-                <defs>
-                  <linearGradient id="ncReceiptPdfSilver" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#E4E4E7" />
-                    <stop offset="50%" stop-color="#A1A1AA" />
-                    <stop offset="100%" stop-color="#3F3F46" />
-                  </linearGradient>
-                  <radialGradient id="ncReceiptPdfBg" cx="35%" cy="28%" r="72%">
-                    <stop offset="0%" stop-color="#1B1F27" />
-                    <stop offset="100%" stop-color="#000000" />
-                  </radialGradient>
-                </defs>
-                <polygon points="50,3 93,26 93,74 50,97 7,74 7,26" fill="url(#ncReceiptPdfBg)" stroke="url(#ncReceiptPdfSilver)" stroke-width="5" stroke-linejoin="round" />
-                <polygon points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5" fill="none" stroke="rgba(228,228,231,0.35)" stroke-width="1.4" stroke-linejoin="round" />
-                <text x="50" y="59" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="31" letter-spacing="-1" fill="#F4F4F5">NC</text>
-              </svg>
+              <div style="width: 44px; height: 44px; border-radius: 9px; background-color: #000000; padding: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
+                <svg width="36" height="36" viewBox="0 0 100 100">
+                  <polygon points="50,5 89,27.5 89,72.5 50,95 11,72.5 11,27.5" fill="#000000" stroke="#FFFFFF" stroke-width="6.5" stroke-linejoin="miter" />
+                  <polygon points="50,14.5 80.7,32.25 80.7,67.75 50,85.5 19.3,67.75 19.3,32.25" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="miter" />
+                  <text x="50" y="60" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="31" letter-spacing="-0.5" fill="#FFFFFF">NC</text>
+                </svg>
+              </div>
               <div>
                 <span style="font-size: 11px; font-weight: 900; color: #18181b; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
                 <h1 style="font-size: 16.5px; font-weight: 900; text-transform: uppercase; margin: 2px 0; color: #0f172a; letter-spacing: 0.2px;">
@@ -1598,22 +1599,13 @@ export function buildContractHTML(sale: Sale, settings: Settings, installments?:
         <div style="border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <svg width="42" height="42" viewBox="0 0 100 100" style="flex-shrink: 0;">
-                <defs>
-                  <linearGradient id="ncContractPdfSilver" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#E4E4E7" />
-                    <stop offset="50%" stop-color="#A1A1AA" />
-                    <stop offset="100%" stop-color="#3F3F46" />
-                  </linearGradient>
-                  <radialGradient id="ncContractPdfBg" cx="35%" cy="28%" r="72%">
-                    <stop offset="0%" stop-color="#1B1F27" />
-                    <stop offset="100%" stop-color="#000000" />
-                  </radialGradient>
-                </defs>
-                <polygon points="50,3 93,26 93,74 50,97 7,74 7,26" fill="url(#ncContractPdfBg)" stroke="url(#ncContractPdfSilver)" stroke-width="5" stroke-linejoin="round" />
-                <polygon points="50,11 86,30.5 86,69.5 50,89 14,69.5 14,30.5" fill="none" stroke="rgba(228,228,231,0.35)" stroke-width="1.4" stroke-linejoin="round" />
-                <text x="50" y="59" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="31" letter-spacing="-1" fill="#F4F4F5">NC</text>
-              </svg>
+              <div style="width: 44px; height: 44px; border-radius: 9px; background-color: #000000; padding: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
+                <svg width="36" height="36" viewBox="0 0 100 100">
+                  <polygon points="50,5 89,27.5 89,72.5 50,95 11,72.5 11,27.5" fill="#000000" stroke="#FFFFFF" stroke-width="6.5" stroke-linejoin="miter" />
+                  <polygon points="50,14.5 80.7,32.25 80.7,67.75 50,85.5 19.3,67.75 19.3,32.25" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="miter" />
+                  <text x="50" y="60" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="31" letter-spacing="-0.5" fill="#FFFFFF">NC</text>
+                </svg>
+              </div>
               <div>
                 <span style="font-size: 11px; font-weight: 900; color: #18181b; text-transform: uppercase; letter-spacing: 0.8px; display: block;">${companyName}</span>
                 <h1 style="font-size: 16.5px; font-weight: 900; text-transform: uppercase; margin: 2px 0; color: #0f172a; letter-spacing: 0.2px;">

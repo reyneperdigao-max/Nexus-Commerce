@@ -2,19 +2,11 @@ import { useId } from 'react';
 import {
   Settings as SettingsIcon,
   User,
-  Activity,
-  AlertCircle,
-  Calendar,
-  TrendingUp,
-  DollarSign,
-  ShieldCheck,
   Eye,
   EyeOff,
   PanelLeftClose,
   PanelLeftOpen,
-  Briefcase,
   Plus,
-  Layers,
 } from 'lucide-react';
 import { isSameMonthAndYear, parseDateToMidnight } from '../lib/dateUtils';
 import { calculateSaleInvestment } from '../lib/investmentUtils';
@@ -118,7 +110,7 @@ export function Topbar({
   onQuickNewSale?: () => void;
 }) {
   return (
-    <header className="h-14 sm:h-16 bg-[#000000]/90 backdrop-blur-xl border-b border-[#23272F] px-3 sm:px-8 flex items-center justify-between sticky top-0 z-40">
+    <header className="h-14 sm:h-16 bg-[#09090B]/90 backdrop-blur-xl border-b border-white/[0.08] px-3 sm:px-8 flex items-center justify-between sticky top-0 z-40">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         {/* Mobile sidebar trigger (circular profile avatar) */}
         <button
@@ -318,18 +310,7 @@ export function DashboardStats({
   const dueTodayCount = dueTodayInstallments.length;
   const dueTodayAmount = dueTodayInstallments.reduce((acc, i) => acc + (Number(i.value) || 0), 0);
 
-  // Sparkline helpers
-  const getSalesTrendPoints = (): number[] => {
-    if (currentProfit === 0) return [0, 0, 0, 0, 0];
-    const cycleSales = sales.filter((s) => isAfterLastClosing(s.createdAt || s.date));
-    const sorted = [...cycleSales].sort(
-      (a, b) => new Date(a.createdAt || a.date).getTime() - new Date(b.createdAt || b.date).getTime()
-    );
-    if (sorted.length < 3) {
-      return [currentProfit * 0.3, currentProfit * 0.6, currentProfit * 0.8, currentProfit];
-    }
-    return sorted.slice(-10).map((s) => Number(s.total) || 0);
-  };
+  // Sparkline helper
 
   const getReceivablesTrendPoints = (): number[] => {
     const sortedPending = [...pendingInstallments].sort(
@@ -361,256 +342,244 @@ export function DashboardStats({
     return `${linePath} L ${width.toFixed(1)} ${height.toFixed(1)} L 0 ${height.toFixed(1)} Z`;
   };
 
-  const gaugeRadius = 14;
+  const gaugeRadius = 7;
   const gaugeCircumference = 2 * Math.PI * gaugeRadius;
   const gaugeOffset = gaugeCircumference - (healthRate / 100) * gaugeCircumference;
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
-      {/* LINHA 1: MÉTRICAS EXECUTIVAS PRINCIPAIS (3 COLUNAS DESKTOP / 1 COLUNA MOBILE) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Valor Investido (com abatimento proporcional por parcela paga) */}
-        <button
-          type="button"
-          onClick={() => onNavigate('clients')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-[#D1D5DB]/40 transition-colors duration-200 cursor-pointer min-h-[154px]"
-          title="Editar valor pago nos aparelhos na aba Clientes"
-        >
-          <div className="flex items-center justify-between w-full gap-2">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/[0.08] border border-white/[0.14] text-[#E5E7EB] shrink-0">
-              <Briefcase size={18} />
-            </div>
-            <span className="text-[11px] font-medium text-[#D1D5DB] tabular-figure">
-              {activeCostedCount} {activeCostedCount === 1 ? 'ativo' : 'ativos'}
-            </span>
-          </div>
-
-          <div className="mt-4 w-full">
-            <span className="text-xs font-medium text-zinc-400 block">Valor Investido</span>
-            <strong className="text-2xl sm:text-[26px] font-bold block text-white tracking-tight tabular-figure mt-0.5">
-              {displayMoney(totalRemainingInvested)}
-            </strong>
-            <p className="text-[11px] text-zinc-400 mt-1.5 truncate tabular-figure">
-              {costedSales.length > 0
-                ? displayCount(activeCostedCount, 'operação em aberto', 'operações em aberto')
-                : 'Edite o custo do aparelho na aba Clientes'}
-            </p>
-          </div>
-        </button>
-
-        {/* Card 2: Valores a Receber */}
+    <div className="flex flex-col gap-3 sm:gap-4">
+      {/* BLOCO PRINCIPAL COMPACTO (HERO EXECUTIVO) */}
+      <div className="bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden">
+        {/* Topo: Valores a Receber + Sparkline Prata */}
         <button
           type="button"
           onClick={() => onNavigate('sales')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-sky-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
-        >
-          <div className="flex items-center justify-between w-full gap-2">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-sky-500/12 border border-sky-500/25 text-sky-400 shrink-0">
-              <TrendingUp size={18} />
-            </div>
-
-            <div
-              className={`opacity-85 group-hover:opacity-100 transition-opacity duration-200 ${
-                hideValues ? 'blur-sm opacity-20 pointer-events-none' : ''
-              }`}
-            >
-              <svg width="96" height="28" viewBox="0 0 96 28" className="overflow-visible">
-                <defs>
-                  <linearGradient id="sky-grad-exec" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.26" />
-                    <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path d={drawSparklineArea(getReceivablesTrendPoints(), 96, 28)} fill="url(#sky-grad-exec)" />
-                <path
-                  d={drawSparkline(getReceivablesTrendPoints(), 96, 28)}
-                  fill="none"
-                  stroke="#38bdf8"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <div className="mt-4 w-full">
-            <span className="text-xs font-medium text-zinc-400 block">Valores a Receber</span>
-            <strong className="text-2xl sm:text-[26px] font-bold block text-sky-400 tracking-tight tabular-figure mt-0.5">
-              {displayMoney(receivablesValue)}
-            </strong>
-            <p className="text-[11px] text-zinc-400 mt-1.5 truncate tabular-figure">
-              {displayCount(pendingInstallments.length, 'parcela futura', 'parcelas futuras')}
-            </p>
-          </div>
-        </button>
-
-        {/* Card 3: Faturamento Realizado */}
-        <button
-          type="button"
-          onClick={() => onNavigate('reports')}
-          className="glass-card group p-5 flex flex-col justify-between text-left hover:bg-[#121418] hover:border-emerald-400/35 transition-colors duration-200 cursor-pointer min-h-[154px]"
-          title="Acessar Relatórios Mensais e Fechamento de Caixa"
-        >
-          <div className="flex items-center justify-between w-full gap-2">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 shrink-0">
-              <DollarSign size={18} />
-            </div>
-
-            <div
-              className={`opacity-85 group-hover:opacity-100 transition-opacity duration-200 ${
-                hideValues ? 'blur-sm opacity-20 pointer-events-none' : ''
-              }`}
-            >
-              <svg width="96" height="28" viewBox="0 0 96 28" className="overflow-visible">
-                <defs>
-                  <linearGradient id="emerald-grad-exec" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path d={drawSparklineArea(getSalesTrendPoints(), 96, 28)} fill="url(#emerald-grad-exec)" />
-                <path
-                  d={drawSparkline(getSalesTrendPoints(), 96, 28)}
-                  fill="none"
-                  stroke="#10b981"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <div className="mt-4 w-full">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-zinc-400">Faturamento Realizado</span>
-              {lastClosingDate && <span className="text-[10px] font-medium text-emerald-400/80">Ciclo aberto</span>}
-            </div>
-            <strong className="text-2xl sm:text-[26px] font-bold block text-emerald-400 tracking-tight tabular-figure mt-0.5">
-              {displayMoney(currentProfit)}
-            </strong>
-            <p className="text-[11px] text-zinc-400 mt-1.5 truncate">
-              {currentProfit === 0 && lastClosingDate ? 'Caixa zerado pós-fechamento' : 'Entradas e parcelas no mês'}
-            </p>
-          </div>
-        </button>
-      </div>
-
-      {/* LINHA 2: SAÚDE OPERACIONAL & VENCIMENTOS (4 COLUNAS DESKTOP / 2 COLUNAS MOBILE) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Índice de Adimplência */}
-        <button
-          type="button"
-          onClick={() => onNavigate('sales')}
-          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#121418] hover:border-emerald-400/35 transition-colors cursor-pointer"
+          className="w-full px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.02] transition-colors cursor-pointer group"
         >
           <div className="min-w-0">
-            <span className="text-[11px] font-medium text-zinc-400 block truncate">Adimplência</span>
-            <strong className="text-lg sm:text-xl font-bold text-emerald-400 tabular-figure block mt-0.5">
-              {hideValues ? '•••%' : `${healthRate.toFixed(1)}%`}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-medium text-zinc-400">Valores a Receber</span>
+              <span className="text-zinc-600" aria-hidden="true">·</span>
+              <span className="text-[11px] text-zinc-500 tabular-nums">
+                {displayCount(pendingInstallments.length, 'parcela futura', 'parcelas futuras')}
+              </span>
+            </div>
+            <strong className="text-[28px] sm:text-[34px] font-semibold block text-white tracking-tight tabular-nums leading-tight mt-1">
+              {displayMoney(receivablesValue)}
             </strong>
-            <span className="text-[11px] text-zinc-500 block truncate mt-0.5">
-              {overdueCount === 0 ? 'Carteira saudável' : `${paidCount} pagas`}
-            </span>
           </div>
 
-          <div className={`relative flex items-center justify-center w-11 h-11 shrink-0 ${hideValues ? 'blur-sm opacity-20' : ''}`}>
-            <svg className="w-11 h-11" viewBox="0 0 36 36">
-              <circle cx="18" cy="18" r={gaugeRadius} className="stroke-white/[0.08] fill-none" strokeWidth="2.8" />
+          <div
+            className={`shrink-0 opacity-80 group-hover:opacity-100 transition-opacity duration-200 ${
+              hideValues ? 'blur-sm opacity-20 pointer-events-none' : ''
+            }`}
+          >
+            <svg width="96" height="32" viewBox="0 0 96 32" className="overflow-visible">
+              <defs>
+                <linearGradient id="silver-hero-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={drawSparklineArea(getReceivablesTrendPoints(), 96, 32)} fill="url(#silver-hero-grad)" />
+              <path
+                d={drawSparkline(getReceivablesTrendPoints(), 96, 32)}
+                fill="none"
+                stroke="#E4E4E7"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        </button>
+
+        {/* Sub-grade 2 Colunas: Capital Investido & Faturamento no Mês */}
+        <div className="grid grid-cols-2 border-t border-white/[0.08] divide-x divide-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => onNavigate('clients')}
+            className="px-4 py-3.5 sm:px-6 sm:py-4 text-left hover:bg-white/[0.02] transition-colors cursor-pointer min-w-0"
+            title="Editar valor pago nos aparelhos na aba Clientes"
+          >
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-400 block">Capital Investido</span>
+            <strong className="text-[15px] sm:text-xl font-semibold text-zinc-100 tracking-tight tabular-nums block mt-0.5 truncate">
+              {displayMoney(totalRemainingInvested)}
+            </strong>
+            <span className="text-[11px] text-zinc-500 mt-0.5 block tabular-nums truncate">
+              {costedSales.length > 0
+                ? displayCount(activeCostedCount, 'ativo em aberto', 'ativos em aberto')
+                : 'Definir custo'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="px-4 py-3.5 sm:px-6 sm:py-4 text-left hover:bg-white/[0.02] transition-colors cursor-pointer min-w-0"
+            title="Acessar Relatórios Mensais e Fechamento de Caixa"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] sm:text-xs font-medium text-zinc-400">Faturamento no Mês</span>
+              {currentProfit > 0 && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/90 shrink-0" aria-hidden="true" />
+              )}
+            </div>
+            <strong className="text-[15px] sm:text-xl font-semibold text-white tracking-tight tabular-nums block mt-0.5 truncate">
+              {displayMoney(currentProfit)}
+            </strong>
+            <span className="text-[11px] text-zinc-500 mt-0.5 block truncate">
+              {currentProfit === 0 && lastClosingDate
+                ? 'Pós-fechamento'
+                : lastClosingDate
+                  ? 'Ciclo aberto'
+                  : 'Entradas e parcelas'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* MINI-CARDS INDICADORES (2 COLUNAS MOBILE SEM TEXTO CORTADO / 4 COLUNAS DESKTOP) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        {/* 1. Adimplência */}
+        <button
+          type="button"
+          onClick={() => onNavigate('sales')}
+          className="bg-[#121215] border border-white/[0.08] hover:border-white/[0.16] hover:bg-[#16161A] rounded-2xl p-3.5 sm:p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-400">Adimplência</span>
+            <svg
+              className={`w-4 h-4 shrink-0 ${hideValues ? 'opacity-25' : ''}`}
+              viewBox="0 0 18 18"
+              aria-hidden="true"
+            >
+              <circle cx="9" cy="9" r={gaugeRadius} className="stroke-white/[0.1] fill-none" strokeWidth="2" />
               <circle
-                cx="18"
-                cy="18"
+                cx="9"
+                cy="9"
                 r={gaugeRadius}
-                className="stroke-emerald-400 fill-none transition-all duration-700 ease-out"
-                strokeWidth="2.8"
+                className="stroke-zinc-200 fill-none transition-all duration-700 ease-out"
+                strokeWidth="2"
                 strokeDasharray={gaugeCircumference}
                 strokeDashoffset={gaugeOffset}
                 strokeLinecap="round"
                 style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
               />
             </svg>
-            <Activity size={13} className="absolute text-emerald-400" />
+          </div>
+          <div>
+            <strong className="text-lg sm:text-xl font-semibold text-white tabular-nums tracking-tight block leading-none">
+              {hideValues ? '•••%' : `${healthRate.toFixed(1)}%`}
+            </strong>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 mt-1.5 leading-tight">
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  overdueCount === 0 ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{overdueCount === 0 ? 'Carteira em dia' : `${paidCount} pagas`}</span>
+            </span>
           </div>
         </button>
 
-        {/* Contratos Ativos */}
+        {/* 2. Contratos Ativos */}
         <button
           type="button"
           onClick={() => onNavigate('sales', 'Todos')}
-          className="glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-[#121418] hover:border-sky-400/35 transition-colors cursor-pointer"
+          className="bg-[#121215] border border-white/[0.08] hover:border-white/[0.16] hover:bg-[#16161A] rounded-2xl p-3.5 sm:p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0"
         >
-          <div className="min-w-0">
-            <span className="text-[11px] font-medium text-zinc-400 block truncate">Contratos Ativos</span>
-            <strong className="text-lg sm:text-xl font-bold text-white tabular-figure block mt-0.5">
-              {displayCount(activeContracts.length, 'contrato', 'contratos')}
-            </strong>
-            <span className="text-[11px] text-zinc-500 block truncate mt-0.5 tabular-figure">
-              {sales.length} totais na base
+          <span className="text-[11px] sm:text-xs font-medium text-zinc-400 block">Contratos Ativos</span>
+          <div>
+            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <strong className="text-lg sm:text-xl font-semibold text-white tabular-nums tracking-tight leading-none">
+                {hideValues ? '••' : activeContracts.length}
+              </strong>
+              <span className="text-xs font-normal text-zinc-400">
+                {activeContracts.length === 1 ? 'contrato' : 'contratos'}
+              </span>
+            </div>
+            <span className="text-[11px] text-zinc-500 block mt-1.5 tabular-nums leading-tight">
+              de {sales.length} totais
             </span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
-            <Layers size={17} />
           </div>
         </button>
 
-        {/* Vencem Hoje */}
+        {/* 3. Vencem Hoje */}
         <button
           type="button"
           onClick={() => onNavigate('sales', 'Hoje')}
-          className={`glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+          className={`bg-[#121215] border rounded-2xl p-3.5 sm:p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0 ${
             dueTodayCount > 0
-              ? 'border-amber-400/30 hover:border-amber-400/50 hover:bg-[#121418]'
-              : 'hover:border-white/[0.2] hover:bg-[#121418]'
+              ? 'border-amber-400/25 hover:border-amber-400/45 hover:bg-[#16161A]'
+              : 'border-white/[0.08] hover:border-white/[0.16] hover:bg-[#16161A]'
           }`}
         >
-          <div className="min-w-0">
-            <span className="text-[11px] font-medium text-zinc-400 block truncate">Vencem Hoje</span>
-            <strong className={`text-lg sm:text-xl font-bold tabular-figure block mt-0.5 ${dueTodayCount > 0 ? 'text-amber-300' : 'text-zinc-100'}`}>
-              {displayCount(dueTodayCount, 'parcela', 'parcelas')}
-            </strong>
-            <span className={`text-[11px] block truncate mt-0.5 tabular-figure ${dueTodayCount > 0 ? 'text-amber-300/90 font-medium' : 'text-zinc-500'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-400">Vencem Hoje</span>
+            {dueTodayCount > 0 && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+            )}
+          </div>
+          <div>
+            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <strong className="text-lg sm:text-xl font-semibold text-white tabular-nums tracking-tight leading-none">
+                {hideValues ? '••' : dueTodayCount}
+              </strong>
+              <span className="text-xs font-normal text-zinc-400">
+                {dueTodayCount === 1 ? 'parcela' : 'parcelas'}
+              </span>
+            </div>
+            <span
+              className={`text-[11px] block mt-1.5 tabular-nums leading-tight ${
+                dueTodayCount > 0 ? 'text-amber-300/90 font-medium' : 'text-zinc-500'
+              }`}
+            >
               {dueTodayCount > 0 ? displayMoney(dueTodayAmount) : 'Sem vencimentos'}
             </span>
           </div>
-          <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              dueTodayCount > 0
-                ? 'bg-amber-500/15 border border-amber-500/30 text-amber-300'
-                : 'bg-white/[0.04] border border-white/[0.08] text-zinc-400'
-            }`}
-          >
-            <Calendar size={17} />
-          </div>
         </button>
 
-        {/* Atrasados */}
+        {/* 4. Em Atraso */}
         <button
           type="button"
           onClick={() => onNavigate('sales', 'Atrasados')}
-          className={`glass-card p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+          className={`bg-[#121215] border rounded-2xl p-3.5 sm:p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0 ${
             overdueCount > 0
-              ? 'border-red-500/35 hover:border-red-500/55 hover:bg-[#121418]'
-              : 'hover:border-emerald-400/35 hover:bg-[#121418]'
+              ? 'border-red-500/30 hover:border-red-500/50 hover:bg-[#16161A]'
+              : 'border-white/[0.08] hover:border-white/[0.16] hover:bg-[#16161A]'
           }`}
         >
-          <div className="min-w-0">
-            <span className="text-[11px] font-medium text-zinc-400 block truncate">Em Atraso</span>
-            <strong className={`text-lg sm:text-xl font-bold tabular-figure block mt-0.5 ${overdueCount > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
-              {displayCount(overdueCount, 'parcela', 'parcelas')}
-            </strong>
-            <span className={`text-[11px] block truncate mt-0.5 tabular-figure ${overdueCount > 0 ? 'text-red-400/90 font-medium' : 'text-zinc-500'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-400">Em Atraso</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                overdueCount > 0 ? 'bg-red-400' : 'bg-emerald-400/80'
+              }`}
+              aria-hidden="true"
+            />
+          </div>
+          <div>
+            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <strong
+                className={`text-lg sm:text-xl font-semibold tabular-nums tracking-tight leading-none ${
+                  overdueCount > 0 ? 'text-red-400' : 'text-white'
+                }`}
+              >
+                {hideValues ? '••' : overdueCount}
+              </strong>
+              <span className="text-xs font-normal text-zinc-400">
+                {overdueCount === 1 ? 'parcela' : 'parcelas'}
+              </span>
+            </div>
+            <span
+              className={`text-[11px] block mt-1.5 tabular-nums leading-tight ${
+                overdueCount > 0 ? 'text-red-400/90 font-medium' : 'text-zinc-500'
+              }`}
+            >
               {overdueCount > 0 ? displayMoney(overdueAmount) : 'Nenhum atraso'}
             </span>
-          </div>
-          <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-              overdueCount > 0
-                ? 'bg-red-500/15 border border-red-500/30 text-red-400'
-                : 'bg-emerald-500/12 border border-emerald-500/25 text-emerald-400'
-            }`}
-          >
-            {overdueCount > 0 ? <AlertCircle size={17} /> : <ShieldCheck size={17} />}
           </div>
         </button>
       </div>

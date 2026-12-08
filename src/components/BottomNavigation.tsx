@@ -24,7 +24,7 @@ export function BottomNavigation({
   return (
     <nav
       aria-label="Navegação rápida"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-[#0E1014]/95 backdrop-blur-xl border-t border-[#23272F] px-2 pb-safe sm:hidden select-none"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-[#121215]/95 backdrop-blur-xl border-t border-white/[0.08] px-2 pb-safe sm:hidden select-none"
     >
       <div className="h-16 flex items-center justify-around relative">
         {items.map((item) => {

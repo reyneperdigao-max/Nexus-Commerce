@@ -27,7 +27,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
             <div className="min-w-0">
               <span className="text-sm font-semibold text-white block">Atalho na Tela Inicial (PWA)</span>
               <span className="text-xs text-zinc-400">
-                Use o menu do navegador para adicionar o ícone NC prateado à tela inicial.
+                Use o menu do navegador para adicionar o ícone oficial da Nexus Commerce à tela inicial.
               </span>
             </div>
           </div>

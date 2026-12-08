@@ -50,7 +50,7 @@ export function Sidebar({
   const renderContent = (isDrawer = false) => {
     const isCollapsed = collapsed && !isDrawer;
     return (
-      <div className="flex flex-col h-full bg-[#0E1014]/95 backdrop-blur-2xl border-r border-[#23272F] p-4 sm:p-5 overflow-hidden select-none">
+      <div className="flex flex-col h-full bg-[#121215]/95 backdrop-blur-2xl border-r border-white/[0.08] p-4 sm:p-5 overflow-hidden select-none">
         <div className="flex items-center justify-between mb-6 px-1 pt-0.5">
           <Logo showText={!isCollapsed} />
           {isDrawer && (
