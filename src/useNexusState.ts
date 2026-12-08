@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { type User, sendEmailVerification } from 'firebase/auth';
-import { Client, Product, Sale, SaleType, Installment, Settings, Closing, SignatureAudit } from './types';
+import { Client, Product, Sale, SaleType, CardDownPaymentMethod, Installment, Settings, Closing, SignatureAudit } from './types';
 import {
   db,
   auth,
@@ -223,6 +223,13 @@ function sanitizeSaleForFirestore(raw: any, id: string): Sale {
       ? Number(raw.cardInstallmentValue)
       : undefined,
     cardTotalCharged: Number.isFinite(Number(raw?.cardTotalCharged)) ? Number(raw.cardTotalCharged) : undefined,
+    cardDownPaymentMethod:
+      raw?.cardDownPaymentMethod === 'Pix' ||
+      raw?.cardDownPaymentMethod === 'Dinheiro' ||
+      raw?.cardDownPaymentMethod === 'Outro'
+        ? raw.cardDownPaymentMethod
+        : undefined,
+    cardFinancedAmount: Number.isFinite(Number(raw?.cardFinancedAmount)) ? Number(raw.cardFinancedAmount) : undefined,
     isSigned: typeof raw?.isSigned === 'boolean' ? raw.isSigned : undefined,
     signatureImage:
       typeof raw?.signatureImage === 'string' && raw.signatureImage.length <= 750000
@@ -1222,6 +1229,8 @@ export function useNexusState(user: User | null) {
     cardInstallments?: number;
     cardInstallmentValue?: number;
     cardTotalCharged?: number;
+    cardDownPaymentMethod?: CardDownPaymentMethod;
+    cardFinancedAmount?: number;
   }): Promise<Sale | null> => {
     if (!uid) return null;
     try {
@@ -1256,6 +1265,8 @@ export function useNexusState(user: User | null) {
       let cardInstallments: number | undefined = undefined;
       let cardInstallmentValue: number | undefined = undefined;
       let cardTotalCharged: number | undefined = undefined;
+      let cardDownPaymentMethod: CardDownPaymentMethod | undefined = undefined;
+      let cardFinancedAmount: number | undefined = undefined;
 
       if (resolvedSaleType === 'pix') {
         const paid = Math.max(0, Number(data.manualSalePrice) || product.sale || 0);
@@ -1269,15 +1280,27 @@ export function useNexusState(user: User | null) {
         deviceBasePrice = Number(
           Math.max(0, Number(data.deviceBasePrice ?? data.manualSalePrice) || product.sale || 0).toFixed(2)
         );
+        downPayment = Number(Math.max(0, Number(data.downPayment) || 0).toFixed(2));
+        const defaultFinanced = Math.max(0, Number((deviceBasePrice - downPayment).toFixed(2)));
+        const rawTotal = Number(data.cardTotalCharged ?? data.manualSalePrice);
         cardTotalCharged = Number(
-          Math.max(0, Number(data.cardTotalCharged ?? data.manualSalePrice) || deviceBasePrice).toFixed(2)
+          (Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : downPayment + defaultFinanced).toFixed(2)
         );
+        cardFinancedAmount =
+          data.cardFinancedAmount !== undefined && Number.isFinite(Number(data.cardFinancedAmount))
+            ? Number(Math.max(0, Number(data.cardFinancedAmount)).toFixed(2))
+            : Number(Math.max(0, cardTotalCharged - downPayment).toFixed(2));
         cardInstallmentValue =
-          Number(data.cardInstallmentValue) > 0
+          data.cardInstallmentValue !== undefined && Number.isFinite(Number(data.cardInstallmentValue)) && Number(data.cardInstallmentValue) >= 0
             ? Number(Number(data.cardInstallmentValue).toFixed(2))
-            : Number((cardTotalCharged / cardInstallments).toFixed(2));
+            : Number((cardFinancedAmount / cardInstallments).toFixed(2));
+        if (downPayment > 0) {
+          cardDownPaymentMethod =
+            data.cardDownPaymentMethod === 'Dinheiro' || data.cardDownPaymentMethod === 'Outro'
+              ? data.cardDownPaymentMethod
+              : 'Pix';
+        }
         finalTotal = cardTotalCharged;
-        downPayment = cardTotalCharged;
         installmentsCount = cardInstallments;
         installmentValue = cardInstallmentValue;
         status = 'Liquidada';
@@ -1346,6 +1369,8 @@ export function useNexusState(user: User | null) {
           cardInstallments,
           cardInstallmentValue,
           cardTotalCharged,
+          cardDownPaymentMethod,
+          cardFinancedAmount,
         },
         saleId
       );
@@ -1864,6 +1889,8 @@ export function useNexusState(user: User | null) {
       cardInstallments?: number;
       cardInstallmentValue?: number;
       cardTotalCharged?: number;
+      cardDownPaymentMethod?: CardDownPaymentMethod;
+      cardFinancedAmount?: number;
     },
     fallbackSale?: Partial<Sale>
   ): Promise<boolean> => {
@@ -1920,6 +1947,8 @@ export function useNexusState(user: User | null) {
     let cardInstallments: number | undefined = undefined;
     let cardInstallmentValue: number | undefined = undefined;
     let cardTotalCharged: number | undefined = undefined;
+    let cardDownPaymentMethod: CardDownPaymentMethod | undefined = undefined;
+    let cardFinancedAmount: number | undefined = undefined;
 
     if (resolvedSaleType === 'pix') {
       finalTotal = Number(Math.max(0, Number(data.manualSalePrice) || sale.total || 0).toFixed(2));
@@ -1932,15 +1961,27 @@ export function useNexusState(user: User | null) {
       deviceBasePrice = Number(
         Math.max(0, Number(data.deviceBasePrice ?? data.manualSalePrice) || sale.total || 0).toFixed(2)
       );
+      downPayment = Number(Math.max(0, Number(data.downPayment) || 0).toFixed(2));
+      const defaultFinanced = Math.max(0, Number((deviceBasePrice - downPayment).toFixed(2)));
+      const rawTotal = Number(data.cardTotalCharged ?? data.manualSalePrice);
       cardTotalCharged = Number(
-        Math.max(0, Number(data.cardTotalCharged ?? data.manualSalePrice) || deviceBasePrice).toFixed(2)
+        (Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : downPayment + defaultFinanced).toFixed(2)
       );
+      cardFinancedAmount =
+        data.cardFinancedAmount !== undefined && Number.isFinite(Number(data.cardFinancedAmount))
+          ? Number(Math.max(0, Number(data.cardFinancedAmount)).toFixed(2))
+          : Number(Math.max(0, cardTotalCharged - downPayment).toFixed(2));
       cardInstallmentValue =
-        Number(data.cardInstallmentValue) > 0
+        data.cardInstallmentValue !== undefined && Number.isFinite(Number(data.cardInstallmentValue)) && Number(data.cardInstallmentValue) >= 0
           ? Number(Number(data.cardInstallmentValue).toFixed(2))
-          : Number((cardTotalCharged / cardInstallments).toFixed(2));
+          : Number((cardFinancedAmount / cardInstallments).toFixed(2));
+      if (downPayment > 0) {
+        cardDownPaymentMethod =
+          data.cardDownPaymentMethod === 'Dinheiro' || data.cardDownPaymentMethod === 'Outro'
+            ? data.cardDownPaymentMethod
+            : 'Pix';
+      }
       finalTotal = cardTotalCharged;
-      downPayment = cardTotalCharged;
       installmentsCount = cardInstallments;
       installmentValue = cardInstallmentValue;
       nextStatus = 'Liquidada';
@@ -2021,6 +2062,8 @@ export function useNexusState(user: User | null) {
       cardInstallments,
       cardInstallmentValue,
       cardTotalCharged,
+      cardDownPaymentMethod,
+      cardFinancedAmount,
     };
 
     const fullUpdatedSale = sanitizeSaleForFirestore({ ...sale, ...updatedSaleFields }, cleanId);
@@ -2036,13 +2079,20 @@ export function useNexusState(user: User | null) {
       delete fullUpdatedSale.cardInstallments;
       delete fullUpdatedSale.cardInstallmentValue;
       delete fullUpdatedSale.cardTotalCharged;
+      delete fullUpdatedSale.cardDownPaymentMethod;
+      delete fullUpdatedSale.cardFinancedAmount;
     } else if (resolvedSaleType === 'pix') {
       delete fullUpdatedSale.deviceBasePrice;
       delete fullUpdatedSale.cardInstallments;
       delete fullUpdatedSale.cardInstallmentValue;
       delete fullUpdatedSale.cardTotalCharged;
+      delete fullUpdatedSale.cardDownPaymentMethod;
+      delete fullUpdatedSale.cardFinancedAmount;
     } else if (resolvedSaleType === 'credit_card') {
       delete fullUpdatedSale.paymentConfirmed;
+      if (downPayment <= 0) {
+        delete fullUpdatedSale.cardDownPaymentMethod;
+      }
     }
 
     setSales((prev) => {

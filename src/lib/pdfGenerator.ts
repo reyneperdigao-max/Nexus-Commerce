@@ -43,8 +43,22 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   const dateFormatted = formatLocalDateBR(sale.date || sale.createdAt || new Date());
   const cleanId = (sale.id || '').substring(0, 8).toUpperCase();
   const isPix = sale.saleType === 'pix';
-  const cardCount = sale.cardInstallments || 1;
-  const cardInstVal = sale.cardInstallmentValue || (sale.total / Math.max(1, cardCount));
+  const cardCount = sale.cardInstallments || sale.installmentsCount || 1;
+  const cardDown = Math.max(0, Number(sale.downPayment) || 0);
+  const hasCardDownPayment =
+    sale.saleType === 'credit_card' &&
+    cardDown > 0 &&
+    (sale.cardFinancedAmount !== undefined || cardDown < sale.total);
+  const cardFinancedAmount = hasCardDownPayment
+    ? sale.cardFinancedAmount !== undefined
+      ? Math.max(0, Number(sale.cardFinancedAmount))
+      : Math.max(0, Number((sale.total - cardDown).toFixed(2)))
+    : sale.total;
+  const cardInstVal =
+    sale.cardInstallmentValue !== undefined
+      ? Number(sale.cardInstallmentValue)
+      : cardFinancedAmount / Math.max(1, cardCount);
+  const cardDownMethod = sale.cardDownPaymentMethod || 'Pix';
   const deviceBasePrice = sale.deviceBasePrice ?? sale.total;
   const warrantyLabel = (sale.warrantyText || '90 dias').trim() || '90 dias';
   const contractRg = (sale.clientRg || '').trim();
@@ -133,7 +147,8 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   const prodLines = doc.splitTextToSize(productRaw, prodMaxWidth) as string[];
   const extraProdHeight = Math.max(0, prodLines.length - 1) * 4;
 
-  const boxHeight = 64 + extraAddrHeight + extraProdHeight;
+  const extraCardDownHeight = hasCardDownPayment ? 7.8 : 0;
+  const boxHeight = 64 + extraAddrHeight + extraProdHeight + extraCardDownHeight;
 
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
@@ -223,7 +238,11 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   doc.text('Forma Pagto:', left + 106, y);
   doc.setTextColor(15, 23, 42);
   doc.text(
-    isPix ? 'Pix / À Vista (Confirmado)' : `Cartão ${cardCount}x de ${money(cardInstVal)}`,
+    isPix
+      ? 'Pix / À Vista (Confirmado)'
+      : hasCardDownPayment
+        ? `Entrada (${cardDownMethod}) + Cartão (${cardCount}x)`
+        : `Cartão ${cardCount}x de ${money(cardInstVal)}`,
     left + 128,
     y
   );
@@ -243,6 +262,30 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
     doc.text('Situação:', left + 106, y);
     doc.setTextColor(21, 128, 61);
     doc.text('Quitado à Vista', left + 128, y);
+  } else if (hasCardDownPayment) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text('Valor Aparelho:', left + 4, y);
+    doc.setTextColor(15, 23, 42);
+    doc.text(money(deviceBasePrice), left + 30, y);
+
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Entrada (${cardDownMethod}):`, left + 106, y);
+    doc.setTextColor(21, 128, 61);
+    doc.text(money(cardDown), left + 134, y);
+
+    y += 7.8;
+    doc.setTextColor(100, 116, 139);
+    doc.text('Parc. Cartão:', left + 4, y);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${money(cardFinancedAmount)} (${cardCount}x de ${money(cardInstVal)})`, left + 30, y);
+
+    doc.setTextColor(100, 116, 139);
+    doc.text('Valor Total:', left + 106, y);
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(money(sale.total), left + 128, y);
+    doc.setFontSize(9.2);
   } else {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(100, 116, 139);
@@ -260,10 +303,20 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
 
   // 3. Declaração de Quitação e Garantia (sem cláusulas contratuais)
   y = boxTop + boxHeight + 10;
+  const receiptBody = isPix
+    ? `Confirmamos o recebimento integral do valor de ${money(sale.total)} via Pix / À Vista referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`
+    : hasCardDownPayment
+      ? `Confirmamos a operação comercial referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, no valor de ${money(deviceBasePrice)}, com entrada de ${money(cardDown)} via ${cardDownMethod} e saldo parcelado no Cartão de Crédito de ${money(cardFinancedAmount)} em ${cardCount}x de ${money(cardInstVal)} (valor total de ${money(sale.total)}), entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`
+      : `Confirmamos a operação comercial via Cartão de Crédito em ${cardCount}x de ${money(cardInstVal)} (total cobrado de ${money(sale.total)}) referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  const receiptLines = doc.splitTextToSize(receiptBody, width - 10) as string[];
+  const declBoxHeight = Math.max(30, 18 + receiptLines.length * 4);
+
   doc.setFillColor(244, 244, 245);
   doc.setDrawColor(212, 212, 216);
   doc.setLineWidth(0.35);
-  doc.roundedRect(left, y, width, 30, 3, 3, 'FD');
+  doc.roundedRect(left, y, width, declBoxHeight, 3, 3, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
@@ -273,10 +326,6 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
-  const receiptBody = isPix
-    ? `Confirmamos o recebimento integral do valor de ${money(sale.total)} via Pix / À Vista referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`
-    : `Confirmamos a operação comercial via Cartão de Crédito em ${cardCount}x de ${money(cardInstVal)} (total cobrado de ${money(sale.total)}) referente à venda do aparelho ${productRaw}${contractImei ? ` (IMEI/Série: ${contractImei})` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de ${warrantyLabel}.`;
-  const receiptLines = doc.splitTextToSize(receiptBody, width - 10);
   doc.text(receiptLines, left + 5, y + 13.5);
 
   // 4. Assinaturas
@@ -1325,8 +1374,22 @@ export function buildSaleReceiptHTML(sale: Sale, settings: Settings): string {
   const dateFormatted = formatLocalDateBR(sale.date || sale.createdAt || new Date());
   const cleanId = (sale.id || '').substring(0, 8).toUpperCase();
   const isPix = sale.saleType === 'pix';
-  const cardCount = sale.cardInstallments || 1;
-  const cardInstVal = sale.cardInstallmentValue || (sale.total / Math.max(1, cardCount));
+  const cardCount = sale.cardInstallments || sale.installmentsCount || 1;
+  const cardDown = Math.max(0, Number(sale.downPayment) || 0);
+  const hasCardDownPayment =
+    sale.saleType === 'credit_card' &&
+    cardDown > 0 &&
+    (sale.cardFinancedAmount !== undefined || cardDown < sale.total);
+  const cardFinancedAmount = hasCardDownPayment
+    ? sale.cardFinancedAmount !== undefined
+      ? Math.max(0, Number(sale.cardFinancedAmount))
+      : Math.max(0, Number((sale.total - cardDown).toFixed(2)))
+    : sale.total;
+  const cardInstVal =
+    sale.cardInstallmentValue !== undefined
+      ? Number(sale.cardInstallmentValue)
+      : cardFinancedAmount / Math.max(1, cardCount);
+  const cardDownMethod = sale.cardDownPaymentMethod || 'Pix';
   const deviceBasePrice = sale.deviceBasePrice ?? sale.total;
   const warrantyLabel = (sale.warrantyText || '90 dias').trim() || '90 dias';
   const contractImei = (sale.productImei || '').trim();
@@ -1408,20 +1471,41 @@ export function buildSaleReceiptHTML(sale: Sale, settings: Settings): string {
               <td style="padding: 3px 0; color: #64748b;"><strong>Garantia:</strong></td>
               <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${warrantyLabel}</td>
               <td style="padding: 3px 0; color: #64748b;"><strong>Forma Pagto:</strong></td>
-              <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${isPix ? 'Pix / À Vista (Confirmado)' : `Cartão de Crédito (${cardCount}x de ${money(cardInstVal)})`}</td>
+              <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${
+                isPix
+                  ? 'Pix / À Vista (Confirmado)'
+                  : hasCardDownPayment
+                    ? `Entrada (${cardDownMethod}) + Cartão (${cardCount}x)`
+                    : `Cartão de Crédito (${cardCount}x de ${money(cardInstVal)})`
+              }</td>
             </tr>
-            <tr>
-              ${isPix
-                ? `<td style="padding: 3px 0; color: #64748b;"><strong>Valor Pago:</strong></td>
+            ${isPix
+              ? `<tr>
+                   <td style="padding: 3px 0; color: #64748b;"><strong>Valor Pago:</strong></td>
                    <td style="padding: 3px 0; color: #15803d; font-weight: 800; font-size: 12px;">${money(sale.total)}</td>
                    <td style="padding: 3px 0; color: #64748b;"><strong>Situação:</strong></td>
-                   <td style="padding: 3px 0; color: #15803d; font-weight: 700;">Quitado à Vista</td>`
-                : `<td style="padding: 3px 0; color: #64748b;"><strong>Valor Aparelho:</strong></td>
-                   <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${money(deviceBasePrice)}</td>
-                   <td style="padding: 3px 0; color: #64748b;"><strong>Total Cobrado:</strong></td>
-                   <td style="padding: 3px 0; color: #0f172a; font-weight: 800; font-size: 12px;">${money(sale.total)}</td>`
-              }
-            </tr>
+                   <td style="padding: 3px 0; color: #15803d; font-weight: 700;">Quitado à Vista</td>
+                 </tr>`
+              : hasCardDownPayment
+                ? `<tr>
+                     <td style="padding: 3px 0; color: #64748b;"><strong>Valor Aparelho:</strong></td>
+                     <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${money(deviceBasePrice)}</td>
+                     <td style="padding: 3px 0; color: #64748b;"><strong>Entrada (${cardDownMethod}):</strong></td>
+                     <td style="padding: 3px 0; color: #15803d; font-weight: 700;">${money(cardDown)}</td>
+                   </tr>
+                   <tr>
+                     <td style="padding: 3px 0; color: #64748b;"><strong>Parc. Cartão:</strong></td>
+                     <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${money(cardFinancedAmount)} (${cardCount}x de ${money(cardInstVal)})</td>
+                     <td style="padding: 3px 0; color: #64748b;"><strong>Valor Total:</strong></td>
+                     <td style="padding: 3px 0; color: #0f172a; font-weight: 800; font-size: 12px;">${money(sale.total)}</td>
+                   </tr>`
+                : `<tr>
+                     <td style="padding: 3px 0; color: #64748b;"><strong>Valor Aparelho:</strong></td>
+                     <td style="padding: 3px 0; color: #0f172a; font-weight: 700;">${money(deviceBasePrice)}</td>
+                     <td style="padding: 3px 0; color: #64748b;"><strong>Total Cobrado:</strong></td>
+                     <td style="padding: 3px 0; color: #0f172a; font-weight: 800; font-size: 12px;">${money(sale.total)}</td>
+                   </tr>`
+            }
           </table>
         </div>
 
@@ -1432,7 +1516,9 @@ export function buildSaleReceiptHTML(sale: Sale, settings: Settings): string {
           <p style="margin: 0; text-align: justify;">
             ${isPix
               ? `Confirmamos o recebimento integral do valor de <strong>${money(sale.total)}</strong> via <strong>Pix / À Vista</strong> referente à venda do aparelho <strong>${productUpper}</strong>${contractImei ? ` (IMEI/Série: <strong>${contractImei}</strong>)` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de <strong>${warrantyLabel}</strong>.`
-              : `Confirmamos a operação comercial via <strong>Cartão de Crédito</strong> em <strong>${cardCount}x de ${money(cardInstVal)}</strong> (total cobrado de <strong>${money(sale.total)}</strong>) referente à venda do aparelho <strong>${productUpper}</strong>${contractImei ? ` (IMEI/Série: <strong>${contractImei}</strong>)` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de <strong>${warrantyLabel}</strong>.`
+              : hasCardDownPayment
+                ? `Confirmamos a operação comercial referente à venda do aparelho <strong>${productUpper}</strong>${contractImei ? ` (IMEI/Série: <strong>${contractImei}</strong>)` : ''}, no valor de <strong>${money(deviceBasePrice)}</strong>, com entrada de <strong>${money(cardDown)}</strong> via <strong>${cardDownMethod}</strong> e saldo parcelado no <strong>Cartão de Crédito</strong> de <strong>${money(cardFinancedAmount)}</strong> em <strong>${cardCount}x de ${money(cardInstVal)}</strong> (valor total de <strong>${money(sale.total)}</strong>), entregue ao comprador em plenas condições de funcionamento, com garantia de <strong>${warrantyLabel}</strong>.`
+                : `Confirmamos a operação comercial via <strong>Cartão de Crédito</strong> em <strong>${cardCount}x de ${money(cardInstVal)}</strong> (total cobrado de <strong>${money(sale.total)}</strong>) referente à venda do aparelho <strong>${productUpper}</strong>${contractImei ? ` (IMEI/Série: <strong>${contractImei}</strong>)` : ''}, entregue ao comprador em plenas condições de funcionamento, com garantia de <strong>${warrantyLabel}</strong>.`
             }
           </p>
         </div>

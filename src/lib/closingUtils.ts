@@ -130,6 +130,13 @@ function getSalePaymentCapitalRatio(sale: Sale | undefined, saleInstallments: In
   };
 }
 
+function getSaleUpfrontCashflow(sale: Sale): number {
+  if (sale.saleType === 'pix' || sale.saleType === 'credit_card') {
+    return Math.max(0, Number(sale.total) || Number(sale.downPayment) || 0);
+  }
+  return Math.max(0, Number(sale.downPayment) || 0);
+}
+
 function computeCapitalRecoveryForCashflows(
   downPaymentSales: Sale[],
   paidInstallments: Installment[],
@@ -139,7 +146,7 @@ function computeCapitalRecoveryForCashflows(
   let capitalRecovery = 0;
 
   downPaymentSales.forEach((sale) => {
-    const dp = Math.max(0, Number(sale.downPayment) || 0);
+    const dp = getSaleUpfrontCashflow(sale);
     if (dp <= 0) return;
     const sInsts = installmentsBySaleId.get(sale.id) || [];
     const ratios = getSalePaymentCapitalRatio(sale, sInsts);
@@ -195,7 +202,7 @@ export function computeOpenCycleMetrics(
   );
 
   const entriesTotal = Number(
-    cycleSales.reduce((acc, s) => acc + Math.max(0, Number(s.downPayment) || 0), 0).toFixed(2)
+    cycleSales.reduce((acc, s) => acc + getSaleUpfrontCashflow(s), 0).toFixed(2)
   );
 
   const cyclePaidInstallments = validInstallments.filter(
@@ -339,7 +346,7 @@ export function resolveClosingSummary(
     const entriesTotal =
       closing.entriesTotal !== undefined
         ? Number(closing.entriesTotal) || 0
-        : Number(cycleSales.reduce((acc, s) => acc + Math.max(0, Number(s.downPayment) || 0), 0).toFixed(2));
+        : Number(cycleSales.reduce((acc, s) => acc + getSaleUpfrontCashflow(s), 0).toFixed(2));
     const installmentsTotal =
       closing.installmentsTotal !== undefined
         ? Number(closing.installmentsTotal) || 0
@@ -380,7 +387,7 @@ export function resolveClosingSummary(
   const averageTicket = salesCount > 0 ? Number((salesVolume / salesCount).toFixed(2)) : 0;
 
   const entriesTotal = Number(
-    cycleSales.reduce((acc, s) => acc + Math.max(0, Number(s.downPayment) || 0), 0).toFixed(2)
+    cycleSales.reduce((acc, s) => acc + getSaleUpfrontCashflow(s), 0).toFixed(2)
   );
   const installmentsTotal = Number(
     cyclePaidInstallments.reduce((acc, i) => acc + Math.max(0, Number(i.value) || 0), 0).toFixed(2)

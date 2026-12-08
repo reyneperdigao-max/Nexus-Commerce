@@ -120,6 +120,7 @@ service cloud.firestore {
           'installmentValue', 'date', 'status', 'createdAt', 'isInterestOnly',
           'interestRate', 'costPrice', 'sellerName', 'paymentConfirmed', 'warrantyText',
           'deviceBasePrice', 'cardInstallments', 'cardInstallmentValue', 'cardTotalCharged',
+          'cardDownPaymentMethod', 'cardFinancedAmount',
           'isSigned', 'signatureImage',
           'signedAt', 'signerIp', 'signerUserAgent', 'signatureHash', 'signature'
         ])
@@ -152,6 +153,8 @@ service cloud.firestore {
         && optNum(data, 'cardInstallments')
         && optNum(data, 'cardInstallmentValue')
         && optNum(data, 'cardTotalCharged')
+        && (!('cardDownPaymentMethod' in data) || (data.cardDownPaymentMethod is string && data.cardDownPaymentMethod.size() <= 32 && data.cardDownPaymentMethod in ['Pix', 'Dinheiro', 'Outro']))
+        && optNum(data, 'cardFinancedAmount')
         && optBool(data, 'isSigned')
         && optStr(data, 'signatureImage', 900000)
         && optStr(data, 'signedAt', 64)

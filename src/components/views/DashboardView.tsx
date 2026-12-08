@@ -179,7 +179,13 @@ export function DashboardView({
                           {sale.saleType === 'pix'
                             ? 'Pix / À Vista'
                             : sale.saleType === 'credit_card'
-                              ? `${sale.cardInstallments || sale.installmentsCount || 1}x de ${
+                              ? `${
+                                  Number(sale.downPayment) > 0 &&
+                                  (sale.cardFinancedAmount !== undefined || Number(sale.downPayment) < sale.total) &&
+                                  !hideDashboardValues
+                                    ? `Entrada ${money(sale.downPayment)} + `
+                                    : ''
+                                }${sale.cardInstallments || sale.installmentsCount || 1}x de ${
                                   hideDashboardValues
                                     ? 'R$ •••'
                                     : money(sale.cardInstallmentValue || sale.installmentValue || sale.total)

@@ -137,6 +137,7 @@ export function TransactionsView({
               <option value="Cartão de Débito">Cartão de Débito</option>
               <option value="Dinheiro">Dinheiro</option>
               <option value="Transferência">Transferência</option>
+              <option value="Outro">Outro</option>
             </select>
           </div>
         </div>

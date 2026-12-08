@@ -503,10 +503,22 @@ export function AppModals(props: AppModalsProps) {
           const isSaleReceipt =
             activeContractSale.saleType === 'pix' || activeContractSale.saleType === 'credit_card';
           const isPixSale = activeContractSale.saleType === 'pix';
-          const cardCount = activeContractSale.cardInstallments || 1;
+          const cardCount = activeContractSale.cardInstallments || activeContractSale.installmentsCount || 1;
+          const cardDown = Math.max(0, Number(activeContractSale.downPayment) || 0);
+          const hasCardDownPayment =
+            activeContractSale.saleType === 'credit_card' &&
+            cardDown > 0 &&
+            (activeContractSale.cardFinancedAmount !== undefined || cardDown < activeContractSale.total);
+          const cardFinancedAmount = hasCardDownPayment
+            ? activeContractSale.cardFinancedAmount !== undefined
+              ? Math.max(0, Number(activeContractSale.cardFinancedAmount))
+              : Math.max(0, Number((activeContractSale.total - cardDown).toFixed(2)))
+            : activeContractSale.total;
           const cardInstVal =
-            activeContractSale.cardInstallmentValue ||
-            activeContractSale.total / Math.max(1, cardCount);
+            activeContractSale.cardInstallmentValue !== undefined
+              ? Number(activeContractSale.cardInstallmentValue)
+              : cardFinancedAmount / Math.max(1, cardCount);
+          const cardDownMethod = activeContractSale.cardDownPaymentMethod || 'Pix';
           const deviceBasePrice = activeContractSale.deviceBasePrice ?? activeContractSale.total;
           const warrantyLabel = (activeContractSale.warrantyText || '90 dias').trim() || '90 dias';
           const isContractSigned = !!(activeContractSale.isSigned || activeContractSale.signature?.signed);
@@ -824,7 +836,9 @@ export function AppModals(props: AppModalsProps) {
                                   <strong className="text-slate-900">
                                     {isPixSale
                                       ? 'Pix / À Vista (Confirmado)'
-                                      : `Cartão de Crédito • ${cardCount}x de ${money(cardInstVal)}`}
+                                      : hasCardDownPayment
+                                        ? `Entrada (${cardDownMethod}) + Cartão (${cardCount}x)`
+                                        : `Cartão de Crédito • ${cardCount}x de ${money(cardInstVal)}`}
                                   </strong>
                                 </div>
                                 {isPixSale ? (
@@ -842,6 +856,41 @@ export function AppModals(props: AppModalsProps) {
                                         Situação do Pagamento
                                       </span>
                                       <strong className="text-emerald-700 font-bold">Quitado à Vista</strong>
+                                    </div>
+                                  </>
+                                ) : hasCardDownPayment ? (
+                                  <>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Valor do Aparelho
+                                      </span>
+                                      <strong className="text-slate-900 font-bold">
+                                        {money(deviceBasePrice)}
+                                      </strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Entrada ({cardDownMethod})
+                                      </span>
+                                      <strong className="text-emerald-700 font-bold">
+                                        {money(cardDown)}
+                                      </strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Valor Parcelado no Cartão
+                                      </span>
+                                      <strong className="text-slate-900 font-bold">
+                                        {money(cardFinancedAmount)} ({cardCount}x de {money(cardInstVal)})
+                                      </strong>
+                                    </div>
+                                    <div>
+                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                        Valor Total
+                                      </span>
+                                      <strong className="text-xs font-black text-slate-900">
+                                        {money(activeContractSale.total)}
+                                      </strong>
                                     </div>
                                   </>
                                 ) : (
@@ -1028,6 +1077,29 @@ export function AppModals(props: AppModalsProps) {
                                   , entregue ao comprador em plenas condições de funcionamento, com garantia de{' '}
                                   <strong>{warrantyLabel}</strong>.
                                 </>
+                              ) : hasCardDownPayment ? (
+                                <>
+                                  Confirmamos a operação comercial referente à venda do aparelho{' '}
+                                  <strong>
+                                    {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
+                                  </strong>
+                                  {resolvedContractImei ? (
+                                    <>
+                                      {' '}
+                                      (IMEI/Série: <strong>{resolvedContractImei}</strong>)
+                                    </>
+                                  ) : null}
+                                  , no valor de <strong>{money(deviceBasePrice)}</strong>, com entrada de{' '}
+                                  <strong>{money(cardDown)}</strong> via <strong>{cardDownMethod}</strong> e saldo
+                                  parcelado no <strong>Cartão de Crédito</strong> de{' '}
+                                  <strong>{money(cardFinancedAmount)}</strong> em{' '}
+                                  <strong>
+                                    {cardCount}x de {money(cardInstVal)}
+                                  </strong>{' '}
+                                  (valor total de <strong>{money(activeContractSale.total)}</strong>), entregue ao
+                                  comprador em plenas condições de funcionamento, com garantia de{' '}
+                                  <strong>{warrantyLabel}</strong>.
+                                </>
                               ) : (
                                 <>
                                   Confirmamos a operação comercial via <strong>Cartão de Crédito</strong> em{' '}
@@ -1129,7 +1201,7 @@ export function AppModals(props: AppModalsProps) {
             (s) =>
               s.id === selectedInstallmentForReceipt.saleId ||
               (selectedInstallmentForReceipt?.id &&
-                selectedInstallmentForReceipt.id.replace('entrada-', '') === s.id)
+                selectedInstallmentForReceipt.id.replace(/^(entrada|cartao)-/, '') === s.id)
           );
           const transactionDate =
             selectedInstallmentForReceipt.paidAt || selectedInstallmentForReceipt.date || new Date().toISOString();

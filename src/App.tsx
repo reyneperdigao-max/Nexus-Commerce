@@ -269,24 +269,71 @@ export default function App() {
     const list: any[] = [];
 
     sales.forEach((sale) => {
-      if (sale.downPayment > 0) {
-        const txMethod =
-          sale.saleType === 'credit_card' ? 'Cartão de Crédito' : 'Pix';
+      if (sale.saleType === 'credit_card') {
+        const cardCount = sale.cardInstallments || sale.installmentsCount || 1;
+        const rawDown = Math.max(0, Number(sale.downPayment) || 0);
+        const rawTotal = Math.max(0, Number(sale.total) || 0);
+        const hasSplitDownPayment =
+          rawDown > 0 && (sale.cardFinancedAmount !== undefined || rawDown < rawTotal);
+
+        if (hasSplitDownPayment) {
+          list.push({
+            id: `entrada-${sale.id}`,
+            saleId: sale.id,
+            type: 'entrada',
+            client: sale.client,
+            clientPhone: sale.clientPhone,
+            productName: sale.productName,
+            value: rawDown,
+            date: sale.createdAt || sale.date || new Date().toISOString(),
+            paymentMethod: sale.cardDownPaymentMethod || 'Pix',
+            label: `Entrada (${sale.cardDownPaymentMethod || 'Pix'} • Cartão)`,
+          });
+          const cardFinanced =
+            sale.cardFinancedAmount !== undefined
+              ? Math.max(0, Number(sale.cardFinancedAmount))
+              : Math.max(0, Number((rawTotal - rawDown).toFixed(2)));
+          if (cardFinanced > 0) {
+            list.push({
+              id: `cartao-${sale.id}`,
+              saleId: sale.id,
+              type: 'entrada',
+              client: sale.client,
+              clientPhone: sale.clientPhone,
+              productName: sale.productName,
+              value: cardFinanced,
+              date: sale.createdAt || sale.date || new Date().toISOString(),
+              paymentMethod: 'Cartão de Crédito',
+              label: `Cartão de Crédito (${cardCount}x)`,
+            });
+          }
+        } else if (rawTotal > 0 || rawDown > 0) {
+          list.push({
+            id: `cartao-${sale.id}`,
+            saleId: sale.id,
+            type: 'entrada',
+            client: sale.client,
+            clientPhone: sale.clientPhone,
+            productName: sale.productName,
+            value: rawTotal > 0 ? rawTotal : rawDown,
+            date: sale.createdAt || sale.date || new Date().toISOString(),
+            paymentMethod: 'Cartão de Crédito',
+            label: `Cartão de Crédito (${cardCount}x)`,
+          });
+        }
+      } else if (sale.downPayment > 0) {
         const txLabel =
-          sale.saleType === 'pix'
-            ? 'Venda Pix / À Vista'
-            : sale.saleType === 'credit_card'
-              ? `Cartão de Crédito (${sale.cardInstallments || sale.installmentsCount || 1}x)`
-              : 'Valor de Entrada';
+          sale.saleType === 'pix' ? 'Venda Pix / À Vista' : 'Valor de Entrada';
         list.push({
           id: `entrada-${sale.id}`,
+          saleId: sale.id,
           type: 'entrada',
           client: sale.client,
           clientPhone: sale.clientPhone,
           productName: sale.productName,
           value: sale.downPayment,
           date: sale.createdAt || sale.date || new Date().toISOString(),
-          paymentMethod: txMethod,
+          paymentMethod: 'Pix',
           label: txLabel,
         });
       }
@@ -904,14 +951,29 @@ export default function App() {
 
     if (isReceipt) {
       const warranty = (targetSale.warrantyText || '90 dias').trim();
-      const paymentDesc =
+      const cardCount = targetSale.cardInstallments || targetSale.installmentsCount || 1;
+      const cardDown = Math.max(0, Number(targetSale.downPayment) || 0);
+      const hasCardDown =
+        targetSale.saleType === 'credit_card' &&
+        cardDown > 0 &&
+        (targetSale.cardFinancedAmount !== undefined || cardDown < targetSale.total);
+      const cardFinanced = hasCardDown
+        ? targetSale.cardFinancedAmount !== undefined
+          ? Math.max(0, Number(targetSale.cardFinancedAmount))
+          : Math.max(0, Number((targetSale.total - cardDown).toFixed(2)))
+        : targetSale.total;
+      const cardInstVal =
+        targetSale.cardInstallmentValue !== undefined
+          ? Number(targetSale.cardInstallmentValue)
+          : cardFinanced / Math.max(1, cardCount);
+      const cardDownMethod = targetSale.cardDownPaymentMethod || 'Pix';
+
+      const paymentBlock =
         targetSale.saleType === 'pix'
-          ? 'Pix / À Vista (Pagamento confirmado)'
-          : `Cartão de Crédito • ${targetSale.cardInstallments || targetSale.installmentsCount || 1}x de ${money(targetSale.cardInstallmentValue || targetSale.installmentValue || targetSale.total)}`;
-      const baseDeviceLine =
-        targetSale.saleType === 'credit_card' && targetSale.deviceBasePrice
-          ? `\n• Valor do Aparelho: ${money(targetSale.deviceBasePrice)}`
-          : '';
+          ? `• Forma de Pagamento: Pix / À Vista (Pagamento confirmado)\n• Valor Total Pago: ${money(targetSale.total)}`
+          : hasCardDown
+            ? `• Valor do Aparelho: ${money(targetSale.deviceBasePrice ?? targetSale.total)}\n• Entrada (${cardDownMethod}): ${money(cardDown)}\n• Valor Parcelado no Cartão: ${money(cardFinanced)} (${cardCount}x de ${money(cardInstVal)})\n• Valor Total: ${money(targetSale.total)}`
+            : `${targetSale.deviceBasePrice ? `• Valor do Aparelho: ${money(targetSale.deviceBasePrice)}\n` : ''}• Forma de Pagamento: Cartão de Crédito • ${cardCount}x de ${money(cardInstVal)}\n• Valor Total Cobrado: ${money(targetSale.total)}`;
 
       const receiptText = `🧾 RECIBO DE VENDA (Nº RV-${cleanId})
 Emissão: ${dateFormatted} • ${company}
@@ -924,9 +986,8 @@ Emissão: ${dateFormatted} • ${company}
 • CPF/Doc: ${targetSale.clientCpf || 'Registrado em Sistema'}${contractRg ? `\n• RG: ${contractRg}` : ''}
 • Telefone: ${targetSale.clientPhone || 'N/A'}${targetSale.clientAddress ? `\n• Endereço: ${targetSale.clientAddress}` : ''}
 • Produto/Aparelho: ${(targetSale.productName || 'Produto Registrado').toUpperCase()}${contractImei ? `\n• IMEI / Série: ${contractImei}` : ''}
-• Garantia: ${warranty}${baseDeviceLine}
-• Forma de Pagamento: ${paymentDesc}
-• Valor Total Pago: ${money(targetSale.total)}
+• Garantia: ${warranty}
+${paymentBlock}
 
 Autenticação: ${targetSale.id.toUpperCase()}`;
 

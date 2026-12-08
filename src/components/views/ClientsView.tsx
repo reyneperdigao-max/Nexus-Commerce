@@ -501,7 +501,12 @@ export function ClientsView({
                   sale.saleType === 'pix'
                     ? 'Pix / À Vista'
                     : sale.saleType === 'credit_card'
-                      ? `${sale.cardInstallments || sale.installmentsCount || 1}x de ${money(sale.cardInstallmentValue || sale.installmentValue || sale.total)} no cartão`
+                      ? `${
+                          Number(sale.downPayment) > 0 &&
+                          (sale.cardFinancedAmount !== undefined || Number(sale.downPayment) < sale.total)
+                            ? `Entrada ${money(sale.downPayment)} + `
+                            : ''
+                        }${sale.cardInstallments || sale.installmentsCount || 1}x de ${money(sale.cardInstallmentValue || sale.installmentValue || sale.total)} no cartão`
                       : `${paidCount}/${sale.installmentsCount} parcelas`;
 
                 return (
@@ -622,7 +627,12 @@ export function ClientsView({
                               {sale.saleType === 'pix'
                                 ? 'Pago via Pix / À Vista'
                                 : sale.saleType === 'credit_card'
-                                  ? `Cartão ${sale.cardInstallments || sale.installmentsCount || 1}x de ${money(sale.cardInstallmentValue || sale.installmentValue || sale.total)}`
+                                  ? `${
+                                      Number(sale.downPayment) > 0 &&
+                                      (sale.cardFinancedAmount !== undefined || Number(sale.downPayment) < sale.total)
+                                        ? `Entrada ${money(sale.downPayment)} (${sale.cardDownPaymentMethod || 'Pix'}) + `
+                                        : ''
+                                    }Cartão ${sale.cardInstallments || sale.installmentsCount || 1}x de ${money(sale.cardInstallmentValue || sale.installmentValue || sale.total)}`
                                   : `${sale.installmentsCount}x de ${money(sale.installmentValue)}${sale.isInterestOnly ? ` (${sale.interestRate}% juros)` : ''}`}
                             </span>
                           </div>

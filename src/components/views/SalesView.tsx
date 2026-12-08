@@ -24,7 +24,7 @@ import {
   Receipt,
   User,
 } from 'lucide-react';
-import { Client, Installment, Product, Sale, SaleType, Settings } from '../../types';
+import { Client, Installment, Product, Sale, SaleType, CardDownPaymentMethod, Settings } from '../../types';
 import { formatLocalDateBR, getLocalDateString, getFutureLocalDateString, parseDateToMidnight } from '../../lib/dateUtils';
 import { getSystemSellerName } from '../../lib/pdfGenerator';
 
@@ -160,6 +160,8 @@ export function SalesView({
 
   // Cartão de Crédito state
   const [cardDevicePrice, setCardDevicePrice] = useState<string>('');
+  const [cardDownPayment, setCardDownPayment] = useState<string>('0.00');
+  const [cardDownPaymentMethod, setCardDownPaymentMethod] = useState<CardDownPaymentMethod>('Pix');
   const [cardInstallmentsCount, setCardInstallmentsCount] = useState<number>(1);
   const [cardInstallmentVal, setCardInstallmentVal] = useState<string>('');
   const [cardTotalVal, setCardTotalVal] = useState<string>('');
@@ -197,15 +199,32 @@ export function SalesView({
         const n = Math.min(18, Math.max(1, Number(saleToEdit.cardInstallments || saleToEdit.installmentsCount) || 1));
         const base = Number(saleToEdit.deviceBasePrice || saleToEdit.total) || 0;
         const tot = Number(saleToEdit.cardTotalCharged || saleToEdit.total) || 0;
-        const pmt = Number(saleToEdit.cardInstallmentValue || (tot > 0 ? tot / n : 0));
+        const hasSplitDown =
+          saleToEdit.cardFinancedAmount !== undefined ||
+          (Number(saleToEdit.downPayment) > 0 && Number(saleToEdit.downPayment) < tot);
+        const actualDown = hasSplitDown ? Math.max(0, Number(saleToEdit.downPayment) || 0) : 0;
+        const financed =
+          saleToEdit.cardFinancedAmount !== undefined
+            ? Math.max(0, Number(saleToEdit.cardFinancedAmount))
+            : Math.max(0, tot - actualDown);
+        const pmt =
+          saleToEdit.cardInstallmentValue !== undefined
+            ? Number(saleToEdit.cardInstallmentValue)
+            : financed > 0
+              ? financed / n
+              : 0;
         setCardInstallmentsCount(n);
         setCardDevicePrice(base > 0 ? String(base) : '');
+        setCardDownPayment(actualDown > 0 ? actualDown.toFixed(2) : '0.00');
+        setCardDownPaymentMethod(saleToEdit.cardDownPaymentMethod || 'Pix');
         setCardTotalVal(tot > 0 ? String(tot) : '');
-        setCardInstallmentVal(pmt > 0 ? pmt.toFixed(2) : '');
+        setCardInstallmentVal(Number.isFinite(pmt) ? pmt.toFixed(2) : '0.00');
       } else {
         const tot = Number(saleToEdit.total) || 0;
         setCardInstallmentsCount(1);
         setCardDevicePrice(tot > 0 ? String(tot) : '');
+        setCardDownPayment('0.00');
+        setCardDownPaymentMethod('Pix');
         setCardTotalVal(tot > 0 ? String(tot) : '');
         setCardInstallmentVal(tot > 0 ? tot.toFixed(2) : '');
       }
@@ -215,6 +234,8 @@ export function SalesView({
       setSelectedClientId('');
       setSaleTypeForm('crediario');
       setPixPaymentConfirmed(false);
+      setCardDownPayment('0.00');
+      setCardDownPaymentMethod('Pix');
 
       if (saleFormSelectedProductId) {
         const prod = products.find((p) => p.id === saleFormSelectedProductId);
@@ -284,24 +305,55 @@ export function SalesView({
       );
     });
 
+    const parseCardNum = (raw: string) => {
+      const n = parseFloat((raw || '').replace(',', '.'));
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    const cardDeviceNum = parseCardNum(cardDevicePrice);
+    const cardDownNum = parseCardNum(cardDownPayment);
+    const cardRemainingBalance = Math.max(0, Number((cardDeviceNum - cardDownNum).toFixed(2)));
+    const cardInstValNum = parseCardNum(cardInstallmentVal);
+
     const handleCardDevicePriceChange = (val: string) => {
       setCardDevicePrice(val);
       const num = parseFloat(val.replace(',', '.'));
       if (Number.isFinite(num) && num >= 0) {
-        setCardTotalVal(String(num));
-        setCardInstallmentVal((num / cardInstallmentsCount).toFixed(2));
+        const remaining = Math.max(0, num - cardDownNum);
+        setCardInstallmentVal((remaining / cardInstallmentsCount).toFixed(2));
+        setCardTotalVal((cardDownNum + remaining).toFixed(2));
       } else if (val === '') {
         setCardTotalVal('');
         setCardInstallmentVal('');
       }
     };
 
+    const handleCardDownPaymentChange = (val: string) => {
+      setCardDownPayment(val);
+      const down = parseCardNum(val);
+      if (cardDevicePrice.trim() !== '') {
+        const remaining = Math.max(0, cardDeviceNum - down);
+        setCardInstallmentVal((remaining / cardInstallmentsCount).toFixed(2));
+        setCardTotalVal((down + remaining).toFixed(2));
+      } else if (down > 0) {
+        setCardInstallmentVal('0.00');
+        setCardTotalVal(down.toFixed(2));
+      }
+    };
+
     const handleCardInstallmentsChange = (n: number) => {
       const clamped = Math.min(18, Math.max(1, n));
       setCardInstallmentsCount(clamped);
-      const tot = parseFloat((cardTotalVal || cardDevicePrice || '0').replace(',', '.'));
-      if (Number.isFinite(tot) && tot > 0) {
-        setCardInstallmentVal((tot / clamped).toFixed(2));
+      if (cardDevicePrice.trim() !== '') {
+        const remaining = Math.max(0, cardDeviceNum - cardDownNum);
+        setCardInstallmentVal((remaining / clamped).toFixed(2));
+        setCardTotalVal((cardDownNum + remaining).toFixed(2));
+      } else {
+        const tot = parseCardNum(cardTotalVal);
+        const financed = Math.max(0, tot - cardDownNum);
+        if (tot > 0) {
+          setCardInstallmentVal((financed / clamped).toFixed(2));
+        }
       }
     };
 
@@ -309,7 +361,7 @@ export function SalesView({
       setCardInstallmentVal(val);
       const pmt = parseFloat(val.replace(',', '.'));
       if (Number.isFinite(pmt) && pmt >= 0) {
-        setCardTotalVal((pmt * cardInstallmentsCount).toFixed(2));
+        setCardTotalVal((cardDownNum + pmt * cardInstallmentsCount).toFixed(2));
       }
     };
 
@@ -317,7 +369,8 @@ export function SalesView({
       setCardTotalVal(val);
       const tot = parseFloat(val.replace(',', '.'));
       if (Number.isFinite(tot) && tot >= 0) {
-        setCardInstallmentVal((tot / cardInstallmentsCount).toFixed(2));
+        const financed = Math.max(0, tot - cardDownNum);
+        setCardInstallmentVal((financed / cardInstallmentsCount).toFixed(2));
       }
     };
 
@@ -444,6 +497,7 @@ export function SalesView({
               };
             } else if (saleTypeForm === 'credit_card') {
               const baseNum = parseFloat((cardDevicePrice || '0').replace(',', '.'));
+              const downNum = parseCardNum(cardDownPayment);
               const totalChargedNum = parseFloat((cardTotalVal || cardDevicePrice || '0').replace(',', '.'));
               const instValNum = parseFloat((cardInstallmentVal || '0').replace(',', '.'));
 
@@ -452,18 +506,21 @@ export function SalesView({
                 return;
               }
               if (!Number.isFinite(totalChargedNum) || totalChargedNum <= 0) {
-                onShowToast('Informe o Valor Total Cobrado no cartão.', 'error');
+                onShowToast('Informe o Valor Total Cobrado.', 'error');
                 return;
               }
+              const cardFinancedAmount = Number(Math.max(0, totalChargedNum - downNum).toFixed(2));
               const computedInstVal =
-                Number.isFinite(instValNum) && instValNum > 0
+                Number.isFinite(instValNum) && instValNum >= 0
                   ? Number(instValNum.toFixed(2))
-                  : Number((totalChargedNum / cardInstallmentsCount).toFixed(2));
+                  : Number((cardFinancedAmount / cardInstallmentsCount).toFixed(2));
 
               saleData = {
                 ...saleData,
                 manualSalePrice: Number(totalChargedNum.toFixed(2)),
-                downPayment: Number(totalChargedNum.toFixed(2)),
+                downPayment: Number(downNum.toFixed(2)),
+                cardDownPaymentMethod: downNum > 0 ? cardDownPaymentMethod : undefined,
+                cardFinancedAmount,
                 installments: cardInstallmentsCount,
                 firstDueDate: saleFormDate || getLocalDateString(),
                 isInterestOnly: false,
@@ -682,11 +739,12 @@ export function SalesView({
                     setSaleFormImei(prod.imei || '');
                     setSaleFormProductName(prod.name || '');
                     const priceStr = prod.sale ? String(prod.sale) : '';
+                    const remaining = Math.max(0, (prod.sale || 0) - cardDownNum);
                     setPixPaidAmount(priceStr);
                     setCardDevicePrice(priceStr);
-                    setCardTotalVal(priceStr);
+                    setCardTotalVal(prod.sale ? (cardDownNum + remaining).toFixed(2) : '');
                     setCardInstallmentVal(
-                      prod.sale ? (prod.sale / cardInstallmentsCount).toFixed(2) : ''
+                      prod.sale ? (remaining / cardInstallmentsCount).toFixed(2) : ''
                     );
                   } else {
                     setSaleFormImei('');
@@ -873,62 +931,116 @@ export function SalesView({
 
           {/* 4B. Fluxo Cartão de Crédito */}
           {saleTypeForm === 'credit_card' && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-[#23272F] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">Valor do Aparelho (R$) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={cardDevicePrice}
-                  onChange={(e) => handleCardDevicePriceChange(e.target.value)}
-                  placeholder="0,00"
-                  className="fintech-input tabular-figure"
-                />
+            <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-[#23272F] flex flex-col gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">Valor do Aparelho (R$) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      required
+                      value={cardDevicePrice}
+                      onChange={(e) => handleCardDevicePriceChange(e.target.value)}
+                      placeholder="0,00"
+                      className="fintech-input tabular-figure"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">Entrada (R$)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={cardDownPayment}
+                      onFocus={(e) => {
+                        if (parseCardNum(cardDownPayment) === 0) {
+                          e.currentTarget.select();
+                        }
+                      }}
+                      onChange={(e) => handleCardDownPaymentChange(e.target.value)}
+                      placeholder="0,00"
+                      className="fintech-input tabular-figure"
+                    />
+                  </div>
+
+                  {cardDownNum > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-medium text-zinc-300">Meio da Entrada</label>
+                      <select
+                        value={cardDownPaymentMethod}
+                        onChange={(e) => setCardDownPaymentMethod(e.target.value as CardDownPaymentMethod)}
+                        className="fintech-select"
+                      >
+                        <option value="Pix">Pix</option>
+                        <option value="Dinheiro">Dinheiro</option>
+                        <option value="Outro">Outro</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">Número de Parcelas *</label>
+                    <select
+                      value={cardInstallmentsCount}
+                      onChange={(e) => handleCardInstallmentsChange(Number(e.target.value))}
+                      className="fintech-select tabular-figure"
+                    >
+                      {Array.from({ length: 18 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>
+                          {n}x {n === 1 ? '(À vista no crédito)' : 'parcelas'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">Valor da Parcela (R$) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      value={cardInstallmentVal}
+                      onChange={(e) => handleCardInstallmentValChange(e.target.value)}
+                      placeholder="0,00"
+                      className="fintech-input tabular-figure"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-[#E5E7EB]">Valor Total Cobrado (R$) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      required
+                      value={cardTotalVal}
+                      onChange={(e) => handleCardTotalValChange(e.target.value)}
+                      placeholder="0,00"
+                      className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">Número de Parcelas *</label>
-                <select
-                  value={cardInstallmentsCount}
-                  onChange={(e) => handleCardInstallmentsChange(Number(e.target.value))}
-                  className="fintech-select tabular-figure"
-                >
-                  {Array.from({ length: 18 }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>
-                      {n}x {n === 1 ? '(À vista no crédito)' : 'parcelas'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">Valor da Parcela (R$) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={cardInstallmentVal}
-                  onChange={(e) => handleCardInstallmentValChange(e.target.value)}
-                  placeholder="0,00"
-                  className="fintech-input tabular-figure"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-[#E5E7EB]">Valor Total Cobrado (R$) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={cardTotalVal}
-                  onChange={(e) => handleCardTotalValChange(e.target.value)}
-                  placeholder="0,00"
-                  className="fintech-input border-white/[0.25] text-white font-bold tabular-figure"
-                />
+              <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-zinc-400">
+                  <span>Valor Restante no Cartão:</span>
+                  <strong className="text-white font-semibold tabular-figure">
+                    {money(cardRemainingBalance)}
+                  </strong>
+                </div>
+                {cardDownNum > 0 && (
+                  <span className="text-[11px] text-zinc-400 tabular-figure">
+                    Entrada ({cardDownPaymentMethod}): {money(cardDownNum)} • Cartão: {cardInstallmentsCount}x de{' '}
+                    {money(cardInstValNum)}
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -1587,6 +1699,10 @@ export function SalesView({
                               </span>
                             ) : sale.saleType === 'credit_card' ? (
                               <span className="text-[11px] text-zinc-400 tabular-figure block mt-0.5">
+                                {Number(sale.downPayment) > 0 &&
+                                (sale.cardFinancedAmount !== undefined || Number(sale.downPayment) < sale.total)
+                                  ? `Entrada ${money(sale.downPayment)} + `
+                                  : ''}
                                 {sale.cardInstallments || sale.installmentsCount || 1}x de{' '}
                                 {money(sale.cardInstallmentValue || sale.installmentValue || sale.total)}
                               </span>

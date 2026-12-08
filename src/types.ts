@@ -49,6 +49,7 @@ export interface SignatureAudit {
 }
 
 export type SaleType = 'pix' | 'credit_card' | 'crediario';
+export type CardDownPaymentMethod = 'Pix' | 'Dinheiro' | 'Outro';
 
 export interface Client {
   id: string;
@@ -92,6 +93,8 @@ export interface Sale {
   cardInstallments?: number;
   cardInstallmentValue?: number;
   cardTotalCharged?: number;
+  cardDownPaymentMethod?: CardDownPaymentMethod;
+  cardFinancedAmount?: number;
   signature?: SignatureAudit;
   isSigned?: boolean;
   signatureImage?: string;

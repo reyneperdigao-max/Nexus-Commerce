@@ -265,9 +265,14 @@ export function DashboardStats({
   totalRemainingInvested = Number(totalRemainingInvested.toFixed(2));
 
   // 2) Faturamento Realizado no ciclo & Recebíveis futuros
+  const getSaleUpfrontInflow = (s: Sale) =>
+    s.saleType === 'pix' || s.saleType === 'credit_card'
+      ? Math.max(0, Number(s.total) || Number(s.downPayment) || 0)
+      : Math.max(0, Number(s.downPayment) || 0);
+
   const monthlyDownPayments = sales
     .filter((s) => isSameMonthAndYear(s.createdAt || s.date) && isAfterLastClosing(s.createdAt || s.date))
-    .reduce((acc, s) => acc + (Number(s.downPayment) || 0), 0);
+    .reduce((acc, s) => acc + getSaleUpfrontInflow(s), 0);
 
   const monthlyPaidInstallments = validInstallments
     .filter(

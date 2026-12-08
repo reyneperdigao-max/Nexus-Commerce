@@ -82,6 +82,8 @@
         "cardInstallments": { "type": "number" },
         "cardInstallmentValue": { "type": "number" },
         "cardTotalCharged": { "type": "number" },
+        "cardDownPaymentMethod": { "type": "string", "enum": ["Pix", "Dinheiro", "Outro"], "maxLength": 32 },
+        "cardFinancedAmount": { "type": "number" },
         "isSigned": { "type": "boolean" },
         "signatureImage": { "type": "string", "maxLength": 900000 },
         "signedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
