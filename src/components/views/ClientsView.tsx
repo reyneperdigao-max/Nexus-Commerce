@@ -70,18 +70,18 @@ function getSaleModalityBadge(sale: Sale) {
   if (sale.saleType === 'pix') {
     return {
       label: 'Pix',
-      className: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+      className: 'bg-white/[0.05] text-zinc-200 border-white/[0.12]',
     };
   }
   if (sale.saleType === 'credit_card') {
     return {
       label: 'Crédito',
-      className: 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.18]',
+      className: 'bg-white/[0.05] text-zinc-200 border-white/[0.12]',
     };
   }
   return {
     label: 'Crediário',
-    className: 'bg-white/[0.04] text-zinc-400 border-[#23272F]',
+    className: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
   };
 }
 
@@ -257,55 +257,59 @@ export function ClientsView({
   };
 
   return (
-    <div className="flex flex-col gap-6 animate-view-enter">
+    <div className="flex flex-col gap-5 animate-view-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          {selectedClient && (
-            <button
-              type="button"
-              onClick={() => setSelectedClient(null)}
-              className="w-10 h-10 border border-[#23272F] rounded-xl grid place-items-center bg-[#0E1014] text-[#E5E7EB] hover:border-white/30 transition-colors shrink-0 cursor-pointer"
-              aria-label="Voltar à lista de clientes"
-            >
-              <ArrowLeft size={18} />
-            </button>
-          )}
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">
-              {selectedClient || 'Carteira de Clientes'}
-            </h1>
-            <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
-              {selectedClient
-                ? 'Histórico consolidado de contratos, quitações e assinaturas'
-                : `${clientsList.length} cliente(s) cadastrado(s) na carteira`}
-            </p>
-          </div>
-        </div>
-
-        {!selectedClient && (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-            <div className="relative w-full sm:w-64">
-              <Search
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-                size={16}
-              />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar cliente, CPF ou tel..."
-                className="fintech-input w-full pl-10 pr-4"
-              />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {selectedClient && (
+              <button
+                type="button"
+                onClick={() => setSelectedClient(null)}
+                className="w-10 h-10 border border-white/[0.08] rounded-xl grid place-items-center bg-[#121215] text-[#E5E7EB] hover:border-white/25 transition-colors shrink-0 cursor-pointer"
+                aria-label="Voltar à lista de clientes"
+              >
+                <ArrowLeft size={18} />
+              </button>
+            )}
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">
+                {selectedClient || 'Carteira de Clientes'}
+              </h1>
+              <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5 tabular-figure">
+                {selectedClient
+                  ? 'Histórico consolidado de contratos, quitações e assinaturas'
+                  : `${clientsList.length} ${clientsList.length === 1 ? 'cliente cadastrado' : 'clientes cadastrados'} na carteira`}
+              </p>
             </div>
+          </div>
+
+          {!selectedClient && (
             <button
               type="button"
               onClick={() => openClientFormModal(null)}
-              className="h-11 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.14)] hover:brightness-95 transition-all cursor-pointer shrink-0"
+              className="h-10 sm:h-11 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 w-full sm:w-auto"
             >
               <UserPlus size={15} strokeWidth={2.4} />
               <span>Cadastrar Cliente</span>
             </button>
+          )}
+        </div>
+
+        {/* Barra de busca rápida por Nome ou CPF logo abaixo de Cadastrar Cliente */}
+        {!selectedClient && (
+          <div className="relative w-full">
+            <Search
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+              size={15}
+            />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar cliente por Nome ou CPF..."
+              className="h-10 w-full bg-[#121215] border border-white/[0.08] focus:border-white/25 rounded-xl pl-10 pr-4 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none transition-colors"
+            />
           </div>
         )}
       </div>
@@ -341,13 +345,14 @@ export function ClientsView({
             });
 
             return (
-              <div className="lg:col-span-4 glass-card p-6 flex flex-col items-center text-center gap-5">
-                <div className="w-20 h-20 rounded-2xl bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] flex items-center justify-center text-3xl font-bold">
+              <div className="lg:col-span-4 bg-[#121215] border border-white/[0.08] rounded-2xl p-5 sm:p-6 flex flex-col items-center text-center gap-5">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/[0.06] border border-white/[0.12] text-zinc-100 flex items-center justify-center text-2xl sm:text-3xl font-bold">
                   {selectedClient.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0 w-full">
-                  <h3 className="text-xl font-bold text-white truncate">{selectedClient}</h3>
-                  <span className="inline-block text-xs font-medium text-emerald-400 mt-1">
+                  <h3 className="text-lg sm:text-xl font-bold text-white truncate">{selectedClient}</h3>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium text-zinc-300 mt-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
                     Cadastro Ativo
                   </span>
                 </div>
@@ -365,17 +370,17 @@ export function ClientsView({
                         }
                       )
                     }
-                    className="w-full h-10 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.12)] transition-all cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <ShoppingBag size={14} strokeWidth={2.5} />
+                    <ShoppingBag size={14} strokeWidth={2.4} />
                     <span>Nova Venda para este Cliente</span>
                   </button>
                 )}
 
                 {/* Ficha Cadastral do Cliente */}
-                <div className="w-full p-4 rounded-xl bg-[#000000]/75 border border-[#23272F] text-left flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#23272F]">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                <div className="w-full p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] text-left flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       Dados Cadastrais
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -391,7 +396,7 @@ export function ClientsView({
                             }
                           )
                         }
-                        className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#000000] border border-[#23272F] text-[#E5E7EB] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                        className="h-7 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white hover:text-[#09090B] border border-white/[0.08] text-zinc-200 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <Pencil size={11} />
                         <span>Editar</span>
@@ -412,7 +417,7 @@ export function ClientsView({
                               }
                             );
                           }}
-                          className="h-7 w-7 rounded-lg bg-white/[0.04] hover:bg-red-500/20 border border-[#23272F] hover:border-red-500/40 text-zinc-400 hover:text-red-400 grid place-items-center transition-colors cursor-pointer"
+                          className="h-7 w-7 rounded-lg bg-white/[0.04] hover:bg-red-500/15 border border-white/[0.08] hover:border-red-500/30 text-zinc-400 hover:text-red-400 grid place-items-center transition-colors cursor-pointer"
                           title="Excluir Cadastro"
                         >
                           <Trash2 size={11} />
@@ -449,21 +454,21 @@ export function ClientsView({
                   </div>
                 </div>
 
-                <div className="w-full grid grid-cols-2 gap-3 pt-2 border-t border-[#23272F]">
-                  <div className="p-3.5 bg-[#000000]/80 border border-[#23272F] rounded-xl">
+                <div className="w-full grid grid-cols-2 gap-2.5 pt-2 border-t border-white/[0.08]">
+                  <div className="p-3 bg-[#09090B]/70 border border-white/[0.08] rounded-xl">
                     <span className="text-[11px] font-medium text-zinc-400 block">Operações</span>
                     <strong className="text-lg font-bold text-white tabular-figure block mt-0.5">
                       {clientSales.length}
                     </strong>
                   </div>
-                  <div className="p-3.5 bg-[#000000]/80 border border-[#23272F] rounded-xl">
+                  <div className="p-3 bg-[#09090B]/70 border border-white/[0.08] rounded-xl">
                     <span className="text-[11px] font-medium text-zinc-400 block">Liquidado</span>
-                    <strong className="text-lg font-bold text-emerald-400 tabular-figure block mt-0.5">
+                    <strong className="text-lg font-bold text-white tabular-figure block mt-0.5">
                       {money(paid)}
                     </strong>
                   </div>
-                  <div className="col-span-2 p-4 bg-[#000000]/80 border border-[#23272F] rounded-xl">
-                    <span className="text-[11px] font-medium text-[#D1D5DB] block">
+                  <div className="col-span-2 p-3.5 bg-[#09090B]/70 border border-white/[0.08] rounded-xl">
+                    <span className="text-[11px] font-medium text-zinc-400 block">
                       Capital Investido em Aberto
                     </span>
                     <strong className="text-xl font-bold text-white tabular-figure block mt-1">
@@ -475,7 +480,7 @@ export function ClientsView({
                         : 'Abatimento automático conforme pagamentos'}
                     </span>
                   </div>
-                  <div className="col-span-2 p-4 bg-[#000000]/80 border border-[#23272F] rounded-xl">
+                  <div className="col-span-2 p-3.5 bg-[#09090B]/70 border border-white/[0.08] rounded-xl">
                     <span className="text-[11px] font-medium text-zinc-400 block">Capital em Movimento</span>
                     <strong className="text-xl font-bold text-white tabular-figure block mt-1">
                       {money(paid + pend)}
@@ -490,14 +495,17 @@ export function ClientsView({
           })()}
 
           {/* Contratos e Vendas do Cliente (8 colunas) */}
-          <div className="lg:col-span-8 flex flex-col gap-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#23272F]">
+          <div className="lg:col-span-8 flex flex-col gap-3.5">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <div className="flex items-center gap-2">
-                <History size={17} className="text-[#E5E7EB]" />
-                <h3 className="text-base font-bold text-white">Histórico de Compras & Contratos</h3>
+                <History size={16} className="text-zinc-300" />
+                <h3 className="text-sm sm:text-base font-semibold text-white">Histórico de Compras & Contratos</h3>
               </div>
               <span className="text-xs font-medium text-zinc-400 tabular-figure">
-                {sales.filter((s) => s.client === selectedClient).length} registro(s)
+                {(() => {
+                  const count = sales.filter((s) => s.client === selectedClient).length;
+                  return `${count} ${count === 1 ? 'registro' : 'registros'}`;
+                })()}
               </span>
             </div>
 
@@ -535,8 +543,8 @@ export function ClientsView({
                 return (
                   <div
                     key={sale.id}
-                    className={`glass-card overflow-hidden transition-colors ${
-                      isExpanded ? 'border-white/30' : 'hover:border-white/[0.2]'
+                    className={`bg-[#121215] border rounded-2xl overflow-hidden transition-colors ${
+                      isExpanded ? 'border-white/25' : 'border-white/[0.08] hover:border-white/[0.16]'
                     }`}
                   >
                     <button
@@ -548,15 +556,15 @@ export function ClientsView({
                         <div
                           className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 ${
                             isExpanded
-                              ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]'
-                              : 'bg-white/[0.06] text-[#E5E7EB] border border-[#23272F]'
+                              ? 'bg-white text-[#09090B]'
+                              : 'bg-white/[0.05] text-zinc-200 border border-white/[0.08]'
                           }`}
                         >
                           {sale.productName.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="text-sm sm:text-base font-bold text-white truncate">{sale.productName}</h4>
+                            <h4 className="text-sm sm:text-base font-semibold text-white truncate">{sale.productName}</h4>
                             <span
                               className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${modalityBadge.className}`}
                             >
@@ -568,7 +576,7 @@ export function ClientsView({
                           </span>
                           <span
                             className={`text-[11px] font-medium tabular-figure block mt-0.5 ${
-                              currentCost > 0 ? 'text-[#D1D5DB]' : 'text-zinc-500'
+                              currentCost > 0 ? 'text-zinc-300' : 'text-zinc-500'
                             }`}
                           >
                             {currentCost > 0
@@ -581,17 +589,16 @@ export function ClientsView({
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span
-                          className={`hidden sm:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
-                            sale.status === 'Ativa'
-                              ? 'bg-white/[0.08] text-[#E5E7EB] border-white/[0.16]'
-                              : 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25'
-                          }`}
-                        >
+                        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border bg-white/[0.04] border-white/[0.08] text-zinc-300">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              sale.status === 'Ativa' ? 'bg-zinc-300' : 'bg-emerald-400/80'
+                            }`}
+                          />
                           {sale.status === 'Ativa' ? 'Ativo' : 'Liquidado'}
                         </span>
                         <ChevronDown
-                          size={18}
+                          size={17}
                           className={`text-zinc-400 transition-transform duration-200 ${
                             isExpanded ? 'rotate-180 text-white' : ''
                           }`}
@@ -600,10 +607,10 @@ export function ClientsView({
                     </button>
 
                     {isExpanded && (
-                      <div className="border-t border-[#23272F] p-4 sm:p-6 flex flex-col gap-5 bg-[#000000]/70 animate-view-enter">
+                      <div className="border-t border-white/[0.08] p-4 sm:p-5 flex flex-col gap-4 bg-[#09090B]/60 animate-view-enter">
                         {/* Resumo do Contrato / Venda */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="p-4 rounded-xl bg-white/[0.02] border border-[#23272F]">
+                          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.08]">
                             <span className="text-[11px] font-medium text-zinc-400 block">Identificação</span>
                             <strong className="text-sm text-white block mt-1">{sale.client}</strong>
                             {sale.clientAddress && (
@@ -614,33 +621,29 @@ export function ClientsView({
                             </span>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-white/[0.02] border border-[#23272F]">
+                          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.08]">
                             <span className="text-[11px] font-medium text-zinc-400 block">Ativo Vinculado</span>
                             <div className="flex items-center gap-2 mt-1">
-                              <ShoppingBag size={14} className="text-[#E5E7EB] shrink-0" />
+                              <ShoppingBag size={14} className="text-zinc-300 shrink-0" />
                               <strong className="text-sm text-white truncate">{sale.productName}</strong>
                             </div>
                             <span className="text-xs text-zinc-400 block mt-1.5">
                               {isReceiptSale
-                                ? `Recibo emitido • Garantia: ${sale.warrantyText || '90 dias'}`
+                                ? `Recibo emitido · Garantia: ${sale.warrantyText || '90 dias'}`
                                 : isSigned
                                   ? 'Assinado eletronicamente'
                                   : 'Aguardando assinatura'}
                             </span>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.07]">
+                          <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.08]">
                             <span className="text-[11px] font-medium text-zinc-400 block">Resumo Financeiro</span>
                             <div className="flex items-baseline justify-between gap-2 mt-1">
                               <strong className="text-base font-bold text-white tabular-figure">
                                 {money(sale.total)}
                               </strong>
                               {currentCost > 0 && (
-                                <span
-                                  className={`text-xs font-semibold tabular-figure ${
-                                    calculatedProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
-                                  }`}
-                                >
+                                <span className="text-xs font-semibold tabular-figure text-zinc-300">
                                   {calculatedProfit >= 0 ? '+' : ''}
                                   {money(calculatedProfit)}
                                 </span>
@@ -662,13 +665,13 @@ export function ClientsView({
                         </div>
 
                         {/* Valor Pago no Aparelho (Investimento) — Sempre editável mesmo em contratos assinados */}
-                        <div className="p-4 rounded-xl bg-white/[0.03] border border-[#23272F] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-white/[0.08] border border-white/[0.14] text-[#E5E7EB] flex items-center justify-center shrink-0 mt-0.5">
-                              <Briefcase size={16} />
+                            <div className="w-9 h-9 rounded-xl bg-white/[0.05] border border-white/[0.1] text-zinc-200 flex items-center justify-center shrink-0 mt-0.5">
+                              <Briefcase size={15} />
                             </div>
                             <div className="min-w-0">
-                              <span className="text-xs font-semibold text-[#E5E7EB] block">
+                              <span className="text-xs font-semibold text-zinc-200 block">
                                 Valor Pago no Aparelho (Investimento)
                               </span>
                               {!isEditingCost && (
@@ -691,7 +694,7 @@ export function ClientsView({
                           {isEditingCost ? (
                             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
                               <div className="relative flex-1 sm:w-40">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#D1D5DB] pointer-events-none">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-400 pointer-events-none">
                                   R$
                                 </span>
                                 <input
@@ -719,7 +722,7 @@ export function ClientsView({
                                 type="button"
                                 disabled={isSavingCost}
                                 onClick={() => handleSaveCost(sale)}
-                                className="h-9 px-3.5 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold hover:brightness-95 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                                className="h-9 px-3.5 rounded-xl bg-white text-[#09090B] text-xs font-bold hover:bg-zinc-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
                               >
                                 <Check size={14} />
                                 <span>{isSavingCost ? 'Salvando...' : 'Salvar'}</span>
@@ -728,7 +731,7 @@ export function ClientsView({
                                 type="button"
                                 disabled={isSavingCost}
                                 onClick={cancelEditingCost}
-                                className="h-9 w-9 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-300 hover:text-white grid place-items-center cursor-pointer shrink-0"
+                                className="h-9 w-9 rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:text-white grid place-items-center cursor-pointer shrink-0"
                                 aria-label="Cancelar edição do valor pago"
                               >
                                 <X size={14} />
@@ -738,7 +741,7 @@ export function ClientsView({
                             <button
                               type="button"
                               onClick={(e) => startEditingCost(sale, e)}
-                              className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.06] hover:bg-white text-[#E5E7EB] hover:text-[#000000] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+                              className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] hover:bg-white text-zinc-200 hover:text-[#09090B] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto shrink-0"
                             >
                               <Pencil size={13} />
                               <span>{currentCost > 0 ? 'Editar Valor Pago' : 'Informar Valor Pago'}</span>
@@ -759,7 +762,7 @@ export function ClientsView({
                                   onShowToast('Não há parcelas pendentes para amortizar nesta venda.', 'error');
                                 }
                               }}
-                              className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.06] text-[#E5E7EB] hover:bg-white hover:text-[#000000] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:bg-white hover:text-[#09090B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                             >
                               <Minus size={13} />
                               <span>Amortizar</span>
@@ -770,7 +773,7 @@ export function ClientsView({
                             <button
                               type="button"
                               onClick={() => onOpenShareSignModal(sale)}
-                              className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.06] text-[#E5E7EB] hover:bg-white hover:text-[#000000] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:bg-white hover:text-[#09090B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                             >
                               <PenTool size={13} />
                               <span>Assinatura</span>
@@ -781,7 +784,7 @@ export function ClientsView({
                             <button
                               type="button"
                               onClick={() => onOpenAuditModal(sale)}
-                              className="h-9 px-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-600 hover:text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              className="h-9 px-3.5 rounded-xl border border-white/[0.12] bg-white/[0.06] text-zinc-200 hover:bg-white hover:text-[#09090B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                             >
                               <ShieldCheck size={13} />
                               <span>Auditoria</span>
@@ -791,7 +794,7 @@ export function ClientsView({
                           <button
                             type="button"
                             onClick={() => onViewContract(sale)}
-                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/25 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <FileText size={13} />
                             <span>{isReceiptSale ? 'Recibo' : 'Contrato'}</span>
@@ -800,7 +803,7 @@ export function ClientsView({
                           <button
                             type="button"
                             onClick={() => onDownloadContract(sale)}
-                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-emerald-400 hover:border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/25 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <Download size={13} />
                             <span>PDF</span>
@@ -809,7 +812,7 @@ export function ClientsView({
                           <button
                             type="button"
                             onClick={() => onEditSale(sale)}
-                            className="h-9 px-3.5 rounded-xl border border-[#23272F] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:text-white hover:border-white/25 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <Pencil size={13} />
                             <span>Editar</span>
@@ -818,7 +821,7 @@ export function ClientsView({
                           <button
                             type="button"
                             onClick={() => onDeleteSale(sale)}
-                            className="h-9 px-3.5 rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-400 hover:text-red-400 hover:border-red-500/40 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-red-400 hover:border-red-500/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <Trash2 size={13} />
                             <span>Excluir</span>
@@ -827,15 +830,15 @@ export function ClientsView({
 
                         {/* Parcelas (apenas para Crediário) */}
                         {!isReceiptSale && (
-                          <div className="flex flex-col gap-3 pt-2 border-t border-white/[0.07]">
+                          <div className="flex flex-col gap-3 pt-3 border-t border-white/[0.08]">
                             <div className="flex items-center justify-between gap-2">
                               <h4 className="text-xs font-semibold text-zinc-300">Parcelas do Contrato</h4>
                               <button
                                 type="button"
                                 onClick={() => onShareSaleTableWhatsApp(sale)}
-                                className="h-8 px-3 rounded-lg bg-[#25D366]/12 border border-[#25D366]/25 text-[#25D366] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                                className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
                               >
-                                <MessageCircle size={12} />
+                                <MessageCircle size={12} className="text-zinc-400" />
                                 <span>Enviar Tabela</span>
                               </button>
                             </div>
@@ -852,29 +855,22 @@ export function ClientsView({
                                   return (
                                     <div
                                       key={inst.id}
-                                      className={`p-3 rounded-xl border flex flex-col justify-between gap-2.5 ${
-                                        isPaid
-                                          ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-                                          : isOverdue
-                                            ? 'border-red-500/35 bg-red-500/[0.06]'
-                                            : isDueToday
-                                              ? 'border-amber-500/35 bg-amber-500/[0.06]'
-                                              : 'border-white/[0.08] bg-white/[0.02]'
-                                      }`}
+                                      className="p-3 rounded-xl border border-white/[0.08] bg-[#121215] flex flex-col justify-between gap-2.5"
                                     >
                                       <div className="flex items-start justify-between gap-2">
                                         <div>
-                                          <span
-                                            className={`text-[11px] font-semibold block ${
-                                              isPaid
-                                                ? 'text-emerald-400'
-                                                : isOverdue
-                                                  ? 'text-red-400'
-                                                  : isDueToday
-                                                    ? 'text-amber-300'
-                                                    : 'text-zinc-400'
-                                            }`}
-                                          >
+                                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                                            <span
+                                              className={`w-1.5 h-1.5 rounded-full ${
+                                                isPaid
+                                                  ? 'bg-emerald-400/80'
+                                                  : isOverdue
+                                                    ? 'bg-red-400'
+                                                    : isDueToday
+                                                      ? 'bg-amber-300'
+                                                      : 'bg-zinc-500'
+                                              }`}
+                                            />
                                             Parcela {inst.number}/{sale.installmentsCount}
                                             {isOverdue ? ' · Atrasada' : isDueToday ? ' · Hoje' : ''}
                                           </span>
@@ -882,28 +878,28 @@ export function ClientsView({
                                             {money(inst.value)}
                                           </strong>
                                           {isPaid ? (
-                                            <span className="text-[11px] text-zinc-400 tabular-figure">
+                                            <span className="text-[11px] text-zinc-500 tabular-figure">
                                               {formatLocalDateBR(inst.dueDate)}
                                             </span>
                                           ) : (
                                             <button
                                               type="button"
                                               onClick={() => onEditDueDate(inst)}
-                                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer tabular-figure"
+                                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer tabular-figure"
                                               title="Alterar prazo de vencimento"
                                             >
                                               <span>{formatLocalDateBR(inst.dueDate)}</span>
-                                              <Calendar size={11} className="text-[#D1D5DB] shrink-0" />
+                                              <Calendar size={11} className="text-zinc-500 shrink-0" />
                                             </button>
                                           )}
                                         </div>
                                         {isPaid ? (
-                                          <Check size={13} className="text-emerald-400 shrink-0" />
+                                          <Check size={13} className="text-emerald-400/80 shrink-0" />
                                         ) : (
                                           <button
                                             type="button"
                                             onClick={() => onEditDueDate(inst)}
-                                            className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-[#23272F] hover:border-white/30 text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer shrink-0"
+                                            className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer shrink-0"
                                             title="Alterar prazo de vencimento"
                                           >
                                             <Calendar size={12} />
@@ -915,7 +911,7 @@ export function ClientsView({
                                         <button
                                           type="button"
                                           onClick={() => onViewReceipt(inst)}
-                                          className="w-full h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                                          className="w-full h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-[11px] font-semibold cursor-pointer transition-colors"
                                         >
                                           Recibo
                                         </button>
@@ -924,16 +920,16 @@ export function ClientsView({
                                           <button
                                             type="button"
                                             onClick={() => onPayInstallment(inst)}
-                                            className="h-8 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-[11px] font-bold cursor-pointer"
+                                            className="h-8 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-[11px] font-bold cursor-pointer transition-colors"
                                           >
                                             Quitar
                                           </button>
                                           <button
                                             type="button"
                                             onClick={() => onShareInstallmentWhatsApp(sale, inst)}
-                                            className="h-8 rounded-lg bg-[#25D366]/15 border border-[#25D366]/30 text-[#25D366] text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                                            className="h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
                                           >
-                                            <MessageCircle size={11} />
+                                            <MessageCircle size={11} className="text-zinc-400" />
                                             <span>Cobrar</span>
                                           </button>
                                         </div>
@@ -952,8 +948,8 @@ export function ClientsView({
           </div>
         </div>
       ) : filteredClients.length === 0 ? (
-        <div className="glass-card p-14 sm:p-16 text-center flex flex-col items-center gap-3.5">
-          <User size={40} className="text-zinc-600" />
+        <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-12 sm:p-16 text-center flex flex-col items-center gap-3.5">
+          <User size={36} className="text-zinc-600" />
           <h4 className="text-sm font-semibold text-white">Nenhum cliente localizado</h4>
           <p className="text-xs text-zinc-500 max-w-sm">
             Cadastre seus clientes aqui na aba Clientes para utilizá-los rapidamente nas novas vendas.
@@ -961,14 +957,14 @@ export function ClientsView({
           <button
             type="button"
             onClick={() => openClientFormModal(null)}
-            className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] font-bold text-xs flex items-center gap-2 hover:brightness-95 transition-all cursor-pointer mt-1"
+            className="h-10 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer mt-1"
           >
             <UserPlus size={14} />
             <span>Cadastrar Primeiro Cliente</span>
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {filteredClients.map((clientName) => {
             const clientRecord = clients.find(
               (c) => c.name.trim().toLowerCase() === clientName.trim().toLowerCase()
@@ -983,43 +979,54 @@ export function ClientsView({
               (i) => i.client === clientName && i.status === 'Pendente'
             ).length;
 
+            const contactLabel = clientRecord?.phone || clientRecord?.cpf;
+
             return (
               <button
                 key={clientRecord?.id || clientName}
                 type="button"
                 onClick={() => setSelectedClient(clientName)}
-                className="glass-card group p-5 flex items-center justify-between gap-3 hover:bg-[#121418] hover:border-white/30 transition-colors text-left cursor-pointer"
+                className="bg-[#121215] border border-white/[0.08] rounded-2xl group p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-white/25 transition-colors text-left cursor-pointer"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] flex items-center justify-center text-sm font-bold shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/[0.1] text-zinc-200 flex items-center justify-center text-sm font-bold shrink-0">
                     {clientName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <strong className="text-sm font-bold text-zinc-100 group-hover:text-white truncate block">
+                    <strong className="text-sm font-semibold text-white group-hover:text-white truncate block">
                       {clientName}
                     </strong>
-                    <span className="text-xs text-zinc-400 tabular-figure block mt-0.5 truncate">
-                      {clientSales.length > 0
-                        ? `${clientSales.length} operação(ões) · ${money(totalVolume)}`
-                        : clientRecord?.phone || clientRecord?.cpf || 'Sem vendas registradas'}
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium block mt-0.5 tabular-figure ${
-                        pendingCount > 0 ? 'text-amber-300/90' : 'text-emerald-400'
-                      }`}
-                    >
-                      {pendingCount > 0
-                        ? `${pendingCount} parcela(s) pendente(s)`
-                        : clientSales.length > 0
-                          ? 'Sem pendências'
-                          : 'Cliente cadastrado'}
-                      {clientInvested > 0 ? ` · Investido: ${money(clientInvested)}` : ''}
-                    </span>
+
+                    {clientSales.length > 0 ? (
+                      <>
+                        <span className="text-xs text-zinc-300 tabular-figure block mt-0.5 truncate">
+                          {clientSales.length} {clientSales.length === 1 ? 'operação' : 'operações'} ·{' '}
+                          {money(totalVolume)}
+                        </span>
+                        <span className="text-[11px] font-medium text-zinc-400 block mt-0.5 truncate tabular-figure">
+                          {pendingCount > 0
+                            ? `${pendingCount} ${pendingCount === 1 ? 'parcela em aberto' : 'parcelas em aberto'}`
+                            : 'Sem pendências'}
+                          {clientInvested > 0 ? ` · Investido: ${money(clientInvested)}` : ''}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {contactLabel && (
+                          <span className="text-xs text-zinc-400 tabular-figure block mt-0.5 truncate">
+                            {contactLabel}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-zinc-500 block mt-0.5 truncate">
+                          Sem operações ativas
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
                 <ArrowRight
-                  size={16}
-                  className="text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0"
+                  size={15}
+                  className="text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
                 />
               </button>
             );
@@ -1041,8 +1048,8 @@ export function ClientsView({
               }}
               className="fixed inset-0 bg-black/80"
             />
-            <div className="relative z-10 w-full max-w-lg rounded-2xl bg-[#0E1014] border border-[#23272F] p-5 sm:p-7 max-h-[85dvh] overflow-y-auto overscroll-contain custom-scrollbar shadow-[0_24px_60px_rgba(0,0,0,0.9)]">
-              <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#23272F]">
+            <div className="relative z-10 w-full max-w-lg rounded-2xl bg-[#121215] border border-white/[0.08] p-5 sm:p-7 max-h-[85dvh] overflow-y-auto overscroll-contain custom-scrollbar shadow-[0_24px_60px_rgba(0,0,0,0.9)]">
+              <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/[0.08]">
                 <div>
                   <h3 className="text-lg font-bold text-white">
                     {editingClientRecord ? 'Editar Cadastro do Cliente' : 'Cadastrar Novo Cliente'}

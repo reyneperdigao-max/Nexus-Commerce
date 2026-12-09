@@ -163,11 +163,11 @@ export function LoginScreen() {
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center text-center mb-6"
         >
-          <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-3xl bg-[#000000] border border-white/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.85)] overflow-hidden flex items-center justify-center mb-3">
+          <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-3xl bg-[#000000] border border-white/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.85)] overflow-hidden flex items-center justify-center mb-3 p-3">
             <img
-              src="/assets/aistudio/IMG_8637_2_3058179b.png"
+              src="/pwa-512x512.png"
               alt="Nexus Commerce"
-              className="w-full h-full object-cover scale-[1.52] select-none pointer-events-none"
+              className="w-full h-full object-contain select-none pointer-events-none"
             />
           </div>
           <p className="text-xs text-zinc-400">Gestão Comercial &amp; Controle de Recebíveis</p>

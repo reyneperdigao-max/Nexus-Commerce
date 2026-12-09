@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -24,6 +25,8 @@ import {
   CreditCard,
   Receipt,
   User,
+  MoreHorizontal,
+  Plus,
 } from 'lucide-react';
 import { Client, Installment, Product, Sale, SaleType, CardDownPaymentMethod, Settings } from '../../types';
 import { formatLocalDateBR, getLocalDateString, getFutureLocalDateString, parseDateToMidnight } from '../../lib/dateUtils';
@@ -86,18 +89,18 @@ function getSaleModalityBadge(sale: Sale) {
   if (sale.saleType === 'pix') {
     return {
       label: 'Pix',
-      className: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25',
+      className: 'bg-white/[0.05] text-zinc-200 border-white/[0.12]',
     };
   }
   if (sale.saleType === 'credit_card') {
     return {
       label: 'Crédito',
-      className: 'bg-sky-500/12 text-sky-300 border-sky-500/25',
+      className: 'bg-white/[0.05] text-zinc-200 border-white/[0.12]',
     };
   }
   return {
     label: 'Crediário',
-    className: 'bg-white/[0.06] text-zinc-300 border-[#23272F]',
+    className: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
   };
 }
 
@@ -191,6 +194,44 @@ export function SalesView({
   const [cardTotalVal, setCardTotalVal] = useState<string>('');
   const [isSubmittingSale, setIsSubmittingSale] = useState(false);
   const initFormKeyRef = useRef<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<{
+    sale: Sale;
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const closeMenu = () => setOpenMenu(null);
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    window.addEventListener('click', closeMenu);
+    window.addEventListener('scroll', closeMenu, true);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('click', closeMenu);
+      window.removeEventListener('scroll', closeMenu, true);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [openMenu]);
+
+  const handleToggleSaleMenu = (e: MouseEvent<HTMLButtonElement>, sale: Sale) => {
+    e.stopPropagation();
+    if (openMenu && openMenu.sale.id === sale.id) {
+      setOpenMenu(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const right = Math.max(12, window.innerWidth - rect.right);
+    const shouldOpenUp = rect.bottom + 260 > window.innerHeight;
+    setOpenMenu(
+      shouldOpenUp
+        ? { sale, bottom: window.innerHeight - rect.top + 6, right }
+        : { sale, top: rect.bottom + 6, right }
+    );
+  };
 
   useEffect(() => {
     if (!showSaleForm) {
@@ -503,16 +544,16 @@ export function SalesView({
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-5 sm:p-8 glass-card max-w-4xl mx-auto w-full border-[#23272F]"
+          className="p-5 sm:p-8 bg-[#121215] border border-white/[0.08] rounded-2xl max-w-4xl mx-auto w-full"
         >
           {/* Cabeçalho com botão Voltar */}
-          <div className="flex items-center justify-between gap-3 pb-5 mb-5 border-b border-[#23272F]">
+          <div className="flex items-center justify-between gap-3 pb-5 mb-5 border-b border-white/[0.08]">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 disabled={savingNewClient}
                 onClick={() => setIsClientSelectionScreenOpen(false)}
-                className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                className="h-9 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <ArrowLeft size={14} />
                 <span>Voltar</span>
@@ -529,14 +570,14 @@ export function SalesView({
           </div>
 
           {/* Duas opções claras logo no início */}
-          <div className="grid grid-cols-2 gap-2.5 p-1 rounded-xl bg-[#000000] border border-[#23272F] mb-5">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#09090B] border border-white/[0.08] mb-5">
             <button
               type="button"
               disabled={savingNewClient}
               onClick={() => setClientScreenTab('existing')}
-              className={`h-10 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              className={`h-10 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                 clientScreenTab === 'existing'
-                  ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] shadow-[0_2px_10px_rgba(255,255,255,0.12)]'
+                  ? 'bg-white text-[#09090B]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -547,9 +588,9 @@ export function SalesView({
               type="button"
               disabled={savingNewClient}
               onClick={() => setClientScreenTab('new')}
-              className={`h-10 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              className={`h-10 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                 clientScreenTab === 'new'
-                  ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] shadow-[0_2px_10px_rgba(255,255,255,0.12)]'
+                  ? 'bg-white text-[#09090B]'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -1504,43 +1545,18 @@ export function SalesView({
   }
 
   return (
-    <div className="flex flex-col gap-6 animate-view-enter">
-      {/* Header & Ações Rápidas */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Vendas & Recebíveis</h1>
-          <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
-            Gestão de vendas Pix, Cartão de Crédito e Crediário da Loja
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <button
-            type="button"
-            onClick={onQuickPayment}
-            className="h-10 px-3.5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <DollarSign size={15} />
-            <span>Quitar Parcela</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onQuickAdvance}
-            className="h-10 px-3.5 bg-[#0E1014] hover:bg-[#121418] border border-[#23272F] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <Zap size={15} className="text-[#E5E7EB]" />
-            <span>Antecipar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onDownloadReportPDF}
-            className="h-10 px-3.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <FileText size={15} />
-            <span className="hidden sm:inline">Exportar PDF</span>
-          </button>
+    <div className="flex flex-col gap-5 animate-view-enter">
+      {/* Header & Barra de Ações */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Vendas & Recebíveis
+            </h1>
+            <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
+              Gestão de vendas Pix, Cartão de Crédito e Crediário da Loja
+            </p>
+          </div>
 
           <button
             type="button"
@@ -1548,22 +1564,54 @@ export function SalesView({
               setShowSaleForm(true);
               setSaleToEdit(null);
             }}
-            className="h-10 px-4 sm:px-5 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] transition-all rounded-xl font-bold text-xs flex items-center gap-2 shadow-[0_4px_16px_rgba(255,255,255,0.14)] shrink-0 cursor-pointer ml-auto sm:ml-0"
+            className="h-10 px-4 bg-white hover:bg-zinc-200 text-[#09090B] transition-colors rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer w-full sm:w-auto"
           >
-            <ShoppingBag size={15} strokeWidth={2.5} />
+            <Plus size={15} strokeWidth={2.6} />
             <span>Nova Operação</span>
+          </button>
+        </div>
+
+        {/* Barra secundária compacta em linha única */}
+        <div className="grid grid-cols-3 sm:flex sm:items-center gap-2">
+          <button
+            type="button"
+            onClick={onQuickPayment}
+            className="h-9 px-2.5 sm:px-3.5 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-200 rounded-xl text-[11px] sm:text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <DollarSign size={13} className="text-zinc-400 shrink-0" />
+            <span className="truncate">Quitar Parcela</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onQuickAdvance}
+            className="h-9 px-2.5 sm:px-3.5 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-200 rounded-xl text-[11px] sm:text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Zap size={13} className="text-zinc-400 shrink-0" />
+            <span className="truncate">Antecipar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onDownloadReportPDF}
+            className="h-9 px-2.5 sm:px-3.5 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-200 rounded-xl text-[11px] sm:text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <FileText size={13} className="text-zinc-400 shrink-0" />
+            <span className="truncate">Documentos</span>
           </button>
         </div>
       </div>
 
       {/* Filtros & Busca */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-        <div className="flex flex-wrap bg-[#0E1014] border border-[#23272F] rounded-xl p-1 gap-1 w-full md:w-auto">
+        <div className="grid grid-cols-3 md:flex bg-[#121215] border border-white/[0.08] rounded-xl p-1 gap-1 w-full md:w-auto">
           <button
             type="button"
             onClick={() => setFilterStatus('Todos')}
-            className={`flex-1 sm:flex-initial h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              filterStatus === 'Todos' ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]' : 'text-zinc-400 hover:text-white'
+            className={`h-8 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure ${
+              filterStatus === 'Todos'
+                ? 'bg-white text-[#09090B]'
+                : 'text-zinc-400 hover:text-white'
             }`}
           >
             Todas ({activeCount})
@@ -1571,64 +1619,57 @@ export function SalesView({
           <button
             type="button"
             onClick={() => setFilterStatus('Atrasados')}
-            className={`flex-1 sm:flex-initial h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              filterStatus === 'Atrasados' ? 'bg-red-500 text-white' : 'text-red-400 hover:bg-red-500/10'
+            className={`h-8 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure inline-flex items-center justify-center gap-1.5 ${
+              filterStatus === 'Atrasados'
+                ? 'bg-white text-[#09090B]'
+                : 'text-zinc-400 hover:text-white'
             }`}
           >
-            Atrasados ({overdueCount})
+            <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
+            <span>Atrasados ({overdueCount})</span>
           </button>
           <button
             type="button"
             onClick={() => setFilterStatus('Hoje')}
-            className={`flex-1 sm:flex-initial h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              filterStatus === 'Hoje' ? 'bg-amber-500 text-[#000000]' : 'text-amber-300 hover:bg-amber-500/10'
+            className={`h-8 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure inline-flex items-center justify-center gap-1.5 ${
+              filterStatus === 'Hoje'
+                ? 'bg-white text-[#09090B]'
+                : 'text-zinc-400 hover:text-white'
             }`}
           >
-            Vence Hoje ({dueTodayCount})
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0" />
+            <span>Hoje ({dueTodayCount})</span>
           </button>
         </div>
 
         <div className="relative w-full md:w-72">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" size={16} />
+          <Search
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+            size={15}
+          />
           <input
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Filtrar cliente ou produto..."
-            className="fintech-input w-full pl-10 pr-4"
+            placeholder="Buscar cliente ou aparelho..."
+            className="h-10 w-full bg-[#121215] border border-white/[0.08] focus:border-white/25 rounded-xl pl-10 pr-4 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none transition-colors"
           />
         </div>
       </div>
 
       {/* Lista Vazia */}
       {filteredSales.length === 0 ? (
-        <div
-          className={`glass-card p-12 sm:p-16 flex flex-col items-center justify-center text-center gap-4 ${
-            filterStatus === 'Atrasados'
-              ? 'border-red-500/25'
-              : filterStatus === 'Hoje'
-                ? 'border-amber-500/25'
-                : 'border-[#23272F]'
-          }`}
-        >
-          <div
-            className={`w-16 h-16 rounded-2xl grid place-items-center ${
-              filterStatus === 'Atrasados'
-                ? 'bg-red-500/15 text-red-400 border border-red-500/25'
-                : filterStatus === 'Hoje'
-                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
-                  : 'bg-white/[0.08] text-[#E5E7EB] border border-white/[0.15]'
-            }`}
-          >
+        <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-12 sm:p-16 flex flex-col items-center justify-center text-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-zinc-300 grid place-items-center">
             {filterStatus === 'Atrasados' ? (
-              <AlertCircle size={30} />
+              <AlertCircle size={26} />
             ) : filterStatus === 'Hoje' ? (
-              <Calendar size={30} />
+              <Calendar size={26} />
             ) : (
-              <CheckCircle2 size={30} />
+              <CheckCircle2 size={26} />
             )}
           </div>
-          <h3 className="text-lg sm:text-xl font-bold text-white">
+          <h3 className="text-base sm:text-lg font-bold text-white">
             {filterStatus === 'Atrasados'
               ? 'Nenhum contrato em atraso'
               : filterStatus === 'Hoje'
@@ -1654,8 +1695,8 @@ export function SalesView({
         </div>
       ) : (
         <>
-          {/* MOBILE VIEW: Cards Responsivos (sem tabela esticada) */}
-          <div className="flex flex-col gap-3.5 lg:hidden">
+          {/* MOBILE VIEW: Cards Executivos Compactos */}
+          <div className="flex flex-col gap-3 lg:hidden">
             {filteredSales.map((sale) => {
               const sInstallments = installments.filter((i) => i.saleId === sale.id);
               const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
@@ -1669,11 +1710,13 @@ export function SalesView({
                   : 0;
               const isExpanded = !isReceiptSale && expandedSaleId === sale.id;
               const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
-              const hasPending = !isReceiptSale && sInstallments.some((i) => i.status === 'Pendente');
 
               return (
-                <div key={sale.id} className="glass-card overflow-hidden">
-                  <div className="p-4 flex flex-col gap-3.5">
+                <div
+                  key={sale.id}
+                  className="bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden"
+                >
+                  <div className="p-4 flex flex-col gap-3">
                     <div
                       onClick={() => {
                         if (isReceiptSale) {
@@ -1682,37 +1725,45 @@ export function SalesView({
                           setExpandedSaleId(isExpanded ? null : sale.id);
                         }
                       }}
-                      className="flex items-start justify-between gap-3 cursor-pointer"
+                      className="flex items-start justify-between gap-2.5 cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/[0.1] text-zinc-200 flex items-center justify-center font-bold text-sm shrink-0">
                           {sale.client.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <strong className="text-sm font-bold text-white block truncate">{sale.client}</strong>
+                            <strong className="text-sm font-semibold text-white block truncate">
+                              {sale.client}
+                            </strong>
                             <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold border ${modalityBadge.className}`}
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${modalityBadge.className}`}
                             >
                               {modalityBadge.label}
                             </span>
                           </div>
-                          <span className="text-xs text-zinc-400 block truncate">{sale.productName}</span>
+                          <span className="text-xs text-zinc-400 block truncate mt-0.5">
+                            {sale.productName}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="flex flex-col items-end gap-1 shrink-0">
+                      <div className="flex flex-col items-end shrink-0">
                         {isReceiptSale ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
-                            <Check size={10} /> {sale.saleType === 'pix' ? 'À vista' : `${sale.cardInstallments || sale.installmentsCount || 1}x Cartão`}
-                          </span>
-                        ) : isSigned ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
-                            <ShieldCheck size={11} /> Assinado
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-zinc-300 bg-white/[0.04] px-2 py-0.5 rounded-md border border-white/[0.08]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                            {sale.saleType === 'pix'
+                              ? 'À vista'
+                              : `${sale.cardInstallments || sale.installmentsCount || 1}x Cartão`}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25">
-                            <PenTool size={10} /> Pendente
+                          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-zinc-300 bg-white/[0.04] px-2 py-0.5 rounded-md border border-white/[0.08]">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isSigned ? 'bg-emerald-400/80' : 'bg-zinc-400'
+                              }`}
+                            />
+                            {isSigned ? 'Assinado' : 'Pendente'}
                           </span>
                         )}
                       </div>
@@ -1721,19 +1772,19 @@ export function SalesView({
                     <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.06] text-xs">
                       <div>
                         <span className="text-[11px] text-zinc-500 block">Total</span>
-                        <strong className="text-white font-bold tabular-figure block mt-0.5">
+                        <strong className="text-white font-semibold tabular-figure block mt-0.5">
                           {money(sale.total)}
                         </strong>
                       </div>
                       <div>
                         <span className="text-[11px] text-zinc-500 block">Lucro</span>
-                        <strong className="text-emerald-400 font-bold tabular-figure block mt-0.5">
+                        <strong className="text-zinc-200 font-semibold tabular-figure block mt-0.5">
                           +{money(sale.profit)}
                         </strong>
                       </div>
                       <div className="text-right">
                         <span className="text-[11px] text-zinc-500 block">
-                          {isReceiptSale ? 'Pagamento' : 'Progresso'}
+                          {isReceiptSale ? 'Status' : 'Progresso'}
                         </span>
                         <strong className="text-zinc-200 font-semibold tabular-figure block mt-0.5">
                           {isReceiptSale ? 'Quitada' : `${paidCount}/${totalCount}`}
@@ -1741,104 +1792,70 @@ export function SalesView({
                       </div>
                     </div>
 
-                    <div className="h-1.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-[#D1D5DB] to-[#FFFFFF] transition-all duration-300" style={{ width: `${progressPercent}%` }} />
+                    <div className="h-1 w-full bg-white/[0.06] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-zinc-200 transition-all duration-300"
+                        style={{ width: `${progressPercent}%` }}
+                      />
                     </div>
 
-                    {/* Ações Mobile */}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {/* Ações Mobile: até 2 botões principais + menu ••• */}
+                    <div className="flex items-center gap-2 pt-0.5">
                       {!isReceiptSale && (
                         <button
                           type="button"
                           onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
-                          className={`flex-1 h-9 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer ${
+                          className={`flex-1 h-9 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
                             isExpanded
-                              ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
-                              : 'bg-white/[0.04] text-zinc-200 border-white/[0.1]'
+                              ? 'bg-white text-[#09090B] border-white'
+                              : 'bg-white/[0.04] text-zinc-200 border-white/[0.08] hover:border-white/20'
                           }`}
                         >
                           <DollarSign size={13} />
-                          <span>{isExpanded ? 'Ocultar Parcelas' : 'Parcelas'}</span>
-                          <ChevronDown size={13} className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                        </button>
-                      )}
-
-                      {hasPending && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenAdvanceModal(sale)}
-                          className="h-9 px-3 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Zap size={13} />
-                          <span>Antecipar</span>
-                        </button>
-                      )}
-
-                      {!isReceiptSale && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenShareSignModal(sale)}
-                          className="h-9 w-9 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] grid place-items-center cursor-pointer"
-                          title="Link de Assinatura"
-                        >
-                          <PenTool size={14} />
+                          <span>{isExpanded ? 'Ocultar' : 'Parcelas'}</span>
+                          <ChevronDown
+                            size={13}
+                            className={`transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                          />
                         </button>
                       )}
 
                       <button
                         type="button"
                         onClick={() => onViewContract(sale)}
-                        className={
-                          isReceiptSale
-                            ? 'flex-1 h-9 px-3 rounded-lg border border-white/[0.15] bg-white/[0.06] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer'
-                            : 'h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 grid place-items-center cursor-pointer'
-                        }
-                        title={isReceiptSale ? 'Ver Recibo de Venda' : 'Ver Contrato'}
+                        className="flex-1 h-9 px-3 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <FileText size={14} />
-                        {isReceiptSale && <span>Recibo</span>}
+                        <FileText size={13} className="text-zinc-400" />
+                        <span>{isReceiptSale ? 'Recibo' : 'Documento'}</span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => {
-                          setSaleToEdit(sale);
-                          setShowSaleForm(true);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:text-white hover:border-white/30 grid place-items-center cursor-pointer"
-                        title={isReceiptSale ? 'Editar Venda' : 'Editar Contrato'}
+                        onClick={(e) => handleToggleSaleMenu(e, sale)}
+                        className="h-9 w-9 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white grid place-items-center transition-colors cursor-pointer shrink-0"
+                        aria-label="Mais opções"
                       >
-                        <Pencil size={14} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onDeleteSale(sale)}
-                        className="h-9 w-9 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-red-400 grid place-items-center cursor-pointer"
-                        title={isReceiptSale ? 'Excluir Venda' : 'Excluir Contrato'}
-                      >
-                        <Trash2 size={14} />
+                        <MoreHorizontal size={15} />
                       </button>
                     </div>
                   </div>
 
                   {/* Parcelas Expandidas (Mobile Touch-Friendly) */}
                   {isExpanded && (
-                    <div className="border-t border-white/[0.08] bg-[#000000]/80 p-4 flex flex-col gap-3">
+                    <div className="border-t border-white/[0.08] bg-[#09090B]/80 p-4 flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-zinc-300">Cronograma de Parcelas</span>
                         <button
                           type="button"
                           onClick={() => onShareSaleTableWhatsApp(sale)}
-                          className="h-8 px-3 rounded-lg bg-[#25D366]/12 border border-[#25D366]/25 text-[#25D366] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                          className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
-                          <MessageCircle size={12} />
+                          <MessageCircle size={12} className="text-zinc-400" />
                           <span>Enviar Tabela</span>
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {sInstallments
                           .sort((a, b) => a.number - b.number)
                           .map((inst) => {
@@ -1850,38 +1867,31 @@ export function SalesView({
                             return (
                               <div
                                 key={inst.id}
-                                className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                                  isPaid
-                                    ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-                                    : isOverdue
-                                      ? 'border-red-500/35 bg-red-500/[0.06]'
-                                      : isDueToday
-                                        ? 'border-amber-500/35 bg-amber-500/[0.06]'
-                                        : 'border-white/[0.08] bg-white/[0.02]'
-                                }`}
+                                className="p-3 rounded-xl border border-white/[0.08] bg-[#121215] flex items-center justify-between gap-3"
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5">
                                     <span
-                                      className={`text-xs font-semibold ${
+                                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                         isPaid
-                                          ? 'text-emerald-400'
+                                          ? 'bg-emerald-400/80'
                                           : isOverdue
-                                            ? 'text-red-400'
+                                            ? 'bg-red-400'
                                             : isDueToday
-                                              ? 'text-amber-300'
-                                              : 'text-zinc-300'
+                                              ? 'bg-amber-300'
+                                              : 'bg-zinc-500'
                                       }`}
-                                    >
+                                    />
+                                    <span className="text-xs font-medium text-zinc-300">
                                       Parcela {inst.number}/{totalCount}
                                     </span>
-                                    {isOverdue && <span className="text-[10px] text-red-400">(Atrasada)</span>}
-                                    {isDueToday && <span className="text-[10px] text-amber-300">(Hoje)</span>}
+                                    {isOverdue && <span className="text-[10px] text-red-400">· Atrasada</span>}
+                                    {isDueToday && <span className="text-[10px] text-amber-300">· Hoje</span>}
                                   </div>
                                   <p className="text-sm font-bold text-white tabular-figure mt-0.5">
                                     {money(inst.value)}
                                   </p>
-                                  <span className="text-[11px] text-zinc-400 tabular-figure">
+                                  <span className="text-[11px] text-zinc-500 tabular-figure">
                                     Venc: {formatLocalDateBR(inst.dueDate)}
                                   </span>
                                 </div>
@@ -1891,7 +1901,7 @@ export function SalesView({
                                     <button
                                       type="button"
                                       onClick={() => onViewReceipt(inst)}
-                                      className="h-9 px-3 rounded-lg bg-white/[0.07] border border-white/[0.12] text-zinc-200 text-xs font-semibold cursor-pointer"
+                                      className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium cursor-pointer"
                                     >
                                       Recibo
                                     </button>
@@ -1900,15 +1910,15 @@ export function SalesView({
                                       <button
                                         type="button"
                                         onClick={() => onShareInstallmentWhatsApp(sale, inst)}
-                                        className="h-9 w-9 rounded-lg bg-[#25D366]/15 border border-[#25D366]/30 text-[#25D366] grid place-items-center cursor-pointer"
+                                        className="h-8 w-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 grid place-items-center cursor-pointer"
                                         title="Cobrar no WhatsApp"
                                       >
-                                        <MessageCircle size={15} />
+                                        <MessageCircle size={14} />
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => onPayInstallment(inst)}
-                                        className="h-9 px-3 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold cursor-pointer"
+                                        className="h-8 px-3 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-xs font-bold cursor-pointer"
                                       >
                                         Quitar
                                       </button>
@@ -1926,13 +1936,13 @@ export function SalesView({
             })}
           </div>
 
-          {/* DESKTOP VIEW: Tabela Corporativa Expandida */}
-          <div className="hidden lg:block glass-card overflow-hidden">
+          {/* DESKTOP VIEW: Tabela Executiva */}
+          <div className="hidden lg:block bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden">
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-white/[0.08] bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-zinc-400 h-12">
-                    <th className="px-5 py-3">Comprador / Assinatura</th>
+                  <tr className="border-b border-white/[0.08] text-[11px] font-medium uppercase tracking-wider text-zinc-500 h-11">
+                    <th className="px-5 py-3">Comprador / Modalidade</th>
                     <th className="px-4 py-3">Produto</th>
                     <th className="px-4 py-3 text-right">Valor Total</th>
                     <th className="px-4 py-3 text-right">Lucro</th>
@@ -1941,7 +1951,7 @@ export function SalesView({
                     <th className="px-5 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05] text-zinc-200">
+                <tbody className="divide-y divide-white/[0.06] text-zinc-200">
                   {filteredSales.map((sale) => {
                     const sInstallments = installments.filter((i) => i.saleId === sale.id);
                     const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
@@ -1967,7 +1977,7 @@ export function SalesView({
                             }}
                           >
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB] flex items-center justify-center font-bold text-sm shrink-0">
+                              <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/[0.1] text-zinc-200 flex items-center justify-center font-bold text-sm shrink-0">
                                 {sale.client.charAt(0).toUpperCase()}
                               </div>
                               <div className="min-w-0">
@@ -1976,20 +1986,20 @@ export function SalesView({
                                     {sale.client}
                                   </strong>
                                   <span
-                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${modalityBadge.className}`}
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${modalityBadge.className}`}
                                   >
                                     {modalityBadge.label}
                                   </span>
-                                  {!isReceiptSale &&
-                                    (isSigned ? (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-0.5 rounded-md border border-emerald-500/25">
-                                        <ShieldCheck size={10} /> Assinado
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25">
-                                        <PenTool size={9} /> Pendente
-                                      </span>
-                                    ))}
+                                  {!isReceiptSale && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-zinc-400 bg-white/[0.04] px-2 py-0.5 rounded-md border border-white/[0.08]">
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full ${
+                                          isSigned ? 'bg-emerald-400/80' : 'bg-zinc-400'
+                                        }`}
+                                      />
+                                      {isSigned ? 'Assinado' : 'Pendente'}
+                                    </span>
+                                  )}
                                 </div>
                                 <span className="text-[11px] text-zinc-500 font-mono tabular-figure block mt-0.5">
                                   #{sale.id.substring(0, 8).toUpperCase()}
@@ -2022,7 +2032,7 @@ export function SalesView({
                               {money(sale.total)}
                             </strong>
                             {sale.saleType === 'pix' ? (
-                              <span className="text-[11px] text-emerald-400/90 tabular-figure block mt-0.5">
+                              <span className="text-[11px] text-zinc-400 tabular-figure block mt-0.5">
                                 À vista confirmado
                               </span>
                             ) : sale.saleType === 'credit_card' ? (
@@ -2035,7 +2045,7 @@ export function SalesView({
                                 {money(sale.cardInstallmentValue || sale.installmentValue || sale.total)}
                               </span>
                             ) : sale.isInterestOnly ? (
-                              <span className="inline-block px-2 py-0.5 rounded bg-white/[0.08] text-[#E5E7EB] border border-white/[0.12] text-[10px] font-semibold mt-0.5 tabular-figure">
+                              <span className="inline-block px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300 border border-white/[0.1] text-[10px] font-medium mt-0.5 tabular-figure">
                                 Juros {sale.interestRate}% a.m.
                               </span>
                             ) : (
@@ -2052,7 +2062,7 @@ export function SalesView({
                               else setExpandedSaleId(isExpanded ? null : sale.id);
                             }}
                           >
-                            <strong className="text-emerald-400 text-sm font-bold tabular-figure block">
+                            <strong className="text-zinc-100 text-sm font-bold tabular-figure block">
                               +{money(sale.profit)}
                             </strong>
                             <span className="text-[11px] text-zinc-500 block mt-0.5">
@@ -2074,9 +2084,9 @@ export function SalesView({
                                 </span>
                                 <span className="font-semibold text-zinc-200">{Math.round(progressPercent)}%</span>
                               </div>
-                              <div className="h-1.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
+                              <div className="h-1 w-full bg-white/[0.06] rounded-full overflow-hidden">
                                 <div
-                                  className="h-full bg-gradient-to-r from-[#D1D5DB] to-[#FFFFFF] transition-all duration-300"
+                                  className="h-full bg-zinc-200 transition-all duration-300"
                                   style={{ width: `${progressPercent}%` }}
                                 />
                               </div>
@@ -2090,13 +2100,12 @@ export function SalesView({
                               else setExpandedSaleId(isExpanded ? null : sale.id);
                             }}
                           >
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
-                                sale.status === 'Ativa'
-                                  ? 'bg-sky-500/10 text-sky-300 border-sky-500/25'
-                                  : 'bg-emerald-500/12 text-emerald-400 border-emerald-500/25'
-                              }`}
-                            >
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border bg-white/[0.04] border-white/[0.08] text-zinc-300">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  sale.status === 'Ativa' ? 'bg-zinc-300' : 'bg-emerald-400/80'
+                                }`}
+                              />
                               {sale.status === 'Ativa' ? 'Ativa' : 'Liquidada'}
                             </span>
                           </td>
@@ -2109,8 +2118,8 @@ export function SalesView({
                                   onClick={() => setExpandedSaleId(isExpanded ? null : sale.id)}
                                   className={`h-8 px-2.5 rounded-lg border transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer shrink-0 ${
                                     isExpanded
-                                      ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] border-white'
-                                      : 'border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:border-white/[0.2]'
+                                      ? 'bg-white text-[#09090B] border-white'
+                                      : 'border-white/[0.08] bg-white/[0.04] text-zinc-200 hover:border-white/[0.2]'
                                   }`}
                                   title={isExpanded ? 'Ocultar Parcelas' : 'Receber / Ver Parcelas'}
                                 >
@@ -2123,108 +2132,30 @@ export function SalesView({
                                 </button>
                               )}
 
-                              {!isReceiptSale && sInstallments.some((i) => i.status === 'Pendente') && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenAdvanceModal(sale)}
-                                  className="h-8 px-2.5 rounded-lg border border-white/[0.18] bg-white/[0.08] hover:bg-white hover:text-[#000000] text-[#E5E7EB] text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                                  title="Antecipar Parcelas com Desconto"
-                                >
-                                  <Zap size={12} />
-                                  <span>Antecipar</span>
-                                </button>
-                              )}
-
-                              {!isReceiptSale && sale.isInterestOnly && sale.status === 'Ativa' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const pending = sInstallments.find((i) => i.status === 'Pendente');
-                                    if (pending) {
-                                      onOpenAmortize(pending);
-                                    } else {
-                                      onShowToast('Não há parcelas pendentes para amortizar nesta venda.', 'error');
-                                    }
-                                  }}
-                                  className="h-8 w-8 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] hover:bg-white hover:text-[#000000] transition-colors grid place-items-center cursor-pointer"
-                                  title="Amortizar Valor"
-                                >
-                                  <Minus size={13} />
-                                </button>
-                              )}
-
-                              {!isReceiptSale && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenShareSignModal(sale)}
-                                  className="h-8 w-8 rounded-lg border border-white/[0.18] bg-white/[0.08] text-[#E5E7EB] hover:bg-white hover:text-[#000000] transition-colors grid place-items-center cursor-pointer"
-                                  title="Link de Assinatura Eletrônica"
-                                >
-                                  <PenTool size={13} />
-                                </button>
-                              )}
-
-                              {!isReceiptSale && isSigned && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenAuditModal(sale)}
-                                  className="h-8 w-8 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-600 hover:text-white transition-colors grid place-items-center cursor-pointer"
-                                  title="Certificado e Auditoria Digital"
-                                >
-                                  <ShieldCheck size={13} />
-                                </button>
-                              )}
-
                               <button
                                 type="button"
                                 onClick={() => onViewContract(sale)}
-                                className={
-                                  isReceiptSale
-                                    ? 'h-8 px-2.5 rounded-lg border border-white/[0.15] bg-white/[0.06] text-white hover:bg-white hover:text-[#000000] transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0'
-                                    : 'h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer'
-                                }
+                                className="h-8 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-200 hover:bg-white hover:text-[#09090B] transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0"
                                 title={isReceiptSale ? 'Ver Recibo de Venda' : 'Ver Contrato'}
                               >
-                                <FileText size={13} />
-                                {isReceiptSale && <span>Recibo</span>}
+                                <FileText size={12} />
+                                <span>{isReceiptSale ? 'Recibo' : 'Documento'}</span>
                               </button>
 
                               <button
                                 type="button"
-                                onClick={() => onDownloadContract(sale)}
-                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/40 transition-colors grid place-items-center cursor-pointer"
-                                title={isReceiptSale ? 'Baixar PDF do Recibo' : 'Baixar PDF'}
+                                onClick={(e) => handleToggleSaleMenu(e, sale)}
+                                className="h-8 w-8 rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:text-white hover:border-white/25 transition-colors grid place-items-center cursor-pointer shrink-0"
+                                title="Mais opções"
                               >
-                                <Download size={13} />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSaleToEdit(sale);
-                                  setShowSaleForm(true);
-                                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                                }}
-                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-white hover:border-white/30 transition-colors grid place-items-center cursor-pointer"
-                                title={isReceiptSale ? 'Editar Venda' : 'Editar Contrato'}
-                              >
-                                <Pencil size={13} />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => onDeleteSale(sale)}
-                                className="h-8 w-8 rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-400 hover:text-red-400 hover:border-red-500/40 transition-colors grid place-items-center cursor-pointer"
-                                title={isReceiptSale ? 'Excluir Venda' : 'Excluir Contrato'}
-                              >
-                                <Trash2 size={13} />
+                                <MoreHorizontal size={14} />
                               </button>
                             </div>
                           </td>
                         </tr>
 
                         {isExpanded && (
-                          <tr className="bg-[#000000]/85 border-b border-white/[0.08]">
+                          <tr className="bg-[#09090B]/80 border-b border-white/[0.08]">
                             <td colSpan={7} className="p-6">
                               <div className="flex flex-col gap-4 animate-view-enter">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2232,12 +2163,12 @@ export function SalesView({
                                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                                       <span>Cronograma de Liquidação</span>
                                       {sInstallments.some((i) => i.status === 'Pendente') && (
-                                        <span className="px-2 py-0.5 rounded-md bg-white/[0.08] text-[#D1D5DB] text-[11px] font-semibold border border-white/[0.15] tabular-figure">
-                                          {sInstallments.filter((i) => i.status === 'Pendente').length} pendente(s)
+                                        <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-medium border border-white/[0.1] tabular-figure">
+                                          {sInstallments.filter((i) => i.status === 'Pendente').length} em aberto
                                         </span>
                                       )}
                                     </h4>
-                                    <p className="text-xs text-zinc-400 mt-0.5">
+                                    <p className="text-xs text-zinc-500 mt-0.5">
                                       Registre quitações individuais, envie cobranças por WhatsApp ou antecipe parcelas
                                     </p>
                                   </div>
@@ -2246,16 +2177,16 @@ export function SalesView({
                                     <button
                                       type="button"
                                       onClick={() => onShareSaleTableWhatsApp(sale)}
-                                      className="h-9 px-3.5 bg-[#25D366]/12 border border-[#25D366]/25 text-[#25D366] hover:bg-[#25D366] hover:text-white rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                                      className="h-9 px-3.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
                                     >
-                                      <MessageCircle size={14} />
+                                      <MessageCircle size={14} className="text-zinc-400" />
                                       <span>Compartilhar Tabela</span>
                                     </button>
                                     {sInstallments.some((i) => i.status === 'Pendente') && (
                                       <button
                                         type="button"
                                         onClick={() => onOpenAdvanceModal(sale)}
-                                        className="h-9 px-3.5 bg-white/[0.08] hover:bg-white hover:text-[#000000] border border-white/[0.18] text-[#E5E7EB] rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                                        className="h-9 px-3.5 bg-white/[0.06] hover:bg-white hover:text-[#09090B] border border-white/[0.12] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                                       >
                                         <Zap size={14} />
                                         <span>Antecipar Parcelas</span>
@@ -2276,39 +2207,32 @@ export function SalesView({
                                       return (
                                         <div
                                           key={inst.id}
-                                          className={`p-3.5 rounded-xl border flex flex-col justify-between gap-3 ${
-                                            isPaid
-                                              ? 'border-emerald-500/25 bg-emerald-500/[0.06]'
-                                              : isOverdue
-                                                ? 'border-red-500/35 bg-red-500/[0.06]'
-                                                : isDueToday
-                                                  ? 'border-amber-500/35 bg-amber-500/[0.06]'
-                                                  : 'border-white/[0.08] bg-white/[0.02]'
-                                          }`}
+                                          className="p-3.5 rounded-xl border border-white/[0.08] bg-[#121215] flex flex-col justify-between gap-3"
                                         >
                                           <div>
                                             <div className="flex items-center justify-between gap-1">
-                                              <span
-                                                className={`text-[11px] font-semibold ${
-                                                  isPaid
-                                                    ? 'text-emerald-400'
-                                                    : isOverdue
-                                                      ? 'text-red-400'
-                                                      : isDueToday
-                                                        ? 'text-amber-300'
-                                                        : 'text-zinc-400'
-                                                }`}
-                                              >
+                                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                                                <span
+                                                  className={`w-1.5 h-1.5 rounded-full ${
+                                                    isPaid
+                                                      ? 'bg-emerald-400/80'
+                                                      : isOverdue
+                                                        ? 'bg-red-400'
+                                                        : isDueToday
+                                                          ? 'bg-amber-300'
+                                                          : 'bg-zinc-500'
+                                                  }`}
+                                                />
                                                 Parcela {inst.number}
                                                 {isOverdue ? ' · Atrasada' : isDueToday ? ' · Hoje' : ''}
                                               </span>
                                               {isPaid ? (
-                                                <Check size={12} className="text-emerald-400" />
+                                                <Check size={12} className="text-emerald-400/80" />
                                               ) : (
                                                 <button
                                                   type="button"
                                                   onClick={() => onEditDueDate(inst)}
-                                                  className="w-6 h-6 rounded-md bg-white/[0.04] hover:bg-white/[0.12] border border-white/[0.08] hover:border-white/[0.25] text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer"
+                                                  className="w-6 h-6 rounded-md bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-400 hover:text-white grid place-items-center transition-colors cursor-pointer"
                                                   title="Alterar prazo de vencimento"
                                                 >
                                                   <Calendar size={11} />
@@ -2319,18 +2243,17 @@ export function SalesView({
                                               {money(inst.value)}
                                             </p>
                                             {isPaid ? (
-                                              <span className="text-[11px] text-zinc-400 tabular-figure block mt-0.5">
+                                              <span className="text-[11px] text-zinc-500 tabular-figure block mt-0.5">
                                                 {formatLocalDateBR(inst.dueDate)}
                                               </span>
                                             ) : (
                                               <button
                                                 type="button"
                                                 onClick={() => onEditDueDate(inst)}
-                                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-white transition-colors cursor-pointer tabular-figure"
+                                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white transition-colors cursor-pointer tabular-figure"
                                                 title="Clique para alterar o prazo de vencimento"
                                               >
                                                 <span>{formatLocalDateBR(inst.dueDate)}</span>
-                                                {isOverdue ? ' · Atrasada' : isDueToday ? ' · Hoje' : ''}
                                               </button>
                                             )}
                                           </div>
@@ -2339,7 +2262,7 @@ export function SalesView({
                                             <button
                                               type="button"
                                               onClick={() => onViewReceipt(inst)}
-                                              className="w-full h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                                              className="w-full h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-[11px] font-semibold cursor-pointer transition-colors"
                                             >
                                               Ver Recibo
                                             </button>
@@ -2348,16 +2271,16 @@ export function SalesView({
                                               <button
                                                 type="button"
                                                 onClick={() => onPayInstallment(inst)}
-                                                className="h-8 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] text-[11px] font-bold cursor-pointer transition-all"
+                                                className="h-8 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-[11px] font-bold cursor-pointer transition-colors"
                                               >
                                                 Quitar
                                               </button>
                                               <button
                                                 type="button"
                                                 onClick={() => onShareInstallmentWhatsApp(sale, inst)}
-                                                className="h-8 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366] border border-[#25D366]/30 text-[#25D366] hover:text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                                className="h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
                                               >
-                                                <MessageCircle size={11} />
+                                                <MessageCircle size={11} className="text-zinc-400" />
                                                 <span>Cobrar</span>
                                               </button>
                                             </div>
@@ -2379,6 +2302,135 @@ export function SalesView({
           </div>
         </>
       )}
+
+      {/* Menu Flutuante ••• (Renderizado em portal para nunca ser cortado) */}
+      {openMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              top: openMenu.top !== undefined ? `${openMenu.top}px` : undefined,
+              bottom: openMenu.bottom !== undefined ? `${openMenu.bottom}px` : undefined,
+              right: `${openMenu.right}px`,
+            }}
+            className="fixed z-50 w-52 rounded-xl bg-[#121215] border border-white/[0.12] p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.85)] flex flex-col gap-0.5"
+          >
+            {(() => {
+              const target = openMenu.sale;
+              const isReceipt = target.saleType === 'pix' || target.saleType === 'credit_card';
+              const targetInsts = installments.filter((i) => i.saleId === target.id);
+              const hasPending = !isReceipt && targetInsts.some((i) => i.status === 'Pendente');
+              const isSigned = Boolean(target.isSigned || target.signature?.signed);
+
+              return (
+                <>
+                  {hasPending && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenAdvanceModal(target);
+                      }}
+                      className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      <Zap size={13} className="text-zinc-400" />
+                      <span>Antecipar Parcelas</span>
+                    </button>
+                  )}
+
+                  {!isReceipt && target.isInterestOnly && target.status === 'Ativa' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        const pending = targetInsts.find((i) => i.status === 'Pendente');
+                        if (pending) {
+                          onOpenAmortize(pending);
+                        } else {
+                          onShowToast('Não há parcelas pendentes para amortizar nesta venda.', 'error');
+                        }
+                      }}
+                      className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      <Minus size={13} className="text-zinc-400" />
+                      <span>Amortizar Principal</span>
+                    </button>
+                  )}
+
+                  {!isReceipt && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenShareSignModal(target);
+                      }}
+                      className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      <PenTool size={13} className="text-zinc-400" />
+                      <span>Link de Assinatura</span>
+                    </button>
+                  )}
+
+                  {!isReceipt && isSigned && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenAuditModal(target);
+                      }}
+                      className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white flex items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      <ShieldCheck size={13} className="text-zinc-400" />
+                      <span>Auditoria Digital</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onDownloadContract(target);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <Download size={13} className="text-zinc-400" />
+                    <span>{isReceipt ? 'Baixar PDF do Recibo' : 'Baixar PDF'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setSaleToEdit(target);
+                      setShowSaleForm(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/[0.08] hover:text-white flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <Pencil size={13} className="text-zinc-400" />
+                    <span>{isReceipt ? 'Editar Venda' : 'Editar Contrato'}</span>
+                  </button>
+
+                  <div className="my-1 border-t border-white/[0.08]" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onDeleteSale(target);
+                    }}
+                    className="w-full h-9 px-2.5 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                    <span>{isReceipt ? 'Excluir Venda' : 'Excluir Contrato'}</span>
+                  </button>
+                </>
+              );
+            })()}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

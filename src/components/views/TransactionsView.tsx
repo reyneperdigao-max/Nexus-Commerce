@@ -1,4 +1,4 @@
-import { Wallet, DollarSign, BadgeDollarSign, Search, AlertCircle, MessageCircle, FileText } from 'lucide-react';
+import { BadgeDollarSign, Search, AlertCircle, MessageCircle, FileText } from 'lucide-react';
 import { formatLocalDateBR } from '../../lib/dateUtils';
 
 interface TransactionsViewProps {
@@ -37,75 +37,66 @@ export function TransactionsView({
   const totalConciliado = transactions.reduce((acc, t) => acc + (Number(t.value) || 0), 0);
 
   return (
-    <div className="flex flex-col gap-6 animate-view-enter">
+    <div className="flex flex-col gap-5 animate-view-enter">
       {/* Header */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Transações & Recebimentos</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          Transações & Recebimentos
+        </h1>
         <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
-          Registro cronológico de entradas, quitações de parcelas e comprovantes emitidos
+          Fluxo conciliado de entradas, parcelas quitadas e comprovantes
         </p>
       </div>
 
-      {/* Resumo Financeiro */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="glass-card p-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-400">Acumulado Entradas</span>
-            <div className="w-9 h-9 rounded-lg bg-white/[0.08] text-[#E5E7EB] flex items-center justify-center border border-white/[0.14]">
-              <Wallet size={16} />
-            </div>
-          </div>
-          <div>
-            <strong className="text-2xl font-bold text-white tracking-tight block tabular-figure">
-              {money(totalEntradas)}
-            </strong>
-            <span className="text-[11px] text-zinc-500 block mt-1">Valores de sinal e entrada em caixa</span>
-          </div>
-        </div>
-
-        <div className="glass-card p-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-400">Acumulado Parcelas</span>
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/25">
-              <DollarSign size={16} />
-            </div>
-          </div>
-          <div>
-            <strong className="text-2xl font-bold text-white tracking-tight block tabular-figure">
-              {money(totalParcelas)}
-            </strong>
-            <span className="text-[11px] text-zinc-500 block mt-1">Soma das parcelas liquidadas</span>
-          </div>
-        </div>
-
-        <div className="glass-card p-5 flex flex-col gap-3 border-white/20">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#E5E7EB]">Total Transacionado</span>
-            <div className="w-9 h-9 rounded-lg bg-white/[0.08] text-white flex items-center justify-center border border-white/[0.18]">
-              <BadgeDollarSign size={16} />
-            </div>
-          </div>
-          <div>
-            <strong className="text-2xl font-bold text-white tracking-tight block tabular-figure">
+      {/* Hero Compacto Executivo */}
+      <div className="bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden">
+        <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">
+              Total Transacionado
+            </span>
+            <strong className="text-2xl sm:text-3xl font-bold text-white tracking-tight block mt-1 tabular-figure">
               {money(totalConciliado)}
             </strong>
-            <span className="text-[11px] text-zinc-400 block mt-1">Fluxo total conciliado no sistema</span>
+            <span className="text-[11px] text-zinc-500 block mt-0.5">
+              Fluxo total conciliado no caixa
+            </span>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-200 flex items-center justify-center shrink-0">
+            <BadgeDollarSign size={18} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 divide-x divide-white/[0.08] border-t border-white/[0.08] bg-[#09090B]/40">
+          <div className="px-4 py-3 sm:px-5 sm:py-3.5">
+            <span className="text-[11px] font-medium text-zinc-400 block">Entradas</span>
+            <strong className="text-base sm:text-lg font-semibold text-white tabular-figure block mt-0.5">
+              {money(totalEntradas)}
+            </strong>
+          </div>
+          <div className="px-4 py-3 sm:px-5 sm:py-3.5">
+            <span className="text-[11px] font-medium text-zinc-400 block">Parcelas</span>
+            <strong className="text-base sm:text-lg font-semibold text-white tabular-figure block mt-0.5">
+              {money(totalParcelas)}
+            </strong>
           </div>
         </div>
       </div>
 
       {/* Painel de Filtros & Histórico */}
-      <div className="glass-card p-4 sm:p-6 flex flex-col gap-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-white tracking-tight">Histórico de Fluxo</h3>
-            <p className="text-xs text-zinc-400 mt-0.5 tabular-figure">
-              Exibindo {filteredTransactions.length} de {transactions.length} transações
+            <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight">
+              Histórico de Fluxo
+            </h3>
+            <p className="text-xs text-zinc-500 mt-0.5 tabular-figure">
+              Exibindo {filteredTransactions.length} de {transactions.length} lançamentos
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex bg-[#000000] p-1 rounded-xl border border-[#23272F]">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="grid grid-cols-3 sm:flex bg-[#09090B] p-1 rounded-xl border border-white/[0.08]">
               {(
                 [
                   { id: 'all', label: 'Todos' },
@@ -117,8 +108,10 @@ export function TransactionsView({
                   key={t.id}
                   type="button"
                   onClick={() => setTxTypeFilter(t.id)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    txTypeFilter === t.id ? 'bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000]' : 'text-zinc-400 hover:text-white'
+                  className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    txTypeFilter === t.id
+                      ? 'bg-white text-[#09090B]'
+                      : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {t.label}
@@ -129,7 +122,7 @@ export function TransactionsView({
             <select
               value={txMethodFilter}
               onChange={(e) => setTxMethodFilter(e.target.value)}
-              className="fintech-select text-xs"
+              className="h-10 bg-[#09090B] border border-white/[0.08] rounded-xl px-3 text-xs text-zinc-200 outline-none focus:border-white/30 cursor-pointer [color-scheme:dark]"
             >
               <option value="all">Meio de Pagamento (Todos)</option>
               <option value="Pix">Pix</option>
@@ -146,20 +139,20 @@ export function TransactionsView({
         <div className="relative">
           <Search
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-            size={16}
+            size={15}
           />
           <input
             type="search"
             value={txSearch}
             onChange={(e) => setTxSearch(e.target.value)}
-            placeholder="Buscar por cliente, produto, método ou ID..."
-            className="fintech-input w-full pl-10 pr-4"
+            placeholder="Buscar cliente ou produto..."
+            className="h-10 w-full bg-[#09090B] border border-white/[0.08] focus:border-white/25 rounded-xl pl-10 pr-4 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none transition-colors"
           />
         </div>
 
         {filteredTransactions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-center gap-3 bg-white/[0.02] rounded-xl border border-dashed border-white/[0.1]">
-            <AlertCircle size={32} className="text-zinc-600" />
+          <div className="flex flex-col items-center justify-center p-10 text-center gap-3 bg-[#09090B]/60 rounded-xl border border-dashed border-white/[0.08]">
+            <AlertCircle size={28} className="text-zinc-600" />
             <div>
               <p className="text-white font-semibold text-sm">Nenhuma transação encontrada</p>
               <p className="text-xs text-zinc-500 mt-1">Altere os filtros para visualizar outros resultados</p>
@@ -168,33 +161,36 @@ export function TransactionsView({
         ) : (
           <>
             {/* Mobile Cards */}
-            <div className="flex flex-col gap-3 lg:hidden">
+            <div className="flex flex-col gap-2.5 lg:hidden">
               {filteredTransactions.map((tx) => (
                 <div
                   key={tx.id}
-                  className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.07] flex flex-col gap-3"
+                  className="p-3.5 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col gap-2.5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <strong className="text-sm font-semibold text-white block truncate">{tx.client}</strong>
-                      <span className="text-xs text-zinc-400 block truncate mt-0.5">{tx.productName}</span>
+                      <strong className="text-sm font-semibold text-white block truncate">
+                        {tx.client}
+                      </strong>
+                      <span className="text-xs text-zinc-400 block truncate mt-0.5">
+                        {tx.productName}
+                      </span>
                     </div>
-                    <strong className="text-sm font-bold text-emerald-400 tabular-figure shrink-0">
+                    <strong className="text-sm font-bold text-white tabular-figure shrink-0">
                       +{money(tx.value)}
                     </strong>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
-                        tx.type === 'entrada'
-                          ? 'bg-white/[0.08] text-[#E5E7EB] border border-white/[0.15]'
-                          : 'bg-emerald-500/12 text-emerald-400 border border-emerald-500/25'
-                      }`}
-                    >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/[0.04] text-zinc-300 border border-white/[0.08]">
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          tx.type === 'entrada' ? 'bg-zinc-300' : 'bg-emerald-400/80'
+                        }`}
+                      />
                       {tx.label}
                     </span>
-                    <span className="tabular-figure">
+                    <span className="tabular-figure text-[11px] text-zinc-400">
                       {tx.paymentMethod} · {formatLocalDateBR(tx.date, { showTime: true })}
                     </span>
                   </div>
@@ -204,15 +200,15 @@ export function TransactionsView({
                       href={getWhatsAppShareLink(tx)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-9 rounded-lg bg-[#25D366]/12 border border-[#25D366]/25 text-[#25D366] text-xs font-semibold flex items-center justify-center gap-1.5"
+                      className="h-9 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <MessageCircle size={13} />
+                      <MessageCircle size={13} className="text-zinc-400" />
                       <span>WhatsApp</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => onViewReceipt(tx)}
-                      className="h-9 rounded-lg bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="h-9 rounded-lg bg-white/[0.08] hover:bg-white hover:text-[#09090B] border border-white/[0.12] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <FileText size={13} />
                       <span>Recibo PDF</span>
@@ -226,7 +222,7 @@ export function TransactionsView({
             <div className="hidden lg:block overflow-x-auto custom-scrollbar">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-white/[0.08] bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-zinc-400 h-11">
+                  <tr className="border-b border-white/[0.08] text-[11px] font-medium uppercase tracking-wider text-zinc-500 h-11">
                     <th className="px-4 py-3">Cliente / ID</th>
                     <th className="px-4 py-3">Operação</th>
                     <th className="px-4 py-3">Produto</th>
@@ -236,7 +232,7 @@ export function TransactionsView({
                     <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05]">
+                <tbody className="divide-y divide-white/[0.06]">
                   {filteredTransactions.map((tx) => (
                     <tr key={tx.id} className="hover:bg-white/[0.02] transition-colors h-16">
                       <td className="px-4 py-3">
@@ -246,13 +242,12 @@ export function TransactionsView({
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
-                            tx.type === 'entrada'
-                              ? 'bg-white/[0.08] border border-white/[0.15] text-[#E5E7EB]'
-                              : 'bg-emerald-500/12 border border-emerald-500/25 text-emerald-400'
-                          }`}
-                        >
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white/[0.04] border border-white/[0.08] text-zinc-300">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              tx.type === 'entrada' ? 'bg-zinc-300' : 'bg-emerald-400/80'
+                            }`}
+                          />
                           {tx.label}
                         </span>
                       </td>
@@ -262,7 +257,7 @@ export function TransactionsView({
                         {formatLocalDateBR(tx.date, { showTime: true })}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <strong className="text-emerald-400 text-sm font-bold tabular-figure">
+                        <strong className="text-white text-sm font-bold tabular-figure">
                           +{money(tx.value)}
                         </strong>
                       </td>
@@ -272,15 +267,15 @@ export function TransactionsView({
                             href={getWhatsAppShareLink(tx)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/25 text-[#25D366] text-xs font-semibold transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-xs font-medium transition-colors"
                           >
-                            <MessageCircle size={13} />
+                            <MessageCircle size={13} className="text-zinc-400" />
                             <span>WhatsApp</span>
                           </a>
                           <button
                             type="button"
                             onClick={() => onViewReceipt(tx)}
-                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-[#E5E7EB] text-xs font-semibold transition-colors cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white hover:text-[#09090B] border border-white/[0.12] text-white text-xs font-semibold transition-colors cursor-pointer"
                             title="Visualizar e Baixar Recibo PDF"
                           >
                             <FileText size={13} />
