@@ -636,30 +636,30 @@ export function MonthlyInstallmentsReport({
   };
 
   return (
-    <div className="flex flex-col gap-6 animate-view-enter">
+    <div className="flex flex-col gap-4 animate-view-enter">
       
       {/* ========================================================================= */}
       {/* 1. TOP HEADER & MAIN CONTROLS                                             */}
       {/* ========================================================================= */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             Relatório Mensal &amp; Caixa
           </h2>
-          <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
+          <p className="text-xs sm:text-[13px] text-zinc-300 mt-0.5">
             Consolidado de parcelas do mês, projeção da carteira e fechamento de ciclo
           </p>
         </div>
 
         <div className="flex items-center gap-2 w-full lg:w-auto">
-          <div className="grid grid-cols-2 sm:flex items-center bg-[#121215] p-1 rounded-xl border border-white/[0.08] flex-1 sm:flex-initial">
+          <div className="grid grid-cols-2 sm:flex items-center bg-[#121215] p-1 rounded-xl border border-white/[0.12] flex-1 sm:flex-initial">
             <button
               type="button"
               onClick={() => handleTabChange('installments')}
               className={`h-8 flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'installments'
                   ? 'bg-white text-[#09090B]'
-                  : 'text-zinc-400 hover:text-white'
+                  : 'text-zinc-300 hover:text-white'
               }`}
             >
               <Calendar size={13} />
@@ -671,7 +671,7 @@ export function MonthlyInstallmentsReport({
               className={`h-8 flex items-center justify-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'closings'
                   ? 'bg-white text-[#09090B]'
-                  : 'text-zinc-400 hover:text-white'
+                  : 'text-zinc-300 hover:text-white'
               }`}
             >
               <Layers size={13} />
@@ -682,10 +682,10 @@ export function MonthlyInstallmentsReport({
           <button
             type="button"
             onClick={onDownloadPDF}
-            className="h-10 flex items-center justify-center gap-1.5 px-3.5 sm:px-4 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.08] text-zinc-200 font-semibold text-xs rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="h-10 flex items-center justify-center gap-1.5 px-3.5 sm:px-4 bg-[#121215] hover:bg-white/[0.08] border border-white/[0.12] text-zinc-100 font-semibold text-xs rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
             title="Exportar Relatório Mensal em PDF"
           >
-            <FileText size={14} className="text-zinc-400" />
+            <FileText size={14} className="text-zinc-300" />
             <span>Exportar PDF</span>
           </button>
         </div>
@@ -695,11 +695,11 @@ export function MonthlyInstallmentsReport({
       {/* 2. SELETOR DE MÊS COMPACTO EM LINHA ÚNICA                                 */}
       {/* ========================================================================= */}
       {activeTab === 'installments' && (
-        <div className="bg-[#121215] border border-white/[0.08] rounded-2xl px-3 py-2.5 sm:px-4 flex items-center justify-between gap-2">
+        <div className="bg-[#121215] border border-white/[0.12] rounded-xl px-2.5 py-2 sm:px-3.5 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="w-9 h-9 bg-[#09090B] hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/25 rounded-xl flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 bg-[#09090B] hover:bg-white/[0.08] border border-white/[0.12] hover:border-white/30 rounded-lg flex items-center justify-center text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
             title="Mês Anterior"
             aria-label="Mês Anterior"
           >
@@ -712,7 +712,7 @@ export function MonthlyInstallmentsReport({
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 aria-label="Selecionar mês de análise"
-                className="appearance-none bg-transparent text-xs sm:text-sm font-bold uppercase tracking-wider text-white text-center px-2 py-1 rounded-lg hover:bg-white/[0.05] outline-none cursor-pointer [color-scheme:dark]"
+                className="appearance-none bg-transparent text-xs sm:text-sm font-bold uppercase tracking-wider text-white text-center px-2 py-1 rounded-lg hover:bg-white/[0.06] outline-none cursor-pointer [color-scheme:dark]"
               >
                 {projectionTimeline.map((m) => (
                   <option key={m.key} value={m.key} className="bg-[#121215] text-white">
@@ -726,7 +726,7 @@ export function MonthlyInstallmentsReport({
               <button
                 type="button"
                 onClick={handleCurrentMonth}
-                className="h-7 px-2.5 bg-white/[0.08] hover:bg-white hover:text-[#09090B] border border-white/[0.12] text-zinc-200 rounded-lg text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1 shrink-0"
+                className="h-7 px-2.5 bg-white/[0.08] hover:bg-white hover:text-[#09090B] border border-white/[0.16] text-zinc-100 rounded-lg text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1 shrink-0"
                 title="Voltar para o mês atual"
               >
                 <RotateCcw size={11} />
@@ -738,7 +738,7 @@ export function MonthlyInstallmentsReport({
           <button
             type="button"
             onClick={handleNextMonth}
-            className="w-9 h-9 bg-[#09090B] hover:bg-white/[0.06] border border-white/[0.08] hover:border-white/25 rounded-xl flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="w-9 h-9 bg-[#09090B] hover:bg-white/[0.08] border border-white/[0.12] hover:border-white/30 rounded-lg flex items-center justify-center text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
             title="Próximo Mês"
             aria-label="Próximo Mês"
           >
@@ -751,132 +751,114 @@ export function MonthlyInstallmentsReport({
       {/* 3. CARDS PRINCIPAIS: SOMA DAS PARCELAS DO MÊS & ESTIMATIVA DA CARTEIRA    */}
       {/* ========================================================================= */}
       {activeTab === 'installments' && (
-        <div className="flex flex-col gap-5">
-          {/* GRID DE CARDS EXECUTIVOS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <div className="flex flex-col gap-4">
+          {/* GRID DE CARDS EXECUTIVOS (COMPACTO 2x2 NO MOBILE) */}
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
             {/* CARD 1: SOMA DE TODAS AS PARCELAS DO MÊS SELECIONADO */}
-            <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+            <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-2">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-400">Previsto no Mês</span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.08] tabular-figure">
-                    {monthStats.countTotal} parc.
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-medium text-zinc-300 truncate">Previsto no Mês</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-200 border border-white/[0.10] tabular-figure tabular-nums shrink-0">
+                    {monthStats.countTotal}p
                   </span>
                 </div>
-                <strong className="text-2xl font-bold text-white mt-2 block tracking-tight tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white mt-1.5 block tracking-tight tabular-figure tabular-nums">
                   {money(monthStats.totalExpected)}
                 </strong>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Vencimentos em {MONTH_NAMES[selectedMonthIndex]}/{selectedYear}
-                </p>
               </div>
 
-              <div className="border-t border-white/[0.06] pt-2.5 flex items-center justify-between text-xs text-zinc-400">
-                <span>Taxa de Quitação</span>
-                <span className="text-zinc-200 font-semibold tabular-figure">{monthStats.completionRate.toFixed(0)}%</span>
+              <div className="border-t border-white/[0.08] pt-2 flex items-center justify-between text-[11px] sm:text-xs text-zinc-300">
+                <span>Quitação</span>
+                <span className="text-white font-semibold tabular-figure tabular-nums">
+                  {monthStats.completionRate.toFixed(0)}%
+                </span>
               </div>
             </div>
 
             {/* CARD 2: JÁ RECEBIDO NO MÊS */}
-            <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+            <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-2">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
-                    Recebido no Mês
-                  </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.08] tabular-figure">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-medium text-zinc-300 truncate">Recebido no Mês</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-200 border border-white/[0.10] tabular-figure tabular-nums shrink-0">
                     {monthStats.countPaid} pagas
                   </span>
                 </div>
-                <strong className="text-2xl font-bold text-white mt-2 block tracking-tight tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white mt-1.5 block tracking-tight tabular-figure tabular-nums">
                   {money(monthStats.totalPaid)}
                 </strong>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Montante liquidado no período
-                </p>
               </div>
 
-              <div className="border-t border-white/[0.06] pt-2.5 flex items-center justify-between text-xs text-zinc-400">
+              <div className="border-t border-white/[0.08] pt-2 flex items-center justify-between text-[11px] sm:text-xs text-zinc-300">
                 <span>Quitadas</span>
-                <span className="text-zinc-200 font-semibold tabular-figure">
-                  {monthStats.countPaid} de {monthStats.countTotal}
+                <span className="text-white font-semibold tabular-figure tabular-nums">
+                  {monthStats.countPaid}/{monthStats.countTotal}
                 </span>
               </div>
             </div>
 
             {/* CARD 3: SALDO PENDENTE A RECEBER NO MÊS */}
-            <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+            <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-2">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-400">Falta Receber</span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.08] tabular-figure">
-                    {monthStats.countPending + monthStats.countOverdue} abertas
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-medium text-zinc-300 truncate">Falta Receber</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-200 border border-white/[0.10] tabular-figure tabular-nums shrink-0">
+                    {monthStats.countPending + monthStats.countOverdue} ab.
                   </span>
                 </div>
-                <strong className="text-2xl font-bold text-white mt-2 block tracking-tight tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white mt-1.5 block tracking-tight tabular-figure tabular-nums">
                   {money(monthStats.totalUnpaid)}
                 </strong>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  A vencer e em atraso no mês
-                </p>
               </div>
 
-              <div className="border-t border-white/[0.06] pt-2.5 flex items-center justify-between text-xs text-zinc-400">
-                <span>Em atraso</span>
-                <span className={`font-semibold tabular-figure ${monthStats.countOverdue > 0 ? 'text-red-400' : 'text-zinc-400'}`}>
+              <div className="border-t border-white/[0.08] pt-2 flex items-center justify-between text-[11px] sm:text-xs text-zinc-300">
+                <span>Atraso</span>
+                <span
+                  className={`font-semibold tabular-figure tabular-nums ${
+                    monthStats.countOverdue > 0 ? 'text-red-300' : 'text-zinc-300'
+                  }`}
+                >
                   {money(monthStats.totalOverdue)} ({monthStats.countOverdue})
                 </span>
               </div>
             </div>
 
             {/* CARD 4: ESTIMATIVA MENSAL DA CARTEIRA */}
-            <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+            <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3 sm:p-4 flex flex-col justify-between gap-2">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-400">Estimativa Carteira</span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.08] tabular-figure">
-                    {portfolioMonthlyEstimate.activeContractsCount} ativos
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] sm:text-xs font-medium text-zinc-300 truncate">Estimativa/Mês</span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-200 border border-white/[0.10] tabular-figure tabular-nums shrink-0">
+                    {portfolioMonthlyEstimate.activeContractsCount} at.
                   </span>
                 </div>
-                <strong className="text-2xl font-bold text-white mt-2 block tracking-tight tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white mt-1.5 block tracking-tight tabular-figure tabular-nums">
                   {money(portfolioMonthlyEstimate.monthlySum)}
-                  <span className="text-xs text-zinc-400 font-medium">/mês</span>
                 </strong>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Soma mensal dos contratos ativos
-                </p>
               </div>
 
-              <div className="border-t border-white/[0.06] pt-2.5 flex flex-col gap-1 text-xs text-zinc-400">
-                <div className="flex items-center justify-between">
-                  <span>Saldo Futuro</span>
-                  <span className="text-zinc-200 font-semibold tabular-figure">
-                    {money(portfolioMonthlyEstimate.totalRemainingReceivables)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Lucro em Aberto</span>
-                  <span className="text-white font-semibold tabular-figure">
-                    {money(portfolioMonthlyEstimate.totalRemainingProfit)}
-                  </span>
-                </div>
+              <div className="border-t border-white/[0.08] pt-2 flex items-center justify-between text-[11px] sm:text-xs text-zinc-300">
+                <span className="truncate">Lucro Aberto</span>
+                <span className="text-white font-semibold tabular-figure tabular-nums shrink-0">
+                  {money(portfolioMonthlyEstimate.totalRemainingProfit)}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* PAINEL EXECUTIVO: LUCRO TOTAL DE TODO SALDO EM ABERTO DE PARCELAS */}
-          <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+          {/* PAINEL EXECUTIVO: SALDO TOTAL, CAPITAL A AMORTIZAR E LUCRO TOTAL EM ABERTO */}
+          <div className="bg-[#121215] border border-white/[0.14] rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-white/[0.10]">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-400 block">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-300 block">
                   Projeção Global da Carteira
                 </span>
-                <h3 className="text-base font-bold text-white tracking-tight mt-0.5">
+                <h3 className="text-sm sm:text-base font-bold text-white tracking-tight mt-0.5">
                   Lucro Total do Saldo em Aberto
                 </h3>
               </div>
-              <span className="px-3 py-1 rounded-lg bg-[#09090B] border border-white/[0.08] text-xs font-medium text-zinc-300 tabular-figure self-start sm:self-center">
+              <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-white/[0.14] text-[11px] font-medium text-zinc-200 tabular-figure tabular-nums self-start sm:self-center">
                 {openPortfolioSummary.openInstallmentsCount}{' '}
                 {openPortfolioSummary.openInstallmentsCount === 1 ? 'parcela em aberto' : 'parcelas em aberto'} ·{' '}
                 {openPortfolioSummary.activeContractsCount}{' '}
@@ -884,53 +866,53 @@ export function MonthlyInstallmentsReport({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col justify-between gap-1.5">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.14] flex flex-col justify-between gap-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                   Saldo Total em Aberto
                 </span>
-                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure">
+                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openPortfolioSummary.totalOpenReceivables)}
                 </strong>
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] text-zinc-400">
                   Soma de todas as parcelas pendentes
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col justify-between gap-1.5">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.14] flex flex-col justify-between gap-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                   Capital a Amortizar (Custo)
                 </span>
-                <strong className="text-xl sm:text-2xl font-bold text-zinc-100 tabular-figure">
+                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openPortfolioSummary.totalOpenCapital)}
                 </strong>
-                <span className="text-[11px] text-zinc-500 tabular-figure">
+                <span className="text-[11px] text-zinc-400 tabular-figure tabular-nums">
                   {openPortfolioSummary.openCapitalSharePct.toFixed(1)}% do saldo aberto corresponde a custo
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.12] flex flex-col justify-between gap-1.5">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.24] flex flex-col justify-between gap-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-300">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
                     Lucro Total em Aberto
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-zinc-200 text-[10px] font-semibold tabular-figure">
+                  <span className="px-2 py-0.5 rounded bg-white/[0.08] border border-white/[0.16] text-white text-[10px] font-semibold tabular-figure tabular-nums">
                     {openPortfolioSummary.openProfitMarginPct.toFixed(1)}% margem
                   </span>
                 </div>
-                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure">
+                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openPortfolioSummary.totalOpenProfit)}
                 </strong>
-                <span className="text-[11px] text-zinc-400">
+                <span className="text-[11px] text-zinc-300">
                   Lucro líquido projetado do saldo aberto
                 </span>
               </div>
             </div>
 
             {openPortfolioSummary.totalOpenReceivables > 0 && (
-              <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden flex">
+              <div className="w-full h-1.5 rounded-full bg-white/[0.10] overflow-hidden flex">
                 <div
-                  className="h-full bg-zinc-500/70 transition-all duration-500"
+                  className="h-full bg-zinc-400 transition-all duration-500"
                   style={{ width: `${Math.min(100, openPortfolioSummary.openCapitalSharePct)}%` }}
                 />
                 <div
@@ -944,24 +926,24 @@ export function MonthlyInstallmentsReport({
           {/* ========================================================================= */}
           {/* 4. VISÃO GERAL DE ENTRADAS MÊS A MÊS (12 MESES)                           */}
           {/* ========================================================================= */}
-          <div className="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-white/[0.10] pb-2.5">
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  <TrendingUp size={15} className="text-zinc-300" />
+                  <TrendingUp size={15} className="text-zinc-200" />
                   <span>Previsão Mês a Mês (12 Meses)</span>
                 </h3>
-                <p className="text-xs text-zinc-500 mt-0.5">
+                <p className="text-xs text-zinc-400 mt-0.5">
                   Toque em qualquer mês para visualizar a lista detalhada de parcelas
                 </p>
               </div>
-              <span className="text-xs font-medium text-zinc-300">
+              <span className="text-xs font-semibold text-zinc-200">
                 Foco: {MONTH_NAMES[selectedMonthIndex]} {selectedYear}
               </span>
             </div>
 
             {/* Gráfico de Barras Executivo */}
-            <div className="h-[190px] w-full">
+            <div className="h-[145px] sm:h-[170px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={projectionTimeline}
@@ -970,46 +952,46 @@ export function MonthlyInstallmentsReport({
                       setSelectedMonth(e.activePayload[0].payload.key);
                     }
                   }}
-                  margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
                   <XAxis
                     dataKey="shortLabel"
-                    stroke="#71717A"
+                    stroke="#A1A1AA"
                     fontSize={10}
                     tickLine={false}
-                    tick={{ fill: '#A1A1AA', fontWeight: 600 }}
+                    tick={{ fill: '#D4D4D8', fontWeight: 600 }}
                   />
                   <YAxis
-                    stroke="#71717A"
+                    stroke="#A1A1AA"
                     fontSize={10}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => `R$ ${(v / 1000).toFixed(0)}k`}
-                    tick={{ fill: '#71717A' }}
+                    tick={{ fill: '#A1A1AA' }}
                   />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
                         const data = payload[0].payload;
                         return (
-                          <div className="bg-[#121215] border border-white/[0.12] p-3 rounded-xl shadow-2xl text-xs flex flex-col gap-1">
-                            <span className="font-bold text-white border-b border-white/[0.08] pb-1">
+                          <div className="bg-[#121215] border border-white/[0.16] p-3 rounded-xl shadow-2xl text-xs flex flex-col gap-1">
+                            <span className="font-bold text-white border-b border-white/[0.10] pb-1">
                               {data.label}
                             </span>
-                            <div className="flex justify-between gap-4 text-zinc-300 mt-1 tabular-figure">
+                            <div className="flex justify-between gap-4 text-zinc-200 mt-1 tabular-figure tabular-nums">
                               <span className="text-zinc-400">Previsto:</span>
                               <strong className="text-white">{money(data.previsto)}</strong>
                             </div>
-                            <div className="flex justify-between gap-4 text-zinc-300 tabular-figure">
+                            <div className="flex justify-between gap-4 text-zinc-200 tabular-figure tabular-nums">
                               <span className="text-zinc-400">Recebido:</span>
                               <strong className="text-zinc-100">{money(data.recebido)}</strong>
                             </div>
-                            <div className="flex justify-between gap-4 text-zinc-300 tabular-figure">
+                            <div className="flex justify-between gap-4 text-zinc-200 tabular-figure tabular-nums">
                               <span className="text-zinc-400">Em aberto:</span>
-                              <strong className="text-zinc-300">{money(data.pendente + data.atrasado)}</strong>
+                              <strong className="text-zinc-200">{money(data.pendente + data.atrasado)}</strong>
                             </div>
-                            <div className="border-t border-white/[0.06] pt-1 text-[10px] text-zinc-500 flex justify-between tabular-figure">
+                            <div className="border-t border-white/[0.08] pt-1 text-[10px] text-zinc-400 flex justify-between tabular-figure tabular-nums">
                               <span>Parcelas:</span>
                               <span>{data.count} uni.</span>
                             </div>
@@ -1019,42 +1001,42 @@ export function MonthlyInstallmentsReport({
                       return null;
                     }}
                   />
-                  <Bar dataKey="previsto" fill="#3F3F46" radius={[4, 4, 0, 0]} maxBarSize={26}>
+                  <Bar dataKey="previsto" fill="#52525B" radius={[4, 4, 0, 0]} maxBarSize={26}>
                     {projectionTimeline.map((entry, index) => (
                       <Cell
                         key={`cell-${index}`}
-                        fill={entry.key === selectedMonth ? '#FFFFFF' : '#27272A'}
-                        stroke={entry.key === selectedMonth ? '#E4E4E7' : 'none'}
+                        fill={entry.key === selectedMonth ? '#FFFFFF' : '#3F3F46'}
+                        stroke={entry.key === selectedMonth ? '#F4F4F5' : 'none'}
                         strokeWidth={entry.key === selectedMonth ? 1 : 0}
                       />
                     ))}
                   </Bar>
-                  <Bar dataKey="recebido" fill="#A1A1AA" radius={[4, 4, 0, 0]} maxBarSize={26} />
+                  <Bar dataKey="recebido" fill="#D4D4D8" radius={[4, 4, 0, 0]} maxBarSize={26} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
 
-            {/* Grid dos Meses com Botões Rápidos de Acesso */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 pt-3 border-t border-white/[0.08]">
+            {/* Grid dos Meses com Botões Rápidos de Acesso (Compacto 3 cols mobile) */}
+            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 sm:gap-2 pt-2.5 border-t border-white/[0.10]">
               {projectionTimeline.map((m) => (
                 <button
                   key={m.key}
                   type="button"
                   onClick={() => setSelectedMonth(m.key)}
-                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  className={`p-2 rounded-xl border text-left transition-colors cursor-pointer ${
                     m.key === selectedMonth
-                      ? 'bg-white/[0.08] border-white/30 text-white'
-                      : 'bg-[#09090B]/70 border-white/[0.08] hover:border-white/20 text-zinc-300'
+                      ? 'bg-white/[0.10] border-white/40 text-white'
+                      : 'bg-[#09090B] border-white/[0.10] hover:border-white/25 text-zinc-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase mb-1">
-                    <span className={m.key === selectedMonth ? 'text-white' : 'text-zinc-400'}>{m.shortLabel}</span>
-                    <span className="text-[10px] text-zinc-500 tabular-figure">{m.count}p</span>
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase mb-0.5">
+                    <span className={m.key === selectedMonth ? 'text-white' : 'text-zinc-300'}>{m.shortLabel}</span>
+                    <span className="text-[10px] text-zinc-400 tabular-figure tabular-nums">{m.count}p</span>
                   </div>
-                  <strong className="text-xs font-bold block text-white truncate tabular-figure">
+                  <strong className="text-[11px] sm:text-xs font-bold block text-white truncate tabular-figure tabular-nums">
                     {money(m.previsto)}
                   </strong>
-                  <span className="text-[10px] text-zinc-400 block mt-0.5 tabular-figure">
+                  <span className="text-[10px] text-zinc-400 block mt-0.5 truncate tabular-figure tabular-nums">
                     Rec: {money(m.recebido)}
                   </span>
                 </button>
@@ -1063,18 +1045,18 @@ export function MonthlyInstallmentsReport({
           </div>
 
           {/* 5. LISTA & TABELA DETALHADA DE PARCELAS DO MÊS */}
-          <div className="bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+          <div className="bg-[#121215] border border-white/[0.10] rounded-2xl overflow-hidden">
+            <div className="p-3.5 sm:p-4 border-b border-white/[0.10] flex flex-col xl:flex-row xl:items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm sm:text-base font-bold text-white">
                     Parcelas de {MONTH_NAMES[selectedMonthIndex]} {selectedYear}
                   </h3>
-                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] text-zinc-300 text-[11px] font-medium border border-white/[0.08] tabular-figure">
+                  <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-200 text-[11px] font-semibold border border-white/[0.10] tabular-figure tabular-nums">
                     {filteredMonthInstallments.length}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500 mt-0.5">
+                <p className="text-xs text-zinc-400 mt-0.5">
                   Recebimentos previstos, baixas e cobranças
                 </p>
               </div>
@@ -1082,7 +1064,7 @@ export function MonthlyInstallmentsReport({
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
                 <div className="relative group min-w-[200px]">
                   <Search
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 group-focus-within:text-white transition-colors"
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 group-focus-within:text-white transition-colors"
                     size={15}
                   />
                   <input
@@ -1090,16 +1072,16 @@ export function MonthlyInstallmentsReport({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Buscar cliente ou produto..."
-                    className="h-10 w-full bg-[#09090B] border border-white/[0.08] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-white/25 transition-colors"
+                    className="h-10 w-full bg-[#09090B] border border-white/[0.10] rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-zinc-400 outline-none focus:border-white/30 transition-colors"
                   />
                 </div>
 
-                <div className="flex items-center bg-[#09090B] p-1 rounded-xl border border-white/[0.08] overflow-x-auto no-scrollbar">
+                <div className="flex items-center bg-[#09090B] p-1 rounded-xl border border-white/[0.10] overflow-x-auto no-scrollbar">
                   <button
                     type="button"
                     onClick={() => setStatusFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure ${
-                      statusFilter === 'all' ? 'bg-white text-[#09090B]' : 'text-zinc-400 hover:text-white'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure tabular-nums ${
+                      statusFilter === 'all' ? 'bg-white text-[#09090B]' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
                     Todas ({monthStats.countTotal})
@@ -1107,8 +1089,8 @@ export function MonthlyInstallmentsReport({
                   <button
                     type="button"
                     onClick={() => setStatusFilter('pending')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure ${
-                      statusFilter === 'pending' ? 'bg-white text-[#09090B]' : 'text-zinc-400 hover:text-white'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure tabular-nums ${
+                      statusFilter === 'pending' ? 'bg-white text-[#09090B]' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
                     A Vencer ({monthStats.countPending})
@@ -1116,8 +1098,8 @@ export function MonthlyInstallmentsReport({
                   <button
                     type="button"
                     onClick={() => setStatusFilter('paid')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure ${
-                      statusFilter === 'paid' ? 'bg-white text-[#09090B]' : 'text-zinc-400 hover:text-white'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure tabular-nums ${
+                      statusFilter === 'paid' ? 'bg-white text-[#09090B]' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
                     Pagas ({monthStats.countPaid})
@@ -1125,8 +1107,8 @@ export function MonthlyInstallmentsReport({
                   <button
                     type="button"
                     onClick={() => setStatusFilter('overdue')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure ${
-                      statusFilter === 'overdue' ? 'bg-white text-[#09090B]' : 'text-zinc-400 hover:text-white'
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-figure tabular-nums ${
+                      statusFilter === 'overdue' ? 'bg-white text-[#09090B]' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
                     Atrasadas ({monthStats.countOverdue})
@@ -1136,9 +1118,9 @@ export function MonthlyInstallmentsReport({
             </div>
 
             {filteredMonthInstallments.length === 0 ? (
-              <div className="p-12 text-center flex flex-col items-center justify-center">
-                <Calendar size={32} className="text-zinc-600 mb-3" />
-                <p className="text-zinc-400 font-medium text-xs">
+              <div className="p-10 text-center flex flex-col items-center justify-center">
+                <Calendar size={30} className="text-zinc-400 mb-2.5" />
+                <p className="text-zinc-300 font-medium text-xs">
                   Nenhuma parcela encontrada para os filtros selecionados neste mês.
                 </p>
                 <button
@@ -1147,7 +1129,7 @@ export function MonthlyInstallmentsReport({
                     setStatusFilter('all');
                     setSearchTerm('');
                   }}
-                  className="mt-3 text-xs text-zinc-200 font-semibold hover:underline cursor-pointer"
+                  className="mt-3 text-xs text-white font-semibold hover:underline cursor-pointer"
                 >
                   Limpar filtros
                 </button>
@@ -1155,7 +1137,7 @@ export function MonthlyInstallmentsReport({
             ) : (
               <>
                 {/* Mobile Cards View */}
-                <div className="md:hidden divide-y divide-white/[0.06]">
+                <div className="md:hidden divide-y divide-white/[0.08]">
                   {filteredMonthInstallments.map((inst) => {
                     const today = new Date();
                     today.setHours(0, 0, 0, 0);
@@ -1177,22 +1159,22 @@ export function MonthlyInstallmentsReport({
                     const isPaid = inst.status === 'Pago';
 
                     return (
-                      <div key={inst.id} className="p-4 flex flex-col gap-3">
+                      <div key={inst.id} className="p-3.5 flex flex-col gap-2.5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-lg bg-white/[0.06] border border-white/[0.12] text-white font-bold text-xs flex items-center justify-center shrink-0">
                               {inst.client ? inst.client.charAt(0).toUpperCase() : 'C'}
                             </div>
                             <div className="min-w-0">
                               <span className="text-sm font-semibold text-white block truncate">{inst.client}</span>
-                              <span className="text-xs text-zinc-400 block truncate">
+                              <span className="text-xs text-zinc-300 block truncate">
                                 {inst.productName || 'Produto Registrado'} · {inst.number}/{inst.total}
                               </span>
                             </div>
                           </div>
 
                           <div className="text-right shrink-0">
-                            <strong className="text-sm font-bold tabular-figure block text-white">
+                            <strong className="text-sm font-bold tabular-figure tabular-nums block text-white">
                               {money(Number(inst.value) || 0)}
                             </strong>
                             {!isPaid && onEditDueDate ? (
@@ -1200,37 +1182,35 @@ export function MonthlyInstallmentsReport({
                                 type="button"
                                 onClick={() => onEditDueDate(inst)}
                                 title="Alterar prazo de vencimento"
-                                className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white transition-colors tabular-figure cursor-pointer mt-0.5"
+                                className="inline-flex items-center gap-1 text-[11px] text-zinc-300 hover:text-white transition-colors tabular-figure tabular-nums cursor-pointer mt-0.5"
                               >
-                                <Calendar size={10} className="text-zinc-500" />
+                                <Calendar size={10} className="text-zinc-400" />
                                 <span className="underline decoration-dotted underline-offset-2">{formatDateBR(inst.dueDate)}</span>
                               </button>
                             ) : (
-                              <span className="text-[11px] text-zinc-500 tabular-figure">{formatDateBR(inst.dueDate)}</span>
+                              <span className="text-[11px] text-zinc-400 tabular-figure tabular-nums">
+                                {formatDateBR(inst.dueDate)}
+                              </span>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
                           <div>
                             {isPaid ? (
-                              <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.08] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                              <span className="px-2 py-0.5 rounded-md bg-white/[0.08] text-white border border-white/[0.14] text-[11px] font-medium inline-flex items-center">
                                 Pago
                               </span>
                             ) : isDueToday ? (
-                              <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-200 border border-white/[0.12] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
+                              <span className="px-2 py-0.5 rounded-md bg-white/[0.08] text-zinc-100 border border-white/[0.18] text-[11px] font-medium inline-flex items-center">
                                 Vence Hoje
                               </span>
                             ) : isOverdue ? (
-                              <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-200 border border-white/[0.12] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                              <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-300 border border-red-400/30 text-[11px] font-medium inline-flex items-center">
                                 {diffDays}d atraso
                               </span>
                             ) : (
-                              <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-400 border border-white/[0.08] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+                              <span className="px-2 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.10] text-[11px] font-medium inline-flex items-center">
                                 A Vencer
                               </span>
                             )}
@@ -1244,18 +1224,18 @@ export function MonthlyInstallmentsReport({
                                     type="button"
                                     onClick={() => onEditDueDate(inst)}
                                     title="Alterar prazo de vencimento"
-                                    className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 hover:text-white text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                                    className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-zinc-100 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
                                   >
-                                    <Calendar size={12} className="text-zinc-400" />
+                                    <Calendar size={12} className="text-zinc-300" />
                                     <span className="hidden xs:inline">Prazo</span>
                                   </button>
                                 )}
                                 <button
                                   type="button"
                                   onClick={() => sendWhatsAppReminder(inst)}
-                                  className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-zinc-100 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
                                 >
-                                  <MessageCircle size={12} className="text-zinc-400" />
+                                  <MessageCircle size={12} className="text-zinc-300" />
                                   <span>Cobrar</span>
                                 </button>
                                 <button
@@ -1270,9 +1250,9 @@ export function MonthlyInstallmentsReport({
                               <button
                                 type="button"
                                 onClick={() => onViewReceipt(inst)}
-                                className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
                               >
-                                <Receipt size={12} className="text-zinc-400" />
+                                <Receipt size={12} className="text-zinc-300" />
                                 <span>Recibo</span>
                               </button>
                             )}
@@ -1287,7 +1267,7 @@ export function MonthlyInstallmentsReport({
                 <div className="hidden md:block overflow-x-auto custom-scrollbar">
                   <table className="w-full text-left min-w-[760px]">
                     <thead>
-                      <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-zinc-500 font-medium h-11">
+                      <tr className="border-b border-white/[0.10] text-[11px] uppercase tracking-wider text-zinc-300 font-semibold h-11">
                         <th className="p-4 pl-6">Cliente</th>
                         <th className="p-4">Produto</th>
                         <th className="p-4 text-center">Parcela</th>
@@ -1297,7 +1277,7 @@ export function MonthlyInstallmentsReport({
                         <th className="p-4 text-right pr-6">Ações</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-white/[0.08]">
                       {filteredMonthInstallments.map((inst) => {
                         const today = new Date();
                         today.setHours(0, 0, 0, 0);
@@ -1320,35 +1300,35 @@ export function MonthlyInstallmentsReport({
                         const isPaid = inst.status === 'Pago';
 
                         return (
-                          <tr key={inst.id} className="hover:bg-white/[0.02] transition-colors h-16">
-                            <td className="p-4 pl-6">
+                          <tr key={inst.id} className="hover:bg-white/[0.02] transition-colors h-15">
+                            <td className="p-3.5 pl-6">
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">
+                                <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.12] text-white font-bold text-xs flex items-center justify-center shrink-0">
                                   {inst.client ? inst.client.charAt(0).toUpperCase() : 'C'}
                                 </div>
                                 <span className="text-white font-semibold text-xs">{inst.client}</span>
                               </div>
                             </td>
 
-                            <td className="p-4">
-                              <span className="text-xs text-zinc-300">{inst.productName || 'Produto Registrado'}</span>
+                            <td className="p-3.5">
+                              <span className="text-xs text-zinc-200">{inst.productName || 'Produto Registrado'}</span>
                             </td>
 
-                            <td className="p-4 text-xs text-zinc-300 font-semibold text-center tabular-figure">
-                              <span className="px-2 py-1 rounded bg-[#09090B] border border-white/[0.08]">
+                            <td className="p-3.5 text-xs text-zinc-200 font-semibold text-center tabular-figure tabular-nums">
+                              <span className="px-2 py-1 rounded bg-[#09090B] border border-white/[0.12]">
                                 {String(inst.number).padStart(2, '0')}/{String(inst.total).padStart(2, '0')}
                               </span>
                             </td>
 
-                            <td className="p-4 text-xs text-zinc-300 font-medium text-center tabular-figure">
+                            <td className="p-3.5 text-xs text-zinc-200 font-medium text-center tabular-figure tabular-nums">
                               {!isPaid && onEditDueDate ? (
                                 <button
                                   type="button"
                                   onClick={() => onEditDueDate(inst)}
                                   title="Clique para alterar o prazo de vencimento"
-                                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white/[0.06] hover:text-white transition-colors cursor-pointer group"
+                                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-white/[0.08] hover:text-white transition-colors cursor-pointer group"
                                 >
-                                  <Calendar size={12} className="text-zinc-500 group-hover:text-white transition-colors" />
+                                  <Calendar size={12} className="text-zinc-400 group-hover:text-white transition-colors" />
                                   <span>{formatDateBR(inst.dueDate)}</span>
                                 </button>
                               ) : (
@@ -1356,40 +1336,36 @@ export function MonthlyInstallmentsReport({
                               )}
                             </td>
 
-                            <td className="p-4 text-center font-bold text-sm tabular-figure">
+                            <td className="p-3.5 text-center font-bold text-sm tabular-figure tabular-nums">
                               <span className="text-white">
                                 {money(Number(inst.value) || 0)}
                               </span>
                             </td>
 
-                            <td className="p-4 text-center">
+                            <td className="p-3.5 text-center">
                               {isPaid && (
-                                <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.08] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-white border border-white/[0.14] text-[11px] font-medium inline-flex items-center">
                                   Pago
                                 </span>
                               )}
                               {!isPaid && isDueToday && (
-                                <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-200 border border-white/[0.12] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-zinc-100 border border-white/[0.18] text-[11px] font-medium inline-flex items-center">
                                   Vence Hoje
                                 </span>
                               )}
                               {!isPaid && isOverdue && (
-                                <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-200 border border-white/[0.12] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                                <span className="px-2.5 py-0.5 rounded-md bg-red-500/10 text-red-300 border border-red-400/30 text-[11px] font-medium inline-flex items-center">
                                   {diffDays}d atraso
                                 </span>
                               )}
                               {!isPaid && !isDueToday && !isOverdue && (
-                                <span className="px-2.5 py-1 rounded-md bg-white/[0.04] text-zinc-400 border border-white/[0.08] text-[11px] font-medium inline-flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/[0.04] text-zinc-300 border border-white/[0.10] text-[11px] font-medium inline-flex items-center">
                                   A Vencer
                                 </span>
                               )}
                             </td>
 
-                            <td className="p-4 pr-6 text-right">
+                            <td className="p-3.5 pr-6 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 {!isPaid ? (
                                   <>
@@ -1398,7 +1374,7 @@ export function MonthlyInstallmentsReport({
                                         type="button"
                                         onClick={() => onEditDueDate(inst)}
                                         title="Alterar prazo de vencimento"
-                                        className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                                        className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                                       >
                                         <Calendar size={13} />
                                       </button>
@@ -1406,9 +1382,9 @@ export function MonthlyInstallmentsReport({
                                     <button
                                       type="button"
                                       onClick={() => sendWhatsAppReminder(inst)}
-                                      className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                                      className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-zinc-100 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                                     >
-                                      <MessageCircle size={13} className="text-zinc-400" />
+                                      <MessageCircle size={13} className="text-zinc-300" />
                                       <span>Cobrar</span>
                                     </button>
                                     <button
@@ -1423,9 +1399,9 @@ export function MonthlyInstallmentsReport({
                                   <button
                                     type="button"
                                     onClick={() => onViewReceipt(inst)}
-                                    className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                                   >
-                                    <Receipt size={13} className="text-zinc-400" />
+                                    <Receipt size={13} className="text-zinc-300" />
                                     <span>Recibo</span>
                                   </button>
                                 )}
@@ -1473,12 +1449,12 @@ export function MonthlyInstallmentsReport({
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-                <div className="px-3.5 py-2 rounded-xl bg-[#09090B] border border-white/[0.08] flex items-center gap-2.5">
-                  <Calendar size={15} className="text-zinc-400 shrink-0" />
+                <div className="px-3.5 py-2 rounded-xl bg-[#09090B] border border-white/[0.12] flex items-center gap-2.5">
+                  <Calendar size={15} className="text-zinc-300 shrink-0" />
                   <div className="flex flex-col min-w-[160px] flex-1">
                     <label
                       htmlFor="closingMonthSelect"
-                      className="text-[10px] uppercase tracking-wider font-medium text-zinc-500 block"
+                      className="text-[10px] uppercase tracking-wider font-medium text-zinc-400 block"
                     >
                       Mês de Fechamento
                     </label>
@@ -1508,10 +1484,10 @@ export function MonthlyInstallmentsReport({
                   )}
                 </div>
 
-                <div className="px-3.5 py-2 rounded-xl bg-[#09090B] border border-white/[0.08] shrink-0 flex items-center gap-2.5">
-                  <Clock size={15} className="text-zinc-400 shrink-0" />
+                <div className="px-3.5 py-2 rounded-xl bg-[#09090B] border border-white/[0.12] shrink-0 flex items-center gap-2.5">
+                  <Clock size={15} className="text-zinc-300 shrink-0" />
                   <div>
-                    <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Status</span>
+                    <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">Status</span>
                     <span className="text-xs font-semibold text-zinc-200 block mt-0.5 tabular-figure">
                       {lastClosingDate
                         ? `Último: ${new Date(lastClosingDate).toLocaleDateString('pt-BR')}`
@@ -1562,78 +1538,78 @@ export function MonthlyInstallmentsReport({
             )}
 
             {/* 4 Cards Executivos: Faturamento, Retorno de Capital, Lucro Realizado e Ticket Médio */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col justify-between gap-2">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col justify-between gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    Faturamento Total
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300 truncate">
+                    Faturamento
                   </span>
-                  <DollarSign size={14} className="text-zinc-400 shrink-0" />
+                  <DollarSign size={14} className="text-zinc-300 shrink-0" />
                 </div>
-                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openCycle.faturamentoTotal)}
                 </strong>
-                <div className="text-[11px] text-zinc-500 tabular-figure pt-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
-                  <span>Entradas: {money(openCycle.entriesTotal)}</span>
-                  <span>Parcelas: {money(openCycle.installmentsTotal)}</span>
+                <div className="text-[10px] sm:text-[11px] text-zinc-400 tabular-figure tabular-nums pt-1.5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5">
+                  <span>Entr: {money(openCycle.entriesTotal)}</span>
+                  <span>Parc: {money(openCycle.installmentsTotal)}</span>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col justify-between gap-2">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col justify-between gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                    Retorno de Capital
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300 truncate">
+                    Retorno Capital
                   </span>
-                  <Wallet size={14} className="text-zinc-400 shrink-0" />
+                  <Wallet size={14} className="text-zinc-300 shrink-0" />
                 </div>
-                <strong className="text-xl sm:text-2xl font-bold text-zinc-100 tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openCycle.capitalRecovery)}
                 </strong>
-                <span className="text-[11px] text-zinc-500 tabular-figure pt-1.5 border-t border-white/[0.06] block">
-                  Amortização · {openCycle.capitalSharePct.toFixed(1)}% do caixa
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 tabular-figure tabular-nums pt-1.5 border-t border-white/[0.08] block">
+                  {openCycle.capitalSharePct.toFixed(1)}% do caixa
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.12] flex flex-col justify-between gap-2">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.20] flex flex-col justify-between gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-300">
-                    Lucro Líquido Realizado
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-200 truncate">
+                    Lucro Líquido
                   </span>
-                  <TrendingUp size={14} className="text-zinc-300 shrink-0" />
+                  <TrendingUp size={14} className="text-white shrink-0" />
                 </div>
-                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openCycle.netProfit)}
                 </strong>
-                <span className="text-[11px] text-zinc-400 tabular-figure pt-1.5 border-t border-white/[0.06] block">
-                  Margem realizada: {openCycle.profitMarginPct.toFixed(1)}%
+                <span className="text-[10px] sm:text-[11px] text-zinc-300 tabular-figure tabular-nums pt-1.5 border-t border-white/[0.08] block">
+                  Margem: {openCycle.profitMarginPct.toFixed(1)}%
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col justify-between gap-2">
+              <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col justify-between gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300 truncate">
                     Ticket Médio
                   </span>
-                  <Receipt size={14} className="text-zinc-400 shrink-0" />
+                  <Receipt size={14} className="text-zinc-300 shrink-0" />
                 </div>
-                <strong className="text-xl sm:text-2xl font-bold text-white tabular-figure">
+                <strong className="text-lg sm:text-2xl font-bold text-white tabular-figure tabular-nums">
                   {money(openCycle.averageTicket)}
                 </strong>
-                <span className="text-[11px] text-zinc-500 tabular-figure pt-1.5 border-t border-white/[0.06] block">
-                  {openCycle.salesCount} {openCycle.salesCount === 1 ? 'venda' : 'vendas'} · Vol. {money(openCycle.salesVolume)}
+                <span className="text-[10px] sm:text-[11px] text-zinc-400 tabular-figure tabular-nums pt-1.5 border-t border-white/[0.08] block truncate">
+                  {openCycle.salesCount} {openCycle.salesCount === 1 ? 'venda' : 'vendas'} · {money(openCycle.salesVolume)}
                 </span>
               </div>
             </div>
 
             {/* Barra de Composição Proporcional */}
-            <div className="p-3.5 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col gap-2">
+            <div className="p-3.5 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="font-medium text-zinc-300 tabular-figure">
+                <span className="font-medium text-zinc-200 tabular-figure tabular-nums">
                   Decomposição do Faturamento ({money(openCycle.faturamentoTotal)})
                 </span>
-                <div className="flex items-center gap-4 tabular-figure">
-                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
-                    <span className="w-2 h-2 rounded-full bg-zinc-500" />
+                <div className="flex items-center gap-4 tabular-figure tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                    <span className="w-2 h-2 rounded-full bg-zinc-400" />
                     Capital: {openCycle.capitalSharePct.toFixed(1)}%
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-white font-semibold">
@@ -1642,11 +1618,11 @@ export function MonthlyInstallmentsReport({
                   </span>
                 </div>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden flex">
+              <div className="w-full h-1.5 rounded-full bg-white/[0.10] overflow-hidden flex">
                 {openCycle.faturamentoTotal > 0 ? (
                   <>
                     <div
-                      className="h-full bg-zinc-500/70 transition-all duration-500"
+                      className="h-full bg-zinc-400 transition-all duration-500"
                       style={{ width: `${Math.min(100, openCycle.capitalSharePct)}%` }}
                     />
                     <div
@@ -1655,16 +1631,16 @@ export function MonthlyInstallmentsReport({
                     />
                   </>
                 ) : (
-                  <div className="h-full w-full bg-white/[0.04]" />
+                  <div className="h-full w-full bg-white/[0.06]" />
                 )}
               </div>
             </div>
 
             {/* Card de Alerta: Pendências do Ciclo */}
             {openCycle.pendingOverdueCount > 0 ? (
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] text-red-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-xl bg-white/[0.05] border border-white/[0.12] text-red-300 flex items-center justify-center shrink-0 mt-0.5">
                     <AlertTriangle size={16} />
                   </div>
                   <div>
@@ -1672,19 +1648,18 @@ export function MonthlyInstallmentsReport({
                       <h4 className="text-sm font-semibold text-white">
                         Pendências do Ciclo — Parcelas em Atraso
                       </h4>
-                      <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-zinc-300 text-[10px] font-semibold tabular-figure inline-flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                      <span className="px-2 py-0.5 rounded-md bg-red-500/10 border border-red-400/30 text-red-300 text-[10px] font-semibold tabular-figure tabular-nums inline-flex items-center">
                         {openCycle.pendingOverdueCount} em atraso
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    <p className="text-xs text-zinc-300 mt-1 leading-relaxed">
                       Há{' '}
-                      <strong className="text-white tabular-figure">
+                      <strong className="text-white tabular-figure tabular-nums">
                         {openCycle.pendingOverdueCount}{' '}
                         {openCycle.pendingOverdueCount === 1 ? 'parcela vencida' : 'parcelas vencidas'}
                       </strong>{' '}
                       somando{' '}
-                      <strong className="text-white tabular-figure">
+                      <strong className="text-white tabular-figure tabular-nums">
                         {money(openCycle.pendingOverdueAmount)}
                       </strong>{' '}
                       ainda não recebidas.
@@ -1699,37 +1674,37 @@ export function MonthlyInstallmentsReport({
                     setStatusFilter('overdue');
                     handleTabChange('installments');
                   }}
-                  className="h-9 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  className="h-9 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
                 >
                   <span>Ver Atrasadas</span>
                   <ArrowUpRight size={14} />
                 </button>
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-[#09090B]/70 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] text-emerald-400/80 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 flex items-center justify-center shrink-0">
                     <CheckCircle2 size={16} />
                   </div>
                   <div>
                     <h4 className="text-xs sm:text-sm font-semibold text-white">
                       Pendências do Ciclo: Nenhuma Parcela em Atraso
                     </h4>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                    <p className="text-[11px] text-zinc-300 mt-0.5">
                       Todas as parcelas vencidas em {MONTH_NAMES[closingMonthIndex]} de {closingYear} estão quitadas.
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-semibold text-zinc-300 tabular-figure shrink-0">
+                <span className="text-xs font-semibold text-zinc-200 tabular-figure tabular-nums shrink-0">
                   {money(0)} em atraso
                 </span>
               </div>
             )}
 
             {/* Barra de Etiqueta & Botão de Fechamento */}
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between pt-3 border-t border-white/[0.08]">
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between pt-3 border-t border-white/[0.10]">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <label htmlFor="closingPeriodInput" className="text-xs font-semibold text-zinc-300 shrink-0">
+                <label htmlFor="closingPeriodInput" className="text-xs font-semibold text-zinc-200 shrink-0">
                   Nome do Ciclo:
                 </label>
                 <input
@@ -1738,7 +1713,7 @@ export function MonthlyInstallmentsReport({
                   value={closingPeriodName}
                   onChange={(e) => setClosingPeriodName(e.target.value)}
                   placeholder={`Ex: ${MONTH_NAMES[closingMonthIndex]} de ${closingYear}`}
-                  className="h-10 px-3.5 bg-[#09090B] border border-white/[0.08] rounded-xl outline-none text-xs font-medium text-white placeholder:text-zinc-500 focus:border-white/25 min-w-[220px]"
+                  className="h-10 px-3.5 bg-[#09090B] border border-white/[0.12] rounded-xl outline-none text-xs font-medium text-white placeholder:text-zinc-400 focus:border-white/30 min-w-[220px]"
                 />
               </div>
 
@@ -1775,35 +1750,35 @@ export function MonthlyInstallmentsReport({
           </div>
 
           {/* Histórico de Ciclos Fechados (Arquivados) */}
-          <div className="bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#121215] border border-white/[0.10] rounded-2xl overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-white/[0.10] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-400 block">
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-300 block">
                   Arquivo Histórico Contábil
                 </span>
                 <h3 className="text-base font-bold text-white mt-0.5">
                   Histórico de Ciclos Fechados
                 </h3>
-                <p className="text-xs text-zinc-500 mt-0.5">
+                <p className="text-xs text-zinc-400 mt-0.5">
                   Meses encerrados e consolidados, ordenados do mais recente ao mais antigo
                 </p>
               </div>
-              <span className="px-3 py-1.5 rounded-lg bg-[#09090B] border border-white/[0.08] text-zinc-300 text-xs font-semibold tabular-figure self-start sm:self-center">
+              <span className="px-3 py-1.5 rounded-lg bg-[#09090B] border border-white/[0.12] text-zinc-200 text-xs font-semibold tabular-figure tabular-nums self-start sm:self-center">
                 {resolvedClosings.length} {resolvedClosings.length === 1 ? 'ciclo arquivado' : 'ciclos arquivados'}
               </span>
             </div>
 
             {resolvedClosings.length === 0 ? (
               <div className="p-12 text-center flex flex-col items-center justify-center gap-2">
-                <Layers size={28} className="text-zinc-600" />
-                <p className="text-zinc-400 text-xs font-medium">
+                <Layers size={28} className="text-zinc-400" />
+                <p className="text-zinc-300 text-xs font-medium">
                   Nenhum encerramento de caixa arquivado até o momento.
                 </p>
               </div>
             ) : (
               <>
                 {/* Mobile View */}
-                <div className="md:hidden divide-y divide-white/[0.06]">
+                <div className="md:hidden divide-y divide-white/[0.08]">
                   {resolvedClosings.map((item) => {
                     const c = item.closing;
                     return (
@@ -1811,27 +1786,26 @@ export function MonthlyInstallmentsReport({
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <span className="font-semibold text-sm text-white block">{c.periodName}</span>
-                            <span className="text-[11px] text-zinc-400 tabular-figure block mt-0.5">
+                            <span className="text-[11px] text-zinc-300 tabular-figure tabular-nums block mt-0.5">
                               Fechado em {new Date(c.closedAt).toLocaleDateString('pt-BR')} · {item.salesCount}{' '}
                               {item.salesCount === 1 ? 'venda' : 'vendas'}
                             </span>
                           </div>
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-zinc-300 text-[10px] font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.12] text-zinc-200 text-[10px] font-medium">
                             Arquivado
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-[#09090B]/70 border border-white/[0.08]">
+                        <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-[#09090B] border border-white/[0.10]">
                           <div>
-                            <span className="text-[10px] text-zinc-400 block">Faturamento</span>
-                            <strong className="text-sm font-bold text-white tabular-figure">
+                            <span className="text-[10px] text-zinc-300 block">Faturamento</span>
+                            <strong className="text-sm font-bold text-white tabular-figure tabular-nums">
                               {money(item.faturamento)}
                             </strong>
                           </div>
                           <div>
-                            <span className="text-[10px] text-zinc-400 block">Lucro Realizado</span>
-                            <strong className="text-sm font-bold text-white tabular-figure">
+                            <span className="text-[10px] text-zinc-300 block">Lucro Realizado</span>
+                            <strong className="text-sm font-bold text-white tabular-figure tabular-nums">
                               {money(item.netProfit)}
                             </strong>
                           </div>

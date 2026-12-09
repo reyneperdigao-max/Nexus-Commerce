@@ -221,166 +221,174 @@ export function StockView({
   };
 
   return (
-    <div className="flex flex-col gap-6 animate-view-enter">
-      {/* Header & Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Estoque de Produtos</h1>
-          <p className="text-xs sm:text-[13px] text-zinc-400 mt-0.5">
-            Ativos disponíveis em carteira, capital alocado e importação MV Lock
-          </p>
+    <div className="flex flex-col gap-5 animate-view-enter">
+      {/* Header & Barra de Ações */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Estoque de Produtos</h1>
+            <p className="text-xs sm:text-[13px] text-zinc-300 mt-0.5">
+              Ativos disponíveis em estoque, capital alocado e importação MV Lock
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full lg:w-auto">
+            <button
+              type="button"
+              onClick={() => setShowMvLockModal(true)}
+              className="h-10 px-3.5 bg-[#121215] hover:bg-white/[0.08] border border-white/[0.12] text-zinc-100 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet size={14} className="text-zinc-300 shrink-0" />
+              <span className="truncate">Importar da MV Lock</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onNewProduct}
+              className="h-10 px-4 bg-white hover:bg-zinc-200 text-[#09090B] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+            >
+              <Plus size={15} strokeWidth={2.5} />
+              <span>Novo Produto</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <div className="relative flex-1 min-w-[200px] sm:w-60">
+        {/* Barra de Busca e Ações Secundárias */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="relative flex-1">
             <Search
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
-              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none"
+              size={15}
             />
             <input
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar no estoque..."
-              className="fintech-input w-full pl-10 pr-4"
+              placeholder="Buscar no estoque por modelo ou IMEI..."
+              className="h-10 w-full bg-[#121215] border border-white/[0.10] focus:border-white/30 rounded-xl pl-10 pr-4 text-xs sm:text-sm text-white placeholder:text-zinc-400 outline-none transition-colors"
             />
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenCapitalManager}
-            className="h-11 px-3.5 bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-[#E5E7EB] rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            title="Ajustar valores investidos em lote"
-          >
-            <SlidersHorizontal size={15} />
-            <span>Atualizar Capital</span>
-          </button>
+          <div className="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenCapitalManager}
+              className="h-10 px-3 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.10] text-zinc-200 rounded-xl text-[11px] sm:text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Ajustar valores investidos em lote"
+            >
+              <SlidersHorizontal size={13} className="text-zinc-400 shrink-0" />
+              <span className="truncate">Custos</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onQuickPayment}
-            className="h-11 px-3.5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            title="Quitar parcela pendente"
-          >
-            <DollarSign size={15} />
-            <span className="hidden sm:inline">Quitar</span>
-          </button>
+            <button
+              type="button"
+              onClick={onQuickPayment}
+              className="h-10 px-3 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.10] text-zinc-200 rounded-xl text-[11px] sm:text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Quitar parcela pendente"
+            >
+              <DollarSign size={13} className="text-zinc-400 shrink-0" />
+              <span className="truncate">Quitar</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onQuickAdvance}
-            className="h-11 px-3.5 bg-[#0E1014] hover:bg-[#121418] border border-[#23272F] text-zinc-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            title="Antecipar parcelas"
-          >
-            <Zap size={15} className="text-[#E5E7EB]" />
-            <span className="hidden sm:inline">Antecipar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowMvLockModal(true)}
-            className="h-11 px-3.5 bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.2] text-white rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-          >
-            <FileSpreadsheet size={15} className="text-[#E5E7EB]" />
-            <span>Importar da MV Lock</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onNewProduct}
-            className="h-11 px-4 sm:px-5 bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] rounded-xl font-bold text-xs flex items-center gap-2 hover:brightness-95 active:scale-95 transition-all shrink-0 cursor-pointer shadow-[0_4px_16px_rgba(255,255,255,0.14)] whitespace-nowrap"
-          >
-            <Plus size={16} strokeWidth={2.5} />
-            <span>Novo Produto</span>
-          </button>
+            <button
+              type="button"
+              onClick={onQuickAdvance}
+              className="h-10 px-3 bg-[#121215] hover:bg-white/[0.06] border border-white/[0.10] text-zinc-200 rounded-xl text-[11px] sm:text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Antecipar parcelas"
+            >
+              <Zap size={13} className="text-zinc-400 shrink-0" />
+              <span className="truncate">Antecipar</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* KPIs Financeiros de Estoque (Padrão Executivo Nexus Private) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card p-5 border-[#23272F] flex flex-col justify-between gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.14] flex items-center justify-center text-[#E5E7EB]">
-              <Boxes size={18} />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-zinc-200">
+              <Boxes size={16} />
             </div>
             <button
               type="button"
               onClick={onOpenCapitalManager}
-              className="h-7 px-2.5 bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-[#D1D5DB] rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+              className="h-7 px-2.5 bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-200 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
             >
               <SlidersHorizontal size={11} />
               <span>Custos</span>
             </button>
           </div>
           <div>
-            <span className="text-xs font-medium text-zinc-400 block">Capital em Estoque</span>
-            <strong className="text-2xl font-bold text-white tracking-tight tabular-figure block mt-0.5">
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-300 block">Capital em Estoque</span>
+            <strong className="text-lg sm:text-2xl font-bold text-white tracking-tight tabular-figure tabular-nums block mt-0.5">
               {money(stockFinancials.totalInvested)}
             </strong>
-            <p className="text-[11px] text-zinc-500 mt-1">Custo total das unidades disponíveis</p>
+            <p className="text-[11px] text-zinc-400 mt-1 hidden sm:block">Custo total das unidades disponíveis</p>
           </div>
         </div>
 
-        <div className="glass-card p-5 border-sky-500/25 flex flex-col justify-between gap-3">
+        <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/12 border border-sky-500/25 flex items-center justify-center text-sky-400">
-              <TrendingUp size={18} />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-zinc-200">
+              <TrendingUp size={16} />
             </div>
-            <span className="text-[11px] font-medium text-sky-300">Valor de Venda</span>
+            <span className="text-[11px] font-medium text-zinc-300">Venda</span>
           </div>
           <div>
-            <span className="text-xs font-medium text-zinc-400 block">Faturamento Projetado</span>
-            <strong className="text-2xl font-bold text-sky-400 tracking-tight tabular-figure block mt-0.5">
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-300 block">Faturamento Projetado</span>
+            <strong className="text-lg sm:text-2xl font-bold text-white tracking-tight tabular-figure tabular-nums block mt-0.5">
               {money(stockFinancials.totalProjectedSale)}
             </strong>
-            <p className="text-[11px] text-zinc-500 mt-1">Potencial bruto de venda do estoque</p>
+            <p className="text-[11px] text-zinc-400 mt-1 hidden sm:block">Potencial bruto dos itens disponíveis</p>
           </div>
         </div>
 
-        <div className="glass-card p-5 border-emerald-500/25 flex flex-col justify-between gap-3">
+        <div className="bg-[#121215] border border-white/[0.12] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
-              <BadgeDollarSign size={18} />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-zinc-200">
+              <BadgeDollarSign size={16} />
             </div>
-            <span className="text-[11px] font-semibold text-emerald-400 tabular-figure">
+            <span className="text-[11px] font-semibold text-zinc-200 tabular-figure tabular-nums">
               {stockFinancials.marginPct}% margem
             </span>
           </div>
           <div>
-            <span className="text-xs font-medium text-zinc-400 block">Lucro Bruto Estimado</span>
-            <strong className="text-2xl font-bold text-emerald-400 tracking-tight tabular-figure block mt-0.5">
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-300 block">Lucro Bruto Estimado</span>
+            <strong className="text-lg sm:text-2xl font-bold text-white tracking-tight tabular-figure tabular-nums block mt-0.5">
               {money(stockFinancials.totalProjectedProfit)}
             </strong>
-            <p className="text-[11px] text-zinc-500 mt-1">Receita prevista menos custo de entrada</p>
+            <p className="text-[11px] text-zinc-400 mt-1 hidden sm:block">Receita prevista menos custo de entrada</p>
           </div>
         </div>
 
-        <div className="glass-card p-5 border-[#23272F] flex flex-col justify-between gap-3">
+        <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#E5E7EB]">
-              <Package size={18} />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-zinc-200">
+              <Package size={16} />
             </div>
-            <span className="text-[11px] font-medium text-zinc-400 tabular-figure">
-              {stockFinancials.availableModels} modelos
+            <span className="text-[11px] font-medium text-zinc-300 tabular-figure tabular-nums">
+              {stockFinancials.availableModels} {stockFinancials.availableModels === 1 ? 'modelo' : 'modelos'}
             </span>
           </div>
           <div>
-            <span className="text-xs font-medium text-zinc-400 block">Volume Físico</span>
-            <strong className="text-2xl font-bold text-white tracking-tight tabular-figure block mt-0.5">
-              {stockFinancials.totalUnits} <span className="text-sm font-medium text-zinc-400">unidades</span>
+            <span className="text-[11px] sm:text-xs font-medium text-zinc-300 block">Volume Físico</span>
+            <strong className="text-lg sm:text-2xl font-bold text-white tracking-tight tabular-figure tabular-nums block mt-0.5">
+              {stockFinancials.totalUnits}{' '}
+              <span className="text-xs sm:text-sm font-medium text-zinc-300">un.</span>
             </strong>
-            <p className="text-[11px] text-zinc-500 mt-1">Ativos disponíveis para venda</p>
+            <p className="text-[11px] text-zinc-400 mt-1 hidden sm:block">Ativos disponíveis para venda</p>
           </div>
         </div>
       </div>
 
       {/* Lista Mobile (Cards Responsivos - Apenas Disponíveis) */}
-      <div className="flex flex-col gap-3 lg:hidden">
+      <div className="flex flex-col gap-2.5 lg:hidden">
         {availableStockProducts.length === 0 ? (
-          <div className="glass-card p-10 text-center flex flex-col items-center gap-3 border-[#23272F]">
-            <Package size={36} className="text-zinc-600" />
+          <div className="bg-[#121215] border border-white/[0.10] rounded-2xl p-10 text-center flex flex-col items-center gap-3">
+            <Package size={36} className="text-zinc-400" />
             <h4 className="text-sm font-semibold text-white">Nenhum ativo disponível no estoque</h4>
-            <p className="text-xs text-zinc-500 max-w-sm">
+            <p className="text-xs text-zinc-400 max-w-sm">
               Adicione um aparelho manualmente ou importe sua lista diretamente da MV Lock.
             </p>
           </div>
@@ -406,29 +414,29 @@ export function StockView({
             };
 
             return (
-              <div key={p.id} className="glass-card p-4 border-[#23272F] flex flex-col gap-3.5">
+              <div key={p.id} className="bg-[#121215] border border-white/[0.10] rounded-2xl p-4 flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-12 rounded-xl border border-[#23272F] bg-[#000000] overflow-hidden flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-xl border border-white/[0.12] bg-[#09090B] overflow-hidden flex items-center justify-center shrink-0">
                       {p.photo ? (
                         <img src={p.photo} alt={p.name} className="w-full h-full object-cover" />
                       ) : (
-                        <Package size={20} className="text-zinc-500" />
+                        <Package size={19} className="text-zinc-400" />
                       )}
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-sm font-semibold text-white truncate">{p.name}</h4>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span className="text-xs text-zinc-400">{p.category}</span>
+                        <span className="text-xs text-zinc-300">{p.category}</span>
                         {p.imei ? (
-                          <span className="text-[11px] font-mono text-zinc-300 bg-white/[0.04] border border-white/[0.08] px-1.5 py-0.5 rounded-md truncate max-w-[190px] tabular-figure">
+                          <span className="text-[11px] font-mono text-zinc-200 bg-[#09090B] border border-white/[0.10] px-1.5 py-0.5 rounded-md truncate max-w-[190px] tabular-figure tabular-nums">
                             IMEI: {p.imei}
                           </span>
                         ) : p.category === 'Celular' ? (
                           <button
                             type="button"
                             onClick={() => onEditProduct(p)}
-                            className="text-[11px] text-[#D1D5DB] hover:text-white underline decoration-white/30 underline-offset-2 cursor-pointer"
+                            className="text-[11px] text-zinc-200 hover:text-white underline decoration-white/40 underline-offset-2 cursor-pointer"
                           >
                             + Informar IMEI
                           </button>
@@ -437,47 +445,50 @@ export function StockView({
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <span>Disponível</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.12] text-[11px] font-medium text-zinc-200 shrink-0">
+                    Disponível
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.06] text-xs">
+                <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/[0.08] text-xs">
                   <div>
-                    <span className="text-[11px] text-zinc-500 block">Custo Un.</span>
-                    <strong className="text-zinc-200 font-semibold tabular-figure block mt-0.5">
+                    <span className="text-[11px] text-zinc-400 block">Custo Un.</span>
+                    <strong className="text-zinc-100 font-semibold tabular-figure tabular-nums block mt-0.5">
                       {money(Number(p.cost) || 0)}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-[11px] text-zinc-500 block">Investido</span>
-                    <strong className="text-[#D1D5DB] font-semibold tabular-figure block mt-0.5">
+                    <span className="text-[11px] text-zinc-400 block">Investido</span>
+                    <strong className="text-zinc-100 font-semibold tabular-figure tabular-nums block mt-0.5">
                       {money((Number(p.cost) || 0) * qty)}
                     </strong>
                   </div>
                   <div className="text-right">
-                    <span className="text-[11px] text-zinc-500 block">Venda</span>
-                    <strong className="text-white font-bold tabular-figure block mt-0.5">{money(p.sale)}</strong>
+                    <span className="text-[11px] text-zinc-400 block">Venda</span>
+                    <strong className="text-white font-bold tabular-figure tabular-nums block mt-0.5">
+                      {money(p.sale)}
+                    </strong>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/[0.08]">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleDecrement}
                       disabled={qty <= 0}
-                      className="w-9 h-9 rounded-lg bg-white/[0.04] border border-white/[0.1] text-zinc-300 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-[#09090B] border border-white/[0.12] text-zinc-200 hover:text-white hover:border-white/30 disabled:opacity-30 flex items-center justify-center cursor-pointer transition-colors"
                       aria-label="Diminuir estoque"
                     >
                       <Minus size={14} />
                     </button>
-                    <span className="w-9 text-center text-sm font-bold text-white tabular-figure">{qty}</span>
+                    <span className="w-8 text-center text-sm font-bold text-white tabular-figure tabular-nums">
+                      {qty}
+                    </span>
                     <button
                       type="button"
                       onClick={handleIncrement}
-                      className="w-9 h-9 rounded-lg bg-white/[0.04] border border-white/[0.1] text-zinc-300 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-[#09090B] border border-white/[0.12] text-zinc-200 hover:text-white hover:border-white/30 flex items-center justify-center cursor-pointer transition-colors"
                       aria-label="Aumentar estoque"
                     >
                       <Plus size={14} />
@@ -488,7 +499,7 @@ export function StockView({
                     <button
                       type="button"
                       onClick={() => onSellProduct(p)}
-                      className="h-9 px-3 rounded-lg bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="h-9 px-3 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <ShoppingBag size={13} />
                       <span>Vender</span>
@@ -496,7 +507,7 @@ export function StockView({
                     <button
                       type="button"
                       onClick={() => onEditProduct(p)}
-                      className="w-9 h-9 rounded-lg bg-white/[0.04] border border-white/[0.1] text-zinc-300 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.12] text-zinc-200 hover:text-white hover:border-white/30 flex items-center justify-center cursor-pointer transition-colors"
                       title="Editar"
                     >
                       <Pencil size={14} />
@@ -504,7 +515,7 @@ export function StockView({
                     <button
                       type="button"
                       onClick={() => onDeleteProduct(p)}
-                      className="w-9 h-9 rounded-lg bg-white/[0.04] border border-white/[0.1] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-white/[0.05] border border-white/[0.12] text-zinc-300 hover:text-white hover:border-white/30 flex items-center justify-center cursor-pointer transition-colors"
                       title="Remover"
                     >
                       <Trash2 size={14} />
@@ -518,11 +529,11 @@ export function StockView({
       </div>
 
       {/* Tabela Expandida Desktop (Apenas Disponíveis) */}
-      <div className="hidden lg:block glass-card overflow-hidden border-[#23272F]">
+      <div className="hidden lg:block bg-[#121215] border border-white/[0.10] rounded-2xl overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-white/[0.08] bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-zinc-400 h-12">
+              <tr className="border-b border-white/[0.10] bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-zinc-300 h-12">
                 <th className="px-5 py-3">Produto / Modelo</th>
                 <th className="px-4 py-3 text-center w-36">Categoria</th>
                 <th className="px-4 py-3 text-center w-32">Custo Un.</th>
@@ -533,14 +544,14 @@ export function StockView({
                 <th className="px-5 py-3 text-right w-40">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.05] text-zinc-200">
+            <tbody className="divide-y divide-white/[0.06] text-zinc-100">
               {availableStockProducts.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-16 text-center">
                     <div className="flex flex-col items-center gap-3">
-                      <Package size={40} className="text-zinc-600" />
+                      <Package size={40} className="text-zinc-400" />
                       <h4 className="text-sm font-semibold text-white">Nenhum ativo disponível no estoque</h4>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-zinc-400">
                         Refine sua busca, cadastre um novo aparelho ou use &quot;Importar da MV Lock&quot;.
                       </p>
                     </div>
@@ -576,7 +587,7 @@ export function StockView({
                     <tr key={p.id} className="hover:bg-white/[0.02] transition-colors h-16">
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="relative group/avatar w-10 h-10 rounded-xl border border-[#23272F] bg-[#000000] overflow-hidden flex items-center justify-center shrink-0">
+                          <div className="relative group/avatar w-10 h-10 rounded-xl border border-white/[0.12] bg-[#09090B] overflow-hidden flex items-center justify-center shrink-0">
                             {p.photo ? (
                               <img
                                 src={p.photo}
@@ -584,7 +595,7 @@ export function StockView({
                                 className="w-full h-full object-cover group-hover/avatar:scale-105 transition-transform duration-200"
                               />
                             ) : (
-                              <Package size={18} className="text-zinc-500 group-hover/avatar:text-white transition-colors" />
+                              <Package size={18} className="text-zinc-400 group-hover/avatar:text-white transition-colors" />
                             )}
                             <button
                               type="button"
@@ -607,12 +618,12 @@ export function StockView({
                                   onShowToast(`Nome atualizado para "${newName}"`);
                                 }
                               }}
-                              className="bg-transparent border border-transparent hover:border-white/[0.1] focus:border-[#D1D5DB]/70 focus:bg-[#000000] text-sm font-semibold text-white py-1 px-2 rounded-lg w-full transition-colors outline-none"
+                              className="bg-transparent border border-transparent hover:border-white/[0.12] focus:border-white/40 focus:bg-[#09090B] text-sm font-semibold text-white py-1 px-2 rounded-lg w-full transition-colors outline-none"
                               placeholder="Nome do Produto"
                             />
                             {(p.category === 'Celular' || Boolean(p.imei)) && (
                               <div className="flex items-center gap-1.5 px-2 mt-0.5">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 shrink-0">
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0">
                                   IMEI
                                 </span>
                                 <input
@@ -629,7 +640,7 @@ export function StockView({
                                       );
                                     }
                                   }}
-                                  className="bg-transparent border border-transparent hover:border-white/[0.1] focus:border-[#D1D5DB]/70 focus:bg-[#000000] text-[11px] font-mono text-zinc-300 py-0.5 px-1.5 rounded-md w-full transition-colors outline-none tabular-figure"
+                                  className="bg-transparent border border-transparent hover:border-white/[0.12] focus:border-white/40 focus:bg-[#09090B] text-[11px] font-mono text-zinc-200 py-0.5 px-1.5 rounded-md w-full transition-colors outline-none tabular-figure tabular-nums"
                                   placeholder="Preencher IMEI..."
                                 />
                               </div>
@@ -645,7 +656,7 @@ export function StockView({
                             onUpdateProduct(p.id, { category: e.target.value });
                             onShowToast(`Categoria de "${p.name}" alterada para ${e.target.value}`);
                           }}
-                          className="h-9 w-full max-w-[130px] bg-[#000000] border border-[#23272F] rounded-lg px-2.5 text-xs font-medium text-zinc-200 focus:border-[#D1D5DB]/70 outline-none cursor-pointer"
+                          className="h-9 w-full max-w-[130px] bg-[#09090B] border border-white/[0.12] rounded-lg px-2.5 text-xs font-medium text-zinc-100 focus:border-white/40 outline-none cursor-pointer [color-scheme:dark]"
                         >
                           <option value="Celular">Celular</option>
                           <option value="Eletrônico">Eletrônico</option>
@@ -655,8 +666,8 @@ export function StockView({
                       </td>
 
                       <td className="px-4 py-3 text-center">
-                        <div className="flex items-center gap-1 bg-[#000000] border border-[#23272F] rounded-lg px-2.5 h-9 w-28 mx-auto focus-within:border-[#D1D5DB]/70 transition-colors">
-                          <span className="text-[11px] text-[#9CA3AF] font-semibold">R$</span>
+                        <div className="flex items-center gap-1 bg-[#09090B] border border-white/[0.12] rounded-lg px-2.5 h-9 w-28 mx-auto focus-within:border-white/40 transition-colors">
+                          <span className="text-[11px] text-zinc-400 font-semibold">R$</span>
                           <input
                             type="number"
                             step="0.01"
@@ -668,25 +679,25 @@ export function StockView({
                                 onShowToast(`Custo de "${p.name}" atualizado!`);
                               }
                             }}
-                            className="bg-transparent text-xs font-semibold text-white outline-none w-full min-w-0 tabular-figure"
+                            className="bg-transparent text-xs font-semibold text-white outline-none w-full min-w-0 tabular-figure tabular-nums"
                           />
                         </div>
                       </td>
 
                       <td className="px-4 py-3 text-center">
                         <div className="inline-flex flex-col items-center">
-                          <span className="text-xs font-semibold text-[#E5E7EB] tabular-figure">
+                          <span className="text-xs font-semibold text-white tabular-figure tabular-nums">
                             {money((Number(p.cost) || 0) * qty)}
                           </span>
-                          <span className="text-[10px] text-zinc-500 tabular-figure">
+                          <span className="text-[10px] text-zinc-400 tabular-figure tabular-nums">
                             {qty}x de {money(Number(p.cost) || 0)}
                           </span>
                         </div>
                       </td>
 
                       <td className="px-4 py-3 text-center">
-                        <div className="flex items-center gap-1 bg-[#000000] border border-[#23272F] rounded-lg px-2.5 h-9 w-28 mx-auto focus-within:border-white/60 transition-colors">
-                          <span className="text-[11px] text-[#D1D5DB] font-semibold">R$</span>
+                        <div className="flex items-center gap-1 bg-[#09090B] border border-white/[0.12] rounded-lg px-2.5 h-9 w-28 mx-auto focus-within:border-white/50 transition-colors">
+                          <span className="text-[11px] text-zinc-300 font-semibold">R$</span>
                           <input
                             type="number"
                             step="0.01"
@@ -698,7 +709,7 @@ export function StockView({
                                 onShowToast(`Preço de "${p.name}" atualizado.`);
                               }
                             }}
-                            className="bg-transparent text-xs font-bold text-white outline-none w-full min-w-0 tabular-figure"
+                            className="bg-transparent text-xs font-bold text-white outline-none w-full min-w-0 tabular-figure tabular-nums"
                           />
                         </div>
                       </td>
@@ -709,7 +720,7 @@ export function StockView({
                             type="button"
                             onClick={handleDecrement}
                             disabled={qty <= 0}
-                            className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.1] hover:border-red-500/40 text-zinc-300 hover:text-red-400 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer flex items-center justify-center"
+                            className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.12] hover:border-white/30 text-zinc-200 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer flex items-center justify-center"
                             title="Diminuir Estoque"
                           >
                             <Minus size={12} />
@@ -719,12 +730,12 @@ export function StockView({
                             value={qty}
                             onChange={(e) => handleQtyChange(e.target.value)}
                             onBlur={() => onShowToast(`Estoque de "${p.name}" atualizado.`)}
-                            className="w-11 h-8 bg-[#000000] border border-[#23272F] rounded-lg text-center font-bold text-xs text-white focus:border-[#D1D5DB]/70 tabular-figure [-moz-appearance:_textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-11 h-8 bg-[#09090B] border border-white/[0.12] rounded-lg text-center font-bold text-xs text-white focus:border-white/40 tabular-figure tabular-nums [-moz-appearance:_textfield] [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             type="button"
                             onClick={handleIncrement}
-                            className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.1] hover:border-emerald-500/40 text-zinc-300 hover:text-emerald-400 transition-colors cursor-pointer flex items-center justify-center"
+                            className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.12] hover:border-white/30 text-zinc-200 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
                             title="Aumentar Estoque"
                           >
                             <Plus size={12} />
@@ -733,9 +744,8 @@ export function StockView({
                       </td>
 
                       <td className="px-4 py-3 text-center">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          <span>Disponível</span>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.12] text-[11px] font-medium text-zinc-200">
+                          Disponível
                         </span>
                       </td>
 
@@ -744,7 +754,7 @@ export function StockView({
                           <button
                             type="button"
                             onClick={() => onSellProduct(p)}
-                            className="h-8 px-2.5 rounded-lg border border-white/25 bg-white/[0.08] hover:bg-white hover:text-[#000000] text-white flex items-center gap-1 transition-colors cursor-pointer text-xs font-semibold"
+                            className="h-8 px-2.5 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] flex items-center gap-1 transition-colors cursor-pointer text-xs font-bold"
                             title="Registrar venda deste produto"
                           >
                             <ShoppingBag size={12} />
@@ -753,7 +763,7 @@ export function StockView({
                           <button
                             type="button"
                             onClick={() => onEditProduct(p)}
-                            className="w-8 h-8 rounded-lg border border-[#23272F] text-zinc-400 hover:text-white hover:border-white/30 flex items-center justify-center transition-colors cursor-pointer bg-white/[0.02]"
+                            className="w-8 h-8 rounded-lg border border-white/[0.12] text-zinc-300 hover:text-white hover:border-white/30 flex items-center justify-center transition-colors cursor-pointer bg-white/[0.04]"
                             title="Editar produto"
                           >
                             <Pencil size={13} />
@@ -761,7 +771,7 @@ export function StockView({
                           <button
                             type="button"
                             onClick={() => onDeleteProduct(p)}
-                            className="w-8 h-8 rounded-lg border border-white/[0.1] text-zinc-400 hover:text-red-400 hover:border-red-500/40 flex items-center justify-center transition-colors cursor-pointer bg-white/[0.02]"
+                            className="w-8 h-8 rounded-lg border border-white/[0.12] text-zinc-300 hover:text-red-300 hover:border-red-500/40 flex items-center justify-center transition-colors cursor-pointer bg-white/[0.04]"
                             title="Remover produto"
                           >
                             <Trash2 size={13} />
@@ -787,18 +797,18 @@ export function StockView({
               if (e.target === e.currentTarget) handleCloseMvLockModal();
             }}
           >
-            <div className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto overscroll-contain bg-[#0E1014] border border-[#23272F] rounded-2xl shadow-2xl flex flex-col">
+            <div className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto overscroll-contain bg-[#121215] border border-white/[0.12] rounded-2xl shadow-2xl flex flex-col">
               {/* Header */}
-              <div className="sticky top-0 z-10 bg-[#0E1014] px-5 sm:px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+              <div className="sticky top-0 z-10 bg-[#121215] px-5 sm:px-6 py-4 border-b border-white/[0.10] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.14] text-[#E5E7EB] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.14] text-zinc-100 flex items-center justify-center shrink-0">
                     <FileSpreadsheet size={18} />
                   </div>
                   <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">
                       Importar da MV Lock
                     </h2>
-                    <p className="text-[11px] sm:text-xs text-zinc-400 truncate">
+                    <p className="text-[11px] sm:text-xs text-zinc-300 truncate">
                       Cole a tabela copiada da MV Lock ou envie um arquivo CSV / TXT exportado
                     </p>
                   </div>
@@ -807,7 +817,7 @@ export function StockView({
                   type="button"
                   onClick={handleCloseMvLockModal}
                   disabled={isImporting}
-                  className="w-9 h-9 rounded-lg border border-[#23272F] bg-white/[0.04] text-zinc-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-40"
+                  className="w-9 h-9 rounded-lg border border-white/[0.12] bg-white/[0.05] text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-40"
                   aria-label="Fechar importação MV Lock"
                 >
                   <X size={16} />
@@ -819,11 +829,11 @@ export function StockView({
                 {/* Área de Texto + Upload */}
                 <div className="flex flex-col gap-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-medium text-zinc-300">
+                    <label className="text-xs font-medium text-zinc-200">
                       Dados da Tabela MV Lock (Ctrl+V ou arquivo)
                     </label>
                     {mvLockFileName && (
-                      <span className="text-[11px] text-[#D1D5DB] truncate max-w-[220px]">
+                      <span className="text-[11px] text-zinc-300 truncate max-w-[220px]">
                         Arquivo: {mvLockFileName}
                       </span>
                     )}
@@ -854,9 +864,9 @@ export function StockView({
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#23272F] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer"
+                        className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer"
                       >
-                        <Upload size={14} className="text-[#E5E7EB]" />
+                        <Upload size={14} className="text-zinc-200" />
                         <span>Enviar arquivo CSV / TXT</span>
                       </button>
 
@@ -868,14 +878,14 @@ export function StockView({
                             setMvLockFileName('');
                             setDraftEdits({});
                           }}
-                          className="h-9 px-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-[#23272F] text-zinc-400 hover:text-white text-xs font-medium cursor-pointer"
+                          className="h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 hover:text-white text-xs font-medium cursor-pointer"
                         >
                           Limpar texto
                         </button>
                       )}
                     </div>
 
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-zinc-400">
                       Cabeçalhos e aparelhos bloqueados/vendidos são filtrados automaticamente
                     </span>
                   </div>
@@ -883,13 +893,13 @@ export function StockView({
 
                 {/* Pré-visualização */}
                 {mvLockRawText.trim() !== '' && (
-                  <div className="flex flex-col gap-3 pt-3 border-t border-white/[0.08]">
+                  <div className="flex flex-col gap-3 pt-3 border-t border-white/[0.10]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 className="text-xs sm:text-sm font-bold text-white">
                           Aparelhos Reconhecidos ({resolvedDevices.length})
                         </h3>
-                        <p className="text-[11px] text-zinc-400 mt-0.5 tabular-figure">
+                        <p className="text-[11px] text-zinc-300 mt-0.5 tabular-figure tabular-nums">
                           {selectedDevicesToImport.length} selecionado(s) para importar
                           {duplicateCount > 0 ? ` · ${duplicateCount} já cadastrado(s) bloqueado(s)` : ''}
                         </p>
@@ -900,14 +910,14 @@ export function StockView({
                           <button
                             type="button"
                             onClick={() => handleToggleAllSelectable(true)}
-                            className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-[#23272F] text-[11px] font-semibold text-zinc-200 cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-[11px] font-semibold text-zinc-100 cursor-pointer"
                           >
                             Marcar todos
                           </button>
                           <button
                             type="button"
                             onClick={() => handleToggleAllSelectable(false)}
-                            className="h-8 px-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-[#23272F] text-[11px] font-medium text-zinc-400 cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-[11px] font-medium text-zinc-300 cursor-pointer"
                           >
                             Desmarcar
                           </button>
@@ -916,12 +926,12 @@ export function StockView({
                     </div>
 
                     {resolvedDevices.length === 0 ? (
-                      <div className="p-6 rounded-xl bg-[#000000]/60 border border-[#23272F] text-center flex flex-col items-center gap-2">
-                        <Smartphone size={24} className="text-zinc-600" />
-                        <p className="text-xs font-semibold text-zinc-300">
+                      <div className="p-6 rounded-xl bg-[#09090B] border border-white/[0.10] text-center flex flex-col items-center gap-2">
+                        <Smartphone size={24} className="text-zinc-400" />
+                        <p className="text-xs font-semibold text-zinc-200">
                           Nenhum aparelho disponível foi identificado neste conteúdo
                         </p>
-                        <p className="text-[11px] text-zinc-500 max-w-md">
+                        <p className="text-[11px] text-zinc-400 max-w-md">
                           Verifique se a tabela contém modelo e IMEI de 15 dígitos e se os itens não estão marcados como bloqueados ou vendidos.
                         </p>
                       </div>
@@ -932,10 +942,10 @@ export function StockView({
                             key={item.tempId}
                             className={`p-3.5 rounded-xl border transition-colors ${
                               item.isDuplicate
-                                ? 'bg-[#000000]/50 border-[#23272F] opacity-70'
+                                ? 'bg-[#09090B]/60 border-white/[0.08] opacity-75'
                                 : item.isSelected
-                                  ? 'bg-[#000000]/80 border-white/[0.22]'
-                                  : 'bg-[#000000]/50 border-[#23272F]'
+                                  ? 'bg-[#09090B] border-white/[0.22]'
+                                  : 'bg-[#09090B]/70 border-white/[0.10]'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-3">
@@ -948,9 +958,9 @@ export function StockView({
                                   }
                                   className={`mt-1 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                                     item.isDuplicate
-                                      ? 'border-[#23272F] bg-white/[0.03] text-zinc-600 cursor-not-allowed'
+                                      ? 'border-white/[0.12] bg-white/[0.04] text-zinc-500 cursor-not-allowed'
                                       : item.isSelected
-                                        ? 'border-white bg-white text-[#000000] cursor-pointer'
+                                        ? 'border-white bg-white text-[#09090B] cursor-pointer'
                                         : 'border-white/[0.25] bg-transparent text-transparent cursor-pointer'
                                   }`}
                                   aria-label={`Selecionar ${item.displayName}`}
@@ -958,7 +968,7 @@ export function StockView({
                                   <Check size={13} strokeWidth={3} />
                                 </button>
 
-                                <div className="w-11 h-11 rounded-lg border border-[#23272F] bg-[#000000] overflow-hidden shrink-0">
+                                <div className="w-11 h-11 rounded-lg border border-white/[0.12] bg-[#09090B] overflow-hidden shrink-0">
                                   <img
                                     src={item.thumbnail}
                                     alt={item.displayName}
@@ -972,18 +982,18 @@ export function StockView({
                                       {item.model}
                                     </strong>
                                     {item.capacity && (
-                                      <span className="text-[11px] font-semibold text-[#E5E7EB] tabular-figure">
+                                      <span className="text-[11px] font-semibold text-zinc-200 tabular-figure tabular-nums">
                                         {item.capacity}
                                       </span>
                                     )}
                                     {item.color && (
-                                      <span className="text-[11px] text-zinc-400">
+                                      <span className="text-[11px] text-zinc-300">
                                         · {item.color}
                                       </span>
                                     )}
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-zinc-400 font-mono tabular-figure">
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-zinc-300 font-mono tabular-figure tabular-nums">
                                     <span>IMEI: {item.imei || 'Não informado'}</span>
                                     {item.serialNumber && <span>Série: {item.serialNumber}</span>}
                                   </div>
@@ -991,17 +1001,17 @@ export function StockView({
                               </div>
 
                               {item.isDuplicate && (
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/12 border border-amber-500/30 text-[10px] font-semibold text-amber-300 shrink-0">
-                                  <AlertTriangle size={11} className="text-amber-400" />
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.06] border border-white/[0.14] text-[10px] font-semibold text-zinc-200 shrink-0">
+                                  <AlertTriangle size={11} className="text-zinc-300" />
                                   <span>{item.duplicateReason || 'Já cadastrado'}</span>
                                 </span>
                               )}
                             </div>
 
                             {!item.isDuplicate && item.isSelected && (
-                              <div className="grid grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-white/[0.06]">
+                              <div className="grid grid-cols-2 gap-2.5 mt-3 pt-2.5 border-t border-white/[0.08]">
                                 <div className="flex flex-col gap-1">
-                                  <label className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider">
+                                  <label className="text-[10px] font-medium text-zinc-300 uppercase tracking-wider">
                                     Custo Un. (R$) · Opcional
                                   </label>
                                   <input
@@ -1013,11 +1023,11 @@ export function StockView({
                                       updateRowDraft(item.draftKey, { cost: e.target.value })
                                     }
                                     placeholder="0,00"
-                                    className="fintech-input h-9 text-xs tabular-figure"
+                                    className="fintech-input h-9 text-xs tabular-figure tabular-nums"
                                   />
                                 </div>
                                 <div className="flex flex-col gap-1">
-                                  <label className="text-[10px] font-medium text-zinc-300 uppercase tracking-wider">
+                                  <label className="text-[10px] font-medium text-zinc-200 uppercase tracking-wider">
                                     Valor de Venda (R$) · Opcional
                                   </label>
                                   <input
@@ -1029,7 +1039,7 @@ export function StockView({
                                       updateRowDraft(item.draftKey, { sale: e.target.value })
                                     }
                                     placeholder="0,00"
-                                    className="fintech-input h-9 text-xs text-white font-semibold tabular-figure"
+                                    className="fintech-input h-9 text-xs text-white font-semibold tabular-figure tabular-nums"
                                   />
                                 </div>
                               </div>
@@ -1043,8 +1053,8 @@ export function StockView({
               </div>
 
               {/* Footer */}
-              <div className="sticky bottom-0 z-10 bg-[#0E1014] px-5 sm:px-6 py-4 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                <span className="text-[11px] text-zinc-400 tabular-figure text-center sm:text-left">
+              <div className="sticky bottom-0 z-10 bg-[#121215] px-5 sm:px-6 py-4 border-t border-white/[0.10] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+                <span className="text-[11px] text-zinc-300 tabular-figure tabular-nums text-center sm:text-left">
                   {selectedDevicesToImport.length > 0
                     ? `${selectedDevicesToImport.length} aparelho(s) pronto(s) para entrar como Disponível`
                     : 'Cole os dados ou envie o CSV/TXT da MV Lock'}
@@ -1055,7 +1065,7 @@ export function StockView({
                     type="button"
                     disabled={isImporting}
                     onClick={handleCloseMvLockModal}
-                    className="h-10 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] text-zinc-300 font-semibold text-xs cursor-pointer disabled:opacity-40"
+                    className="h-10 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-zinc-200 font-semibold text-xs cursor-pointer disabled:opacity-40"
                   >
                     Cancelar
                   </button>
@@ -1063,7 +1073,7 @@ export function StockView({
                     type="button"
                     disabled={selectedDevicesToImport.length === 0 || isImporting}
                     onClick={handleConfirmImport}
-                    className="h-10 px-5 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="h-10 px-5 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
                   >
                     {isImporting ? 'Importando...' : 'Confirmar Importação'}
                   </button>
