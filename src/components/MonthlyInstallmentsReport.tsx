@@ -46,6 +46,7 @@ import {
   ResolvedClosingSummary
 } from '../lib/closingUtils';
 import { downloadClosingAsPDF } from '../lib/pdfGenerator';
+import { buildInstallmentChargeMessage, isInstallmentDueToday } from '../lib/billingMessage';
 
 interface ClosingExtrasPayload {
   closedAt?: string;
@@ -69,6 +70,7 @@ interface MonthlyInstallmentsReportProps {
   onPayInstallment: (installment: Installment) => void;
   onEditDueDate?: (installment: Installment) => void;
   onViewReceipt: (installment: Installment) => void;
+  onShareInstallmentWhatsApp?: (sale: Sale, installment: Installment) => void;
   onDownloadPDF: () => void;
   onCloseRegister: (
     periodName: string,
@@ -149,6 +151,7 @@ export function MonthlyInstallmentsReport({
   onPayInstallment,
   onEditDueDate,
   onViewReceipt,
+  onShareInstallmentWhatsApp,
   onDownloadPDF,
   onCloseRegister,
   onDeleteClosing,
@@ -612,23 +615,33 @@ export function MonthlyInstallmentsReport({
 
   // WhatsApp Message for Installment Reminder
   const sendWhatsAppReminder = (inst: Installment) => {
-    const parentSale = sales.find(s => s.id === inst.saleId);
+    const parentSale = sales.find((s) => s.id === inst.saleId);
+    if (parentSale && onShareInstallmentWhatsApp) {
+      onShareInstallmentWhatsApp(parentSale, inst);
+      return;
+    }
+
     const phone = parentSale?.clientPhone ? parentSale.clientPhone.replace(/\D/g, '') : '';
-    const dateFormatted = formatDateBR(inst.dueDate);
-    const company = (settings.companyName || settings.userName || 'GESTÃO COMERCIAL').toUpperCase();
-    const pixKey = settings.pixKey || settings.op1PixKey || '';
-    const pixName = settings.pixName || settings.op1PixName || settings.userName || '';
+    const text = isInstallmentDueToday(inst.dueDate)
+      ? buildInstallmentChargeMessage({ sale: parentSale, installment: inst, settings })
+      : (() => {
+          const dateFormatted = formatDateBR(inst.dueDate);
+          const company = (settings.companyName || settings.userName || 'GESTÃO COMERCIAL').toUpperCase();
+          const pixKey = settings.pixKey || settings.op1PixKey || '';
+          const pixName = settings.pixName || settings.op1PixName || settings.userName || '';
+          return (
+            `*LEMBRETE DE VENCIMENTO - ${company}*\n\n` +
+            `Olá, *${inst.client}*!\n\n` +
+            `Passando para lembrar da sua parcela de *${inst.productName || 'produto'}*:\n` +
+            `📦 *Parcela:* ${inst.number} de ${inst.total}\n` +
+            `💰 *Valor:* ${money(inst.value)}\n` +
+            `📅 *Vencimento:* ${dateFormatted}\n\n` +
+            (pixKey ? `🔑 *Chave Pix:* ${pixKey}\n👤 *Favorecido:* ${pixName}\n\n` : '') +
+            `Caso já tenha realizado o pagamento, desconsidere esta mensagem. Obrigado!`
+          );
+        })();
 
-    const text = `*LEMBRETE DE VENCIMENTO - ${company}*\n\n` +
-      `Olá, *${inst.client}*!\n\n` +
-      `Passando para lembrar da sua parcela de *${inst.productName || 'produto'}*:\n` +
-      `📦 *Parcela:* ${inst.number} de ${inst.total}\n` +
-      `💰 *Valor:* ${money(inst.value)}\n` +
-      `📅 *Vencimento:* ${dateFormatted}\n\n` +
-      (pixKey ? `🔑 *Chave Pix:* ${pixKey}\n👤 *Favorecido:* ${pixName}\n\n` : '') +
-      `Caso já tenha realizado o pagamento, desconsidere esta mensagem. Obrigado!`;
-
-    const url = phone 
+    const url = phone
       ? `https://wa.me/55${phone}?text=${encodeURIComponent(text)}`
       : `https://wa.me/?text=${encodeURIComponent(text)}`;
 

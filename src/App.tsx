@@ -29,6 +29,7 @@ import {
   getSystemSellerName,
 } from './lib/pdfGenerator';
 import { formatLocalDateBR, getLocalDateString, extractDueDay, parseDateToMidnight } from './lib/dateUtils';
+import { buildInstallmentChargeMessage } from './lib/billingMessage';
 import { auth, signOut, resendVerificationEmail, linkAccountWithGoogle, translateFirebaseAuthError } from './lib/firebase';
 import { Client, Installment, Product, Sale } from './types';
 
@@ -1149,24 +1150,19 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
   };
 
   const shareInstallmentWhatsApp = (sale: Sale, inst: Installment) => {
-    const template =
-      settings.whatsappTemplate ||
-      'Olá, {cliente}! Passando para lembrar que a sua parcela {parcela} do produto {produto} no valor de {valor} vence em {vencimento}.\n\nPara facilitar o pagamento, você pode utilizar a chave Pix abaixo:\nChave Pix: {chave_pix}\nBeneficiário: {nome_pix}\n\nSe tiver qualquer dúvida, fique à vontade para falar conosco!';
+    const targetName = (inst.client || sale.client || '').trim().toLowerCase();
+    const matchedClient =
+      mergedClients.find((c) => sale.clientId && c.id === sale.clientId) ||
+      mergedClients.find((c) => c.name.trim().toLowerCase() === targetName);
 
-    const formattedParcela = `${inst.number}/${inst.total || sale.installmentsCount}`;
-    const formattedValor = money(inst.value);
-    const formattedVencimento = formatLocalDateBR(inst.dueDate);
+    const text = buildInstallmentChargeMessage({
+      sale,
+      installment: inst,
+      client: matchedClient,
+      settings,
+    });
 
-    const text = template
-      .replace(/{cliente}/g, inst.client || sale.client || 'Cliente')
-      .replace(/{produto}/g, inst.productName || sale.productName || 'Produto')
-      .replace(/{parcela}/g, formattedParcela)
-      .replace(/{valor}/g, formattedValor)
-      .replace(/{vencimento}/g, formattedVencimento)
-      .replace(/{chave_pix}/g, settings.pixKey || '')
-      .replace(/{nome_pix}/g, settings.pixName || '');
-
-    const rawPhone = sale.clientPhone ? sale.clientPhone.replace(/\D/g, '') : '';
+    const rawPhone = (sale.clientPhone || matchedClient?.phone || '').replace(/\D/g, '');
     const phonePrefix = rawPhone.length === 11 || rawPhone.length === 10 ? '55' + rawPhone : rawPhone;
 
     window.open(`https://wa.me/${phonePrefix}?text=${encodeURIComponent(text)}`, '_blank');
@@ -1671,6 +1667,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   }}
                   onEditDueDate={(inst) => setSelectedInstallmentForDueDate(inst)}
                   onViewReceipt={(inst) => setSelectedInstallmentForReceipt(inst)}
+                  onShareInstallmentWhatsApp={shareInstallmentWhatsApp}
                   onDownloadPDF={handleDownloadReportPDF}
                   onCloseRegister={closeMonthlyRegister}
                   onDeleteClosing={deleteClosing}

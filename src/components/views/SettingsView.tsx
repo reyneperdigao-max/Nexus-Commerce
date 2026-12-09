@@ -451,7 +451,16 @@ export function SettingsView({
                       <div className="flex-1 p-4 flex flex-col justify-end bg-[#0b141a]">
                         <div className="max-w-[92%] self-end bg-[#005c4b] text-[#e9edef] rounded-2xl rounded-tr-none px-3.5 py-2.5 text-xs shadow-md leading-relaxed whitespace-pre-wrap">
                           {(settings.whatsappTemplate || '')
-                            .replace(/{cliente}/g, 'Fulano de Souza')
+                            .replace(/{tratamento_e_nome_curto}/g, 'Sra. Ana Clara')
+                            .replace(/{nome_curto}/g, 'Ana Clara')
+                            .replace(/{tratamento}/g, 'Sra.')
+                            .replace(/{data_vencimento}/g, '15/10/2026')
+                            .replace(/{parcela_atual}/g, '1')
+                            .replace(/{total_parcelas}/g, '5')
+                            .replace(/{modelo_aparelho}/g, 'iPhone 15 Pro Max')
+                            .replace(/{valor_parcela}/g, '1.250,00')
+                            .replace(/{beneficiario}/g, settings.pixName || 'Nexus Commerce')
+                            .replace(/{cliente}/g, 'Ana Clara Marques de Brito')
                             .replace(/{produto}/g, 'iPhone 15 Pro Max')
                             .replace(/{parcela}/g, '1/5')
                             .replace(/{valor}/g, 'R$ 1.250,00')
