@@ -978,7 +978,6 @@ export function AppModals(props: AppModalsProps) {
                                     {isInterest
                                       ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)}`
                                       : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`}
-                                    , com vencimento todo dia {dueDay}
                                   </strong>
                                 </div>
                                 <div>

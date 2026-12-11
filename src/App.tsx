@@ -1039,8 +1039,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
     const installmentsTotal = Number((instCount * instValue).toFixed(2));
     const parcelLabel = instCount === 1 ? 'parcela' : 'parcelas';
     const modalidadeDesc = isInterest
-      ? `${instCount} ${parcelLabel} de juros mensais de ${money(instValue)} (${targetSale.interestRate || 0}% a.m.), com vencimento todo dia ${dueDay}`
-      : `${instCount} ${parcelLabel} de ${money(instValue)}, com vencimento todo dia ${dueDay}`;
+      ? `${instCount} ${parcelLabel} de juros mensais de ${money(instValue)} (${targetSale.interestRate || 0}% a.m.)`
+      : `${instCount} ${parcelLabel} de ${money(instValue)}`;
 
     const text = `📋 CONTRATO DE COMPRA E VENDA (Nº CT-${cleanId})
 Emissão: ${dateFormatted} • ${company}

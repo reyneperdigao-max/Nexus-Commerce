@@ -541,7 +541,6 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
                   {isInterest
                     ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)}`
                     : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`}
-                  , com vencimento todo dia {dueDay}
                 </strong>
                 <span className="text-[10px] text-zinc-600 block mt-0.5">
                   Vencimento: Todo dia <strong>{dueDay}</strong> de cada mês • Anexo I (Pág. 2/2)

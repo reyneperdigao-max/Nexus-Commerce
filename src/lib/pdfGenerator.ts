@@ -804,7 +804,7 @@ export function createContractPDFDoc(
   const plan = isInterest
     ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)} (${interestRate}% a.m.)`
     : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`;
-  doc.text(`${plan} • dia ${dueDay}`.substring(0, 44), left + 30, y);
+  doc.text(plan.substring(0, 44), left + 30, y);
 
   doc.setTextColor(82, 82, 91);
   doc.text('Anexo I:', left + 106, y);
@@ -2073,7 +2073,7 @@ export function buildContractHTML(
             <tr>
               <td style="padding: 2px 0; color: #52525b;"><strong>Plano de Pagto:</strong></td>
               <td style="padding: 2px 0; color: #18181b; font-weight: 700;" colspan="3">
-                ${planDesc}, com vencimento todo dia ${dueDay} • Anexo I na Página 2/2
+                ${planDesc} • Anexo I na Página 2/2
               </td>
             </tr>
           </table>
