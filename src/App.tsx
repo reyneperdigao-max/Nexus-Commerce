@@ -29,7 +29,7 @@ import {
   getSystemSellerName,
 } from './lib/pdfGenerator';
 import { formatLocalDateBR, getLocalDateString, extractDueDay, parseDateToMidnight } from './lib/dateUtils';
-import { buildInstallmentChargeMessage } from './lib/billingMessage';
+import { buildCrediarioSimulationText, buildInstallmentChargeMessage } from './lib/billingMessage';
 import { auth, signOut, resendVerificationEmail, linkAccountWithGoogle, translateFirebaseAuthError } from './lib/firebase';
 import { Client, Installment, Product, Sale } from './types';
 
@@ -699,8 +699,9 @@ export default function App() {
     const rawPmt =
       i === 0 || denominator <= 0 ? (n > 0 ? pv / n : 0) : (pv * (i * Math.pow(1 + i, n))) / denominator;
     const safeRawPmt = Number.isFinite(rawPmt) && !Number.isNaN(rawPmt) ? rawPmt : 0;
-    const pmt = Math.round(safeRawPmt * 100) / 100;
-    const totalPrazo = Math.round((pmt * n + (simDownPayment || 0)) * 100) / 100;
+    const pmt = Math.round(safeRawPmt);
+    const roundedDown = Math.round(Math.max(0, Number(simDownPayment) || 0));
+    const totalPrazo = pmt * n + roundedDown;
 
     setSaleToEdit(null);
     setSaleFormPreselectedClientId('');
@@ -1096,31 +1097,15 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
   };
 
   const shareSimulationWhatsApp = () => {
-    const date = new Date().toLocaleDateString('pt-BR');
-    const i = simRate / 100;
-    const n = simInstallments || 1;
-    const pv = simValue || 0;
-    const rawPmt = i === 0 ? pv / n : (pv * i * Math.pow(1 + i, n)) / (Math.pow(1 + i, n) - 1);
-    const pmt = Math.round(rawPmt);
-    const totalInstallments = pmt * n;
-    const totalPrazo = totalInstallments + (simDownPayment || 0);
-    const effectiveCashPrice = simCashPrice > 0 ? simCashPrice : pv + (simDownPayment || 0);
-    const company = (settings.companyName || settings.userName || 'GESTÃO DE VENDAS').toUpperCase();
-
-    const productText = simProductName ? `💎 *Produto:* ${simProductName}\n` : '';
-    const cashText = effectiveCashPrice > 0 ? `💵 *Valor À Vista:* ${money(effectiveCashPrice)}\n` : '';
-    const downPaymentText = simDownPayment > 0 ? `💰 *Entrada:* ${money(simDownPayment)}\n` : '';
-
-    let diffText = '';
-    if (effectiveCashPrice > 0 && totalPrazo > effectiveCashPrice) {
-      const diff = totalPrazo - effectiveCashPrice;
-      const pct = ((diff / effectiveCashPrice) * 100).toFixed(1);
-      diffText = `📈 *Acréscimo no Parcelamento:* +${money(diff)} (+${pct}%)\n`;
-    } else if (effectiveCashPrice > 0 && totalPrazo === effectiveCashPrice) {
-      diffText = `✨ *Condição Especial:* 0% Juros (Mesmo preço do à vista)\n`;
-    }
-
-    const text = `*SIMULAÇÃO COMERCIAL - ${company}*\n📅 *Data:* ${date}\n\n${productText}${cashText}${downPaymentText}📦 *Plano de Pagamento:* ${n}x de ${money(pmt)}\n📊 *Total a Prazo:* ${money(totalPrazo)}\n${diffText}\n_Proposta comercial sujeita a disponibilidade e análise cadastral._`;
+    const text = buildCrediarioSimulationText({
+      productName: simProductName,
+      cashPrice: simCashPrice,
+      downPayment: simDownPayment,
+      principalValue: simValue,
+      rate: simRate,
+      installmentsCount: simInstallments,
+      dateStr: formatLocalDateBR(getLocalDateString()),
+    });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -1774,6 +1759,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   onDownloadSimulationPDF={downloadSimulationPDF}
                   onShareSimulationWhatsApp={shareSimulationWhatsApp}
                   onLaunchSaleFromSim={handleLaunchSaleFromSim}
+                  onShowToast={showToast}
                   money={money}
                 />
               )}

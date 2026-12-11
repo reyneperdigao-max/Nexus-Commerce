@@ -1,5 +1,5 @@
 import { Client, Installment, Sale, Settings } from '../types';
-import { formatLocalDateBR, parseDateToMidnight } from './dateUtils';
+import { formatLocalDateBR, getLocalDateString, parseDateToMidnight } from './dateUtils';
 
 export type ClientTreatment = 'Sr.' | 'Sra.';
 
@@ -252,4 +252,152 @@ export function buildInstallmentChargeMessage(params: {
 
   const template = settings.whatsappTemplate || LEGACY_DEFAULT_WHATSAPP_TEMPLATE;
   return applyPlaceholders(template);
+}
+
+export function roundWholeBRL(value: number): number {
+  const safe = Number(value);
+  if (!Number.isFinite(safe) || Number.isNaN(safe) || safe <= 0) return 0;
+  return Math.round(safe);
+}
+
+export function buildCrediarioSimulationText(params: {
+  productName?: string;
+  cashPrice: number;
+  downPayment: number;
+  principalValue: number;
+  rate: number;
+  installmentsCount: number;
+  dateStr?: string;
+  includeSurcharge?: boolean;
+}): string {
+  const {
+    productName,
+    cashPrice,
+    downPayment,
+    principalValue,
+    rate,
+    installmentsCount,
+    dateStr = formatLocalDateBR(getLocalDateString()),
+    includeSurcharge = false,
+  } = params;
+
+  const i = (Number(rate) || 0) / 100;
+  const n = installmentsCount > 0 ? installmentsCount : 1;
+  const pv = principalValue > 0 ? principalValue : 0;
+  const denominator = Math.pow(1 + i, n) - 1;
+  const rawPmt =
+    i === 0 || denominator <= 0
+      ? n > 0
+        ? pv / n
+        : 0
+      : (pv * (i * Math.pow(1 + i, n))) / denominator;
+  const safeRawPmt = Number.isFinite(rawPmt) && !Number.isNaN(rawPmt) ? rawPmt : 0;
+  const pmt = roundWholeBRL(safeRawPmt);
+  const totalInstallments = pmt * n;
+  const roundedDown = roundWholeBRL(downPayment);
+  const totalPrazo = totalInstallments + roundedDown;
+  const effectiveCash = roundWholeBRL(cashPrice > 0 ? cashPrice : pv + roundedDown);
+  const surchargeReais = totalPrazo - effectiveCash;
+  const surchargePct = effectiveCash > 0 ? (surchargeReais / effectiveCash) * 100 : 0;
+
+  const fmtBRL = (v: number) =>
+    roundWholeBRL(v).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const fmtPct = (v: number) =>
+    Number(v || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const modelLabel = (productName || '').trim() || 'Aparelho não informado';
+
+  const conditionLines: string[] = [
+    '💳 *Condição:* Crediário da Loja',
+    ...(roundedDown > 0 ? [`💰 *Entrada:* R$ ${fmtBRL(roundedDown)}`] : []),
+    `📦 *Parcelamento:* ${n}x de R$ ${fmtBRL(pmt)}`,
+    `📊 *Total a prazo:* R$ ${fmtBRL(totalPrazo)}`,
+    ...(includeSurcharge && surchargeReais > 0
+      ? [`📈 *Acréscimo no parcelamento:* +R$ ${fmtBRL(surchargeReais)} (+${fmtPct(surchargePct)}%)`]
+      : []),
+  ];
+
+  const blocks: string[] = [
+    `*NEXUS COMMERCE*\n📅 Proposta Comercial • ${dateStr}`,
+    `📱 *Produto:* ${modelLabel}\n💵 *Valor à vista:* R$ ${fmtBRL(effectiveCash)}`,
+    conditionLines.join('\n'),
+    '_Sujeito a disponibilidade e análise cadastral._',
+  ];
+
+  return blocks.join('\n\n');
+}
+
+export function buildCreditCardSimulationText(params: {
+  productName?: string;
+  cashPrice: number;
+  downPayment: number;
+  grossCardTotal: number;
+  installmentsCount: number;
+  dateStr?: string;
+  includeSurcharge?: boolean;
+}): string {
+  const {
+    productName,
+    cashPrice,
+    downPayment,
+    grossCardTotal,
+    installmentsCount,
+    dateStr = formatLocalDateBR(getLocalDateString()),
+    includeSurcharge = false,
+  } = params;
+
+  const safeCash = Math.max(0, Number(cashPrice) || 0);
+  const safeDown = Math.max(0, Number(downPayment) || 0);
+  const safeGross = Math.max(0, Number(grossCardTotal) || 0);
+  const n = Math.min(18, Math.max(1, Number(installmentsCount) || 1));
+  const installmentVal = n > 0 ? Math.round((safeGross / n) * 100) / 100 : 0;
+  const totalPrazo = Math.round((safeDown + safeGross) * 100) / 100;
+  const surchargeReais = Math.round((totalPrazo - safeCash) * 100) / 100;
+  const surchargePct = safeCash > 0 ? (surchargeReais / safeCash) * 100 : 0;
+
+  const fmtBRL = (v: number) =>
+    Number(v || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const fmtPct = (v: number) =>
+    Number(v || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const modelLabel = (productName || '').trim() || 'Aparelho não informado';
+
+  const roundedDown = Math.round(safeDown * 100) / 100;
+  const conditionLines: string[] = [
+    '💳 *Condição:* Cartão de crédito',
+    ...(roundedDown > 0
+      ? [
+          `💰 *Entrada:* R$ ${fmtBRL(roundedDown)}`,
+          `💳 *Valor no cartão:* R$ ${fmtBRL(safeGross)}`,
+        ]
+      : []),
+    `📦 *Parcelamento:* ${n}x de R$ ${fmtBRL(installmentVal)}`,
+    `📊 *Total a prazo:* R$ ${fmtBRL(totalPrazo)}`,
+    ...(includeSurcharge && surchargeReais > 0 && safeGross > 0
+      ? [`📈 *Acréscimo no parcelamento:* +R$ ${fmtBRL(surchargeReais)} (+${fmtPct(surchargePct)}%)`]
+      : []),
+  ];
+
+  const blocks: string[] = [
+    `*NEXUS COMMERCE*\n📅 Proposta Comercial • ${dateStr}`,
+    `📱 *Produto:* ${modelLabel}\n💵 *Valor à vista:* R$ ${fmtBRL(safeCash)}`,
+    conditionLines.join('\n'),
+    '_Sujeito a disponibilidade e aprovação no cartão de crédito._',
+  ];
+
+  return blocks.join('\n\n');
 }
