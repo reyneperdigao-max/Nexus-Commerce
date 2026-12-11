@@ -25,10 +25,19 @@ import {
   CreditCard,
   Smartphone,
   ChevronRight,
+  Upload,
+  FileCheck2,
+  Eye,
 } from 'lucide-react';
 import { Client, Installment, Sale } from '../../types';
 import { formatLocalDateBR, parseDateToMidnight } from '../../lib/dateUtils';
 import { calculateSaleInvestment } from '../../lib/investmentUtils';
+import {
+  CLIENT_ATTACHMENT_SLOTS,
+  ClientAttachmentKey,
+  compressDocumentImage,
+  getClientAttachmentCount,
+} from '../../lib/attachmentUtils';
 
 interface ClientsViewProps {
   clients: Client[];
@@ -134,6 +143,13 @@ export function ClientsView({
   const [clientPhoneInput, setClientPhoneInput] = useState('');
   const [clientAddressInput, setClientAddressInput] = useState('');
   const [clientNotesInput, setClientNotesInput] = useState('');
+  const [clientAttachments, setClientAttachments] = useState<
+    Partial<Record<ClientAttachmentKey, string>>
+  >({});
+  const [uploadingSlot, setUploadingSlot] = useState<ClientAttachmentKey | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<{ label: string; src: string } | null>(
+    null
+  );
   const [savingClient, setSavingClient] = useState(false);
 
   const openClientFormModal = (existing?: Client | null) => {
@@ -144,7 +160,26 @@ export function ClientsView({
     setClientPhoneInput(existing?.phone || '');
     setClientAddressInput(existing?.address || '');
     setClientNotesInput(existing?.notes || '');
+    setClientAttachments({
+      documentFront: existing?.documentFront,
+      documentBack: existing?.documentBack,
+      deliveryProof: existing?.deliveryProof,
+    });
     setShowClientModal(true);
+  };
+
+  const handleUploadClientAttachment = async (slot: ClientAttachmentKey, file?: File) => {
+    if (!file) return;
+    setUploadingSlot(slot);
+    try {
+      const compressed = await compressDocumentImage(file);
+      setClientAttachments((prev) => ({ ...prev, [slot]: compressed }));
+      onShowToast('Documento anexado e otimizado com sucesso!');
+    } catch (err: any) {
+      onShowToast(err?.message || 'Não foi possível processar a imagem.', 'error');
+    } finally {
+      setUploadingSlot(null);
+    }
   };
 
   useEffect(() => {
@@ -181,6 +216,9 @@ export function ClientsView({
         phone: clientPhoneInput.trim(),
         address: clientAddressInput.trim() || undefined,
         notes: clientNotesInput.trim() || undefined,
+        documentFront: clientAttachments.documentFront || undefined,
+        documentBack: clientAttachments.documentBack || undefined,
+        deliveryProof: clientAttachments.deliveryProof || undefined,
       };
 
       if (editingClientRecord && !editingClientRecord.id.startsWith('legacy::')) {
@@ -461,6 +499,96 @@ export function ClientsView({
                     )}
                   </div>
                 </div>
+
+                {/* Documentação e Comprovantes (Anexo I dos Contratos) */}
+                {(() => {
+                  const attachedCount = getClientAttachmentCount(clientRecord);
+                  return (
+                    <div className="w-full p-4 rounded-xl bg-[#09090B] border border-white/[0.10] text-left flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                        <div>
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300 block">
+                            Documentos (Anexo I)
+                          </span>
+                          <span className="text-[10px] text-zinc-400 tabular-nums">
+                            {attachedCount}/3 anexos vinculados aos contratos
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openClientFormModal(
+                              clientRecord || {
+                                id: `legacy::${selectedClient}`,
+                                name: selectedClient,
+                                createdAt: new Date().toISOString(),
+                                phone: '',
+                              }
+                            )
+                          }
+                          className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white hover:text-[#09090B] border border-white/[0.12] text-zinc-100 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                        >
+                          <Upload size={11} />
+                          <span>{attachedCount > 0 ? 'Gerenciar' : 'Anexar'}</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        {CLIENT_ATTACHMENT_SLOTS.map((slot) => {
+                          const imgSrc = clientRecord?.[slot.key];
+                          return (
+                            <div
+                              key={slot.key}
+                              className="rounded-lg bg-[#121215] border border-white/[0.08] p-1.5 flex flex-col gap-1.5"
+                            >
+                              {imgSrc ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewAttachment({ label: slot.label, src: imgSrc })}
+                                  className="relative group aspect-[4/3] w-full rounded-md overflow-hidden bg-black/50 cursor-pointer"
+                                  title={`Visualizar ${slot.label}`}
+                                >
+                                  <img
+                                    src={imgSrc}
+                                    alt={slot.label}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                  />
+                                  <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity">
+                                    <Eye size={14} />
+                                  </span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openClientFormModal(
+                                      clientRecord || {
+                                        id: `legacy::${selectedClient}`,
+                                        name: selectedClient,
+                                        createdAt: new Date().toISOString(),
+                                        phone: '',
+                                      }
+                                    )
+                                  }
+                                  className="aspect-[4/3] w-full rounded-md border border-dashed border-white/[0.14] bg-white/[0.02] hover:bg-white/[0.05] flex flex-col items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
+                                >
+                                  <Upload size={12} />
+                                  <span className="text-[9px] mt-1 font-medium">Pendente</span>
+                                </button>
+                              )}
+                              <div className="flex items-center justify-between gap-1 px-0.5">
+                                <span className="text-[10px] font-medium text-zinc-300 truncate">
+                                  {slot.shortLabel}
+                                </span>
+                                {imgSrc && <FileCheck2 size={10} className="text-white shrink-0" />}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Aparelhos & IMEIs Vinculados */}
                 {linkedDevices.length > 0 && (
@@ -1153,10 +1281,103 @@ export function ClientsView({
                   />
                 </div>
 
+                {/* Comprovação e Documentos (Anexo I do Contrato) */}
+                <div className="flex flex-col gap-2.5 pt-2 border-t border-white/[0.08]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-semibold text-white block">
+                        Comprovação e Documentos (Anexo I do Contrato)
+                      </span>
+                      <span className="text-[11px] text-zinc-400">
+                        Salvos no perfil para inclusão automática na Página 2 do PDF
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {CLIENT_ATTACHMENT_SLOTS.map((slot) => {
+                      const imgSrc = clientAttachments[slot.key];
+                      const isSlotLoading = uploadingSlot === slot.key;
+
+                      return (
+                        <div
+                          key={slot.key}
+                          className="rounded-xl bg-[#09090B] border border-white/[0.10] p-2.5 flex flex-col gap-2"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-semibold text-zinc-200 truncate">
+                              {slot.shortLabel}
+                            </span>
+                            {imgSrc ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-white">
+                                <FileCheck2 size={11} />
+                                <span>Anexado</span>
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-zinc-500">Opcional</span>
+                            )}
+                          </div>
+
+                          {imgSrc ? (
+                            <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-black border border-white/[0.10]">
+                              <img
+                                src={imgSrc}
+                                alt={slot.label}
+                                className="w-full h-full object-contain"
+                              />
+                              <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/90 via-black/60 to-transparent flex items-center justify-between gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewAttachment({ label: slot.label, src: imgSrc })}
+                                  className="h-6 px-2 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Eye size={10} />
+                                  <span>Ver</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setClientAttachments((prev) => ({
+                                      ...prev,
+                                      [slot.key]: undefined,
+                                    }))
+                                  }
+                                  className="h-6 w-6 rounded-md bg-red-500/20 hover:bg-red-500/40 text-red-200 grid place-items-center cursor-pointer"
+                                  title={`Remover ${slot.label}`}
+                                >
+                                  <Trash2 size={10} />
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <label className="relative aspect-[4/3] w-full rounded-lg border border-dashed border-white/[0.16] bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/30 flex flex-col items-center justify-center gap-1.5 p-2 text-center cursor-pointer transition-colors">
+                              <Upload size={15} className="text-zinc-300" />
+                              <span className="text-[10px] font-medium text-zinc-300 leading-tight">
+                                {isSlotLoading ? 'Otimizando...' : slot.label}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                disabled={isSlotLoading || savingClient}
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  void handleUploadClientAttachment(slot.key, f);
+                                  e.target.value = '';
+                                }}
+                                className="sr-only"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <button
                     type="button"
-                    disabled={savingClient}
+                    disabled={savingClient || uploadingSlot !== null}
                     onClick={() => {
                       setShowClientModal(false);
                       setEditingClientRecord(null);
@@ -1167,7 +1388,7 @@ export function ClientsView({
                   </button>
                   <button
                     type="submit"
-                    disabled={savingClient}
+                    disabled={savingClient || uploadingSlot !== null}
                     className="h-11 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     {savingClient
@@ -1178,6 +1399,42 @@ export function ClientsView({
                   </button>
                 </div>
               </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal: Visualização ampliada de documento anexado */}
+      {previewAttachment &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
+            onClick={() => setPreviewAttachment(null)}
+          >
+            <div
+              className="relative max-w-2xl w-full bg-[#121215] border border-white/[0.15] rounded-2xl p-4 flex flex-col gap-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.10]">
+                <span className="text-xs font-bold uppercase tracking-wider text-white">
+                  {previewAttachment.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewAttachment(null)}
+                  className="w-8 h-8 rounded-lg bg-white/[0.06] text-zinc-200 hover:text-white grid place-items-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="max-h-[75dvh] overflow-auto flex items-center justify-center bg-black rounded-xl p-2">
+                <img
+                  src={previewAttachment.src}
+                  alt={previewAttachment.label}
+                  className="max-h-[70dvh] w-auto object-contain rounded-lg"
+                />
+              </div>
             </div>
           </div>,
           document.body

@@ -117,9 +117,11 @@ const loadLegacyLocalCached = <T>(key: string, fallback: T): T => {
 function sanitizeProductForFirestore(raw: any, id: string): Product {
   const status: 'Disponivel' | 'Vendido' = raw?.status === 'Vendido' ? 'Vendido' : 'Disponivel';
   const cleanImei = typeof raw?.imei === 'string' && raw.imei.trim() ? raw.imei.trim().slice(0, 64) : undefined;
+  const cleanColor = typeof raw?.color === 'string' && raw.color.trim() ? raw.color.trim().slice(0, 80) : undefined;
   return cleanData({
     id,
     name: String(raw?.name || 'Produto').slice(0, 200),
+    color: cleanColor,
     category: String(raw?.category || 'Geral').slice(0, 120),
     imei: cleanImei,
     photo: typeof raw?.photo === 'string' && raw.photo.length <= 750000 ? raw.photo : undefined,
@@ -156,6 +158,10 @@ function sanitizeClientForFirestore(raw: any, id: string): Client {
     val !== undefined && val !== null && String(val).trim()
       ? String(val).trim().slice(0, max)
       : undefined;
+  const cleanAttachment = (val: any) =>
+    typeof val === 'string' && val.startsWith('data:image/') && val.length <= 250000
+      ? val
+      : undefined;
 
   return cleanData({
     id,
@@ -165,6 +171,9 @@ function sanitizeClientForFirestore(raw: any, id: string): Client {
     phone: String(raw?.phone || '').trim().slice(0, 40),
     address: cleanStr(raw?.address, 400),
     notes: cleanStr(raw?.notes, 1000),
+    documentFront: cleanAttachment(raw?.documentFront),
+    documentBack: cleanAttachment(raw?.documentBack),
+    deliveryProof: cleanAttachment(raw?.deliveryProof),
     createdAt: String(raw?.createdAt || new Date().toISOString()).slice(0, 64),
     updatedAt: cleanStr(raw?.updatedAt, 64),
   }) as Client;
@@ -176,6 +185,10 @@ function sanitizeSaleForFirestore(raw: any, id: string): Sale {
     typeof raw?.productImei === 'string' && raw.productImei.trim()
       ? raw.productImei.trim().slice(0, 64)
       : undefined;
+  const cleanColor =
+    typeof raw?.productColor === 'string' && raw.productColor.trim()
+      ? raw.productColor.trim().slice(0, 80)
+      : undefined;
   const rawSaleType = raw?.saleType;
   const saleType: SaleType | undefined =
     rawSaleType === 'pix' || rawSaleType === 'credit_card' || rawSaleType === 'crediario'
@@ -186,6 +199,7 @@ function sanitizeSaleForFirestore(raw: any, id: string): Sale {
     id,
     productId: String(raw?.productId || '').slice(0, 128),
     productName: String(raw?.productName || 'Produto Comercial').slice(0, 200),
+    productColor: cleanColor,
     productImei: cleanImei,
     saleType,
     clientId:
@@ -345,6 +359,10 @@ function buildPublicContractPayload(
     saleId: sale.id,
     ownerUid,
     productName: String(sale.productName || 'Produto Comercial').slice(0, 200),
+    productColor:
+      typeof sale.productColor === 'string' && sale.productColor.trim()
+        ? sale.productColor.trim().slice(0, 80)
+        : undefined,
     productImei:
       typeof sale.productImei === 'string' && sale.productImei.trim()
         ? sale.productImei.trim().slice(0, 64)
@@ -1158,6 +1176,10 @@ export function useNexusState(user: User | null) {
         sanitizedUpdates.imei =
           typeof sanitizedUpdates.imei === 'string' ? sanitizedUpdates.imei.trim().slice(0, 64) : '';
       }
+      if ('color' in sanitizedUpdates) {
+        sanitizedUpdates.color =
+          typeof sanitizedUpdates.color === 'string' ? sanitizedUpdates.color.trim().slice(0, 80) : '';
+      }
       await updateDoc(doc(db, 'users', uid, 'products', id), cleanData(sanitizedUpdates));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/products/${id}`);
@@ -1246,6 +1268,7 @@ export function useNexusState(user: User | null) {
   const registerSale = async (data: {
     productId: string;
     productName?: string;
+    productColor?: string;
     saleType?: SaleType;
     clientId?: string;
     client: string;
@@ -1378,12 +1401,14 @@ export function useNexusState(user: User | null) {
       const actualSaleDate = data.saleDate || getLocalDateString();
       const saleId = crypto.randomUUID();
       const resolvedProductImei = (data.productImei || product.imei || '').trim().slice(0, 64);
+      const resolvedProductColor = (data.productColor || product.color || '').trim().slice(0, 80);
       const resolvedProductName = (data.productName || '').trim().slice(0, 200) || product.name;
       const newSale = sanitizeSaleForFirestore(
         {
           id: saleId,
           productId: product.id,
           productName: resolvedProductName,
+          productColor: resolvedProductColor || undefined,
           productImei: resolvedProductImei || undefined,
           saleType: resolvedSaleType,
           clientId: data.clientId ? String(data.clientId).trim().slice(0, 128) : undefined,
@@ -1906,6 +1931,7 @@ export function useNexusState(user: User | null) {
     data: {
       productId?: string;
       productName?: string;
+      productColor?: string;
       saleType?: SaleType;
       clientId?: string;
       client: string;
@@ -2070,6 +2096,13 @@ export function useNexusState(user: User | null) {
           ? (product?.imei || '').trim().slice(0, 64)
           : (sale.productImei || product?.imei || '').trim().slice(0, 64);
 
+    const resolvedProductColor =
+      data.productColor !== undefined
+        ? String(data.productColor).trim().slice(0, 80)
+        : oldProductId !== newProductId
+          ? (product?.color || '').trim().slice(0, 80)
+          : (sale.productColor || product?.color || '').trim().slice(0, 80);
+
     const updatedSaleDate = data.saleDate || sale.date || getLocalDateString();
     const cleanRg = (data.clientRg !== undefined ? data.clientRg : sale.clientRg || '').trim().slice(0, 40);
     const updatedSaleFields: Partial<Sale> = {
@@ -2092,6 +2125,7 @@ export function useNexusState(user: User | null) {
       costPrice: costForProfit,
       productId: newProductId,
       productName,
+      productColor: resolvedProductColor || undefined,
       productImei: resolvedProductImei || undefined,
       sellerName: data.sellerName || sale.sellerName || defaultSeller,
       paymentConfirmed: resolvedSaleType === 'pix' ? Boolean(data.paymentConfirmed ?? true) : undefined,
@@ -2110,6 +2144,9 @@ export function useNexusState(user: User | null) {
     const fullUpdatedSale = sanitizeSaleForFirestore({ ...sale, ...updatedSaleFields }, cleanId);
     if (!resolvedProductImei) {
       delete fullUpdatedSale.productImei;
+    }
+    if (!resolvedProductColor) {
+      delete fullUpdatedSale.productColor;
     }
     if (!cleanRg) {
       delete fullUpdatedSale.clientRg;

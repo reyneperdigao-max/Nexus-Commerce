@@ -194,6 +194,7 @@ export function StockView({
         return {
           name: item.displayName,
           category: 'Celular',
+          color: (item.color || '').trim().slice(0, 80) || undefined,
           imei: (item.imei || item.serialNumber || '').trim() || undefined,
           photo: item.thumbnail,
           cost: Number.isFinite(parsedCost) && parsedCost > 0 ? Number(parsedCost.toFixed(2)) : 0,
@@ -428,6 +429,11 @@ export function StockView({
                       <h4 className="text-sm font-semibold text-white truncate">{p.name}</h4>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span className="text-xs text-zinc-300">{p.category}</span>
+                        {p.color && (
+                          <span className="text-[11px] text-zinc-200 bg-white/[0.05] border border-white/[0.10] px-1.5 py-0.5 rounded-md">
+                            {p.color}
+                          </span>
+                        )}
                         {p.imei ? (
                           <span className="text-[11px] font-mono text-zinc-200 bg-[#09090B] border border-white/[0.10] px-1.5 py-0.5 rounded-md truncate max-w-[190px] tabular-figure tabular-nums">
                             IMEI: {p.imei}
@@ -621,28 +627,54 @@ export function StockView({
                               className="bg-transparent border border-transparent hover:border-white/[0.12] focus:border-white/40 focus:bg-[#09090B] text-sm font-semibold text-white py-1 px-2 rounded-lg w-full transition-colors outline-none"
                               placeholder="Nome do Produto"
                             />
-                            {(p.category === 'Celular' || Boolean(p.imei)) && (
-                              <div className="flex items-center gap-1.5 px-2 mt-0.5">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0">
-                                  IMEI
-                                </span>
-                                <input
-                                  key={`${p.id}-imei-${p.imei || ''}`}
-                                  type="text"
-                                  maxLength={64}
-                                  defaultValue={p.imei || ''}
-                                  onBlur={(e) => {
-                                    const newImei = e.target.value.trim().slice(0, 64);
-                                    if (newImei !== (p.imei || '')) {
-                                      onUpdateProduct(p.id, { imei: newImei });
-                                      onShowToast(
-                                        newImei ? `IMEI de "${p.name}" atualizado.` : `IMEI de "${p.name}" removido.`
-                                      );
-                                    }
-                                  }}
-                                  className="bg-transparent border border-transparent hover:border-white/[0.12] focus:border-white/40 focus:bg-[#09090B] text-[11px] font-mono text-zinc-200 py-0.5 px-1.5 rounded-md w-full transition-colors outline-none tabular-figure tabular-nums"
-                                  placeholder="Preencher IMEI..."
-                                />
+                            {(p.category === 'Celular' || Boolean(p.imei) || Boolean(p.color)) && (
+                              <div className="flex flex-col gap-0.5 px-2 mt-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0">
+                                    Cor
+                                  </span>
+                                  <input
+                                    key={`${p.id}-color-${p.color || ''}`}
+                                    type="text"
+                                    maxLength={80}
+                                    defaultValue={p.color || ''}
+                                    onBlur={(e) => {
+                                      const newColor = e.target.value.trim().slice(0, 80);
+                                      if (newColor !== (p.color || '')) {
+                                        onUpdateProduct(p.id, { color: newColor });
+                                        onShowToast(
+                                          newColor
+                                            ? `Cor de "${p.name}" atualizada para ${newColor}.`
+                                            : `Cor de "${p.name}" removida.`
+                                        );
+                                      }
+                                    }}
+                                    className="bg-transparent border border-transparent hover:border-white/[0.12] focus:border-white/40 focus:bg-[#09090B] text-[11px] text-zinc-200 py-0.5 px-1.5 rounded-md w-full transition-colors outline-none"
+                                    placeholder="Cor do aparelho..."
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 shrink-0">
+                                    IMEI
+                                  </span>
+                                  <input
+                                    key={`${p.id}-imei-${p.imei || ''}`}
+                                    type="text"
+                                    maxLength={64}
+                                    defaultValue={p.imei || ''}
+                                    onBlur={(e) => {
+                                      const newImei = e.target.value.trim().slice(0, 64);
+                                      if (newImei !== (p.imei || '')) {
+                                        onUpdateProduct(p.id, { imei: newImei });
+                                        onShowToast(
+                                          newImei ? `IMEI de "${p.name}" atualizado.` : `IMEI de "${p.name}" removido.`
+                                        );
+                                      }
+                                    }}
+                                    className="bg-transparent border border-transparent hover:border-white/[0.12] focus:border-white/40 focus:bg-[#09090B] text-[11px] font-mono text-zinc-200 py-0.5 px-1.5 rounded-md w-full transition-colors outline-none tabular-figure tabular-nums"
+                                    placeholder="Preencher IMEI..."
+                                  />
+                                </div>
                               </div>
                             )}
                           </div>

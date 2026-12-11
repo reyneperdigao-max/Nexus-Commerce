@@ -21,9 +21,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { Installment, Product, Sale, Settings } from '../types';
+import { Client, Installment, Product, Sale, Settings } from '../types';
 import { extractDueDay, formatLocalDateBR, getLocalDateString, parseDateSafe, parseDateToMidnight } from '../lib/dateUtils';
-import { getSystemSellerName } from '../lib/pdfGenerator';
+import { computeDeterministicDocHash, getSystemSellerName } from '../lib/pdfGenerator';
+import { CLIENT_ATTACHMENT_SLOTS, findClientForSale } from '../lib/attachmentUtils';
 import { SignatureAuditModal } from './SignatureAuditModal';
 import { ShareSigningLinkModal } from './ShareSigningLinkModal';
 import { LogoEmblem } from './CommonUI';
@@ -31,6 +32,7 @@ import { getIphoneThumbnail } from '../lib/iphoneThumbnails';
 
 interface AppModalsProps {
   products: Product[];
+  clients: Client[];
   sales: Sale[];
   installments: Installment[];
   settings: Settings;
@@ -157,6 +159,7 @@ interface AppModalsProps {
 export function AppModals(props: AppModalsProps) {
   const {
     products,
+    clients,
     sales,
     installments,
     settings,
@@ -329,12 +332,14 @@ export function AppModals(props: AppModalsProps) {
                   const qtyVal = Number(f.quantity.value);
                   const newStatus = qtyVal > 0 ? 'Disponivel' : 'Vendido';
                   const imeiVal = (f.imei?.value || '').trim().slice(0, 64);
+                  const colorVal = (f.color?.value || '').trim().slice(0, 80);
                   if (productToEdit) {
                     onUpdateProduct(productToEdit.id, {
                       name: f.name.value,
                       cost: Number(f.cost.value),
                       sale: Number(f.sale.value),
                       category: f.category.value,
+                      color: colorVal,
                       imei: imeiVal,
                       quantity: qtyVal,
                       status: newStatus as any,
@@ -347,6 +352,7 @@ export function AppModals(props: AppModalsProps) {
                       cost: Number(f.cost.value),
                       sale: Number(f.sale.value),
                       category: f.category.value,
+                      color: colorVal || undefined,
                       imei: imeiVal || undefined,
                       quantity: qtyVal,
                       status: newStatus as any,
@@ -417,19 +423,32 @@ export function AppModals(props: AppModalsProps) {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-zinc-300">IMEI do Aparelho</label>
-                  <span className="text-[11px] text-zinc-500">Opcional • Identificação do celular</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">Cor do Aparelho</label>
+                  <input
+                    name="color"
+                    type="text"
+                    maxLength={80}
+                    defaultValue={productToEdit?.color || ''}
+                    placeholder="Ex: Titânio Natural, Preto, Branco"
+                    className="fintech-input"
+                  />
                 </div>
-                <input
-                  name="imei"
-                  type="text"
-                  maxLength={64}
-                  defaultValue={productToEdit?.imei || ''}
-                  placeholder="Ex: 356789012345678"
-                  className="fintech-input font-mono tracking-wide tabular-figure"
-                />
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-medium text-zinc-300">IMEI do Aparelho</label>
+                    <span className="text-[11px] text-zinc-500">Opcional</span>
+                  </div>
+                  <input
+                    name="imei"
+                    type="text"
+                    maxLength={64}
+                    defaultValue={productToEdit?.imei || ''}
+                    placeholder="Ex: 356789012345678"
+                    className="fintech-input font-mono tracking-wide tabular-figure"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -497,12 +516,15 @@ export function AppModals(props: AppModalsProps) {
       {selectedSaleForContract &&
         (() => {
           const baseContractSale = sales.find((s) => s.id === selectedSaleForContract.id) || selectedSaleForContract;
-          const linkedProductImei = (products.find((p) => p.id === baseContractSale.productId)?.imei || '').trim();
-          const resolvedContractImei = (baseContractSale.productImei || linkedProductImei || '').trim();
-          const activeContractSale =
-            baseContractSale.productImei || !resolvedContractImei
-              ? baseContractSale
-              : { ...baseContractSale, productImei: resolvedContractImei };
+          const linkedStockProd = products.find((p) => p.id === baseContractSale.productId);
+          const resolvedContractImei = (baseContractSale.productImei || linkedStockProd?.imei || '').trim();
+          const resolvedContractColor = (baseContractSale.productColor || linkedStockProd?.color || '').trim();
+          const activeContractSale: Sale = {
+            ...baseContractSale,
+            ...(resolvedContractImei ? { productImei: resolvedContractImei } : {}),
+            ...(resolvedContractColor ? { productColor: resolvedContractColor } : {}),
+          };
+          const linkedClientRecord = findClientForSale(activeContractSale, clients);
           const isSaleReceipt =
             activeContractSale.saleType === 'pix' || activeContractSale.saleType === 'credit_card';
           const isPixSale = activeContractSale.saleType === 'pix';
@@ -565,7 +587,7 @@ export function AppModals(props: AppModalsProps) {
                             {isPixSale ? 'Pix / À Vista' : `Cartão ${cardCount}x`}
                           </span>
                         ) : isContractSigned ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[9px] font-black uppercase">
+                          <span className="px-2 py-0.5 rounded-full bg-zinc-900 text-white border border-zinc-900 text-[9px] font-black uppercase">
                             Assinado
                           </span>
                         ) : null}
@@ -579,7 +601,7 @@ export function AppModals(props: AppModalsProps) {
                       onClick={() => onDownloadContract(activeContractSale)}
                       disabled={isContractGenerating}
                       className="h-9 px-3.5 rounded-xl bg-black text-white hover:bg-zinc-800 transition-all flex items-center gap-2 text-xs font-black uppercase tracking-wider shadow-md active:scale-95 cursor-pointer disabled:opacity-50"
-                      title="Baixar Arquivo PDF (1 Página A4)"
+                      title={isSaleReceipt ? 'Baixar Recibo PDF (1 Página A4)' : 'Baixar Contrato PDF A4 (2 Páginas com Anexo I)'}
                     >
                       <Download size={14} />
                       <span>{isContractGenerating ? 'Gerando...' : 'Baixar PDF'}</span>
@@ -600,7 +622,7 @@ export function AppModals(props: AppModalsProps) {
                       <>
                         <button
                           onClick={() => setAuditModalSale(activeContractSale)}
-                          className="h-9 px-3 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
+                          className="h-9 px-3 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
                           title="Ver Certificado e Auditoria Digital"
                         >
                           <ShieldCheck size={14} />
@@ -714,25 +736,29 @@ export function AppModals(props: AppModalsProps) {
                       dueDay = extractDueDay(activeContractSale.date);
                     }
 
-                    const downPayment = activeContractSale.downPayment || 0;
+                    const downPayment = Math.max(0, Number(activeContractSale.downPayment) || 0);
                     const installmentsCount = activeContractSale.installmentsCount || 1;
                     const installmentVal = activeContractSale.installmentValue || 0;
+                    const installmentsTotal = Number((installmentsCount * installmentVal).toFixed(2));
                     const isInterest = !!activeContractSale.isInterestOnly;
                     const interestRate = activeContractSale.interestRate || 0;
+                    const parcelLabel = installmentsCount === 1 ? 'parcela' : 'parcelas';
+                    const docVerificationHash = contractHash || computeDeterministicDocHash(activeContractSale);
 
                     return (
-                      <div className="max-w-[720px] mx-auto flex flex-col gap-3.5 leading-normal">
-                        <div className="border-b-2 border-slate-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                      <div className="max-w-[720px] mx-auto flex flex-col gap-5 leading-normal">
+                        <div className="flex flex-col gap-3.5">
+                        <div className="border-b-2 border-zinc-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                           <div className="flex items-center gap-3">
                             <LogoEmblem sizeClass="w-11 h-11 sm:w-12 sm:h-12" tone="paper" />
                             <div>
                               <span className="text-[9.5px] font-black uppercase text-zinc-900 tracking-widest block">
                                 {company}
                               </span>
-                              <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-slate-900">
+                              <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-zinc-900">
                                 {isSaleReceipt ? 'Recibo de Venda' : 'Contrato de Compra e Venda'}
                               </h1>
-                              <span className="text-[9px] text-slate-500 font-semibold">
+                              <span className="text-[9px] text-zinc-500 font-semibold">
                                 {isSaleReceipt
                                   ? 'Comprovante Comercial de Aquisição, Pagamento e Garantia'
                                   : 'Instrumento Particular de Compromisso de Venda e Confissão de Dívida'}
@@ -740,19 +766,19 @@ export function AppModals(props: AppModalsProps) {
                             </div>
                           </div>
                           <div className="text-left sm:text-right">
-                            <div className="px-2.5 py-0.5 bg-slate-100 border border-slate-200 rounded-md font-mono text-[10px] font-black text-slate-900 inline-block">
+                            <div className="px-2.5 py-0.5 bg-zinc-100 border border-zinc-300 rounded-md font-mono text-[10px] font-black text-zinc-900 inline-block">
                               Nº: {isSaleReceipt ? 'RV' : 'CT'}-{cleanId}
                             </div>
-                            <div className="text-[9px] text-slate-500 font-medium mt-0.5">
-                              Emissão: <strong className="text-slate-800">{dateFormatted}</strong>
+                            <div className="text-[9px] text-zinc-500 font-medium mt-0.5">
+                              Emissão: <strong className="text-zinc-900">{dateFormatted}</strong>
                             </div>
                           </div>
                         </div>
 
-                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 shadow-sm space-y-2.5">
-                          <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                              📋 Quadro-Resumo da Transação
+                        <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 sm:p-4 shadow-sm space-y-2.5">
+                          <div className="flex items-center justify-between border-b border-zinc-200 pb-1.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+                              Quadro-Resumo da Transação
                             </span>
                             {isSaleReceipt ? (
                               <span className="px-2 py-0.5 bg-zinc-100 border border-zinc-300 text-zinc-900 text-[8.5px] font-black uppercase rounded-full">
@@ -763,7 +789,7 @@ export function AppModals(props: AppModalsProps) {
                                 Juros Mensais ({interestRate}% a.m.)
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 bg-sky-100 border border-sky-300 text-sky-900 text-[8.5px] font-black uppercase rounded-full">
+                              <span className="px-2 py-0.5 bg-zinc-100 border border-zinc-300 text-zinc-900 text-[8.5px] font-black uppercase rounded-full">
                                 Parcelamento Direto
                               </span>
                             )}
@@ -806,19 +832,20 @@ export function AppModals(props: AppModalsProps) {
                               </>
                             )}
                             <div className={resolvedContractImei ? '' : 'sm:col-span-2'}>
-                              <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                              <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                 {isSaleReceipt ? 'Produto / Aparelho' : 'Produto / Bem Alienado'}
                               </span>
-                              <strong className="text-slate-900 uppercase">
+                              <strong className="text-zinc-900 uppercase">
                                 {(activeContractSale.productName || 'Produto Comercial').toUpperCase()}
+                                {resolvedContractColor ? ` • COR: ${resolvedContractColor.toUpperCase()}` : ''}
                               </strong>
                             </div>
                             {resolvedContractImei && (
                               <div>
-                                <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                   IMEI / Série do Aparelho
                                 </span>
-                                <strong className="text-slate-900 font-mono tracking-wide">
+                                <strong className="text-zinc-900 font-mono tracking-wide">
                                   {resolvedContractImei}
                                 </strong>
                               </div>
@@ -847,35 +874,35 @@ export function AppModals(props: AppModalsProps) {
                                 {isPixSale ? (
                                   <>
                                     <div>
-                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                      <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                         Valor Pago
                                       </span>
-                                      <strong className="text-xs font-black text-emerald-700">
+                                      <strong className="text-xs font-black text-zinc-900">
                                         {money(activeContractSale.total)}
                                       </strong>
                                     </div>
                                     <div>
-                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                      <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                         Situação do Pagamento
                                       </span>
-                                      <strong className="text-emerald-700 font-bold">Quitado à Vista</strong>
+                                      <strong className="text-zinc-900 font-bold">Quitado à Vista</strong>
                                     </div>
                                   </>
                                 ) : hasCardDownPayment ? (
                                   <>
                                     <div>
-                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                      <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                         Valor do Aparelho
                                       </span>
-                                      <strong className="text-slate-900 font-bold">
+                                      <strong className="text-zinc-900 font-bold">
                                         {money(deviceBasePrice)}
                                       </strong>
                                     </div>
                                     <div>
-                                      <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                      <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                         Entrada ({cardDownMethod})
                                       </span>
-                                      <strong className="text-emerald-700 font-bold">
+                                      <strong className="text-zinc-900 font-bold">
                                         {money(cardDown)}
                                       </strong>
                                     </div>
@@ -920,40 +947,51 @@ export function AppModals(props: AppModalsProps) {
                             ) : (
                               <>
                                 <div>
-                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                    Valor Total da Operação
+                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Valor Total do Aparelho
                                   </span>
-                                  <strong className="text-xs font-black text-slate-900">
+                                  <strong className="text-xs font-black text-zinc-900">
                                     {money(activeContractSale.total)}
                                   </strong>
                                 </div>
                                 <div>
-                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                    Entrada Liquidada
+                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Entrada Paga
                                   </span>
-                                  <strong
-                                    className={
-                                      downPayment > 0 ? 'text-emerald-700 font-bold' : 'text-slate-600 font-medium'
-                                    }
-                                  >
+                                  <strong className="text-zinc-900 font-bold">
                                     {downPayment > 0 ? money(downPayment) : 'Sem entrada'}
                                   </strong>
                                 </div>
                                 <div>
-                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
-                                    Plano de Pagamento
+                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Total em Parcelas
                                   </span>
-                                  <strong className="text-slate-900">
-                                    {isInterest
-                                      ? `${installmentsCount} parcelas de juros de ${money(installmentVal)}`
-                                      : `${installmentsCount} parcelas de ${money(installmentVal)}`}
+                                  <strong className="text-xs font-black text-zinc-900">
+                                    {money(installmentsTotal)}
                                   </strong>
                                 </div>
                                 <div>
-                                  <span className="text-slate-400 font-bold block text-[8.5px] uppercase tracking-wider">
+                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Plano de Pagamento
+                                  </span>
+                                  <strong className="text-zinc-900">
+                                    {isInterest
+                                      ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)}`
+                                      : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`}
+                                    , com vencimento todo dia {dueDay}
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
                                     Vencimento Recorrente
                                   </span>
-                                  <strong className="text-slate-900">Todo dia {dueDay} de cada mês</strong>
+                                  <strong className="text-zinc-900">Todo dia {dueDay} de cada mês</strong>
+                                </div>
+                                <div>
+                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
+                                    Documentação Vinculada
+                                  </span>
+                                  <strong className="text-zinc-900">Anexo I (Página 2/2)</strong>
                                 </div>
                               </>
                             )}
@@ -961,9 +999,9 @@ export function AppModals(props: AppModalsProps) {
                         </div>
 
                         {!isSaleReceipt ? (
-                          <div className="space-y-2 text-[10px] text-slate-600 pt-0.5">
+                          <div className="space-y-2 text-[10px] text-zinc-700 pt-0.5">
                             <div>
-                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                              <strong className="text-zinc-900 uppercase block mb-0.5 text-[9.5px]">
                                 Cláusula 1ª – Das Partes Contratantes
                               </strong>
                               <p className="text-justify">
@@ -986,29 +1024,34 @@ export function AppModals(props: AppModalsProps) {
                             </div>
 
                             <div>
-                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
-                                Cláusula 2ª – Do Objeto e Reserva de Domínio
+                              <strong className="text-zinc-900 uppercase block mb-0.5 text-[9.5px]">
+                                Cláusula 2ª – Do Objeto, Reserva de Domínio e Anexo I
                               </strong>
                               <p className="text-justify">
                                 O presente contrato tem por objeto a venda com reserva de domínio (nos termos do art. 521 e
                                 seguintes do Código Civil) do bem:{' '}
                                 <strong>
                                   {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
+                                  {resolvedContractColor ? ` • COR: ${resolvedContractColor.toUpperCase()}` : ''}
                                   {resolvedContractImei ? ` (IMEI: ${resolvedContractImei})` : ''}
                                 </strong>,
-                                entregue em perfeitas condições de uso, conferido e aceito pelo Comprador. A propriedade
-                                resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas
-                                pactuadas neste instrumento.
+                                entregue em perfeitas condições de uso, conferido e aceito pelo Comprador conforme documentação vinculada no <strong>Anexo I – Documentos de Identificação (Página 2/2)</strong>. A propriedade resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas pactuadas neste instrumento.
                               </p>
                             </div>
 
                             <div>
-                              <strong className="text-slate-900 uppercase block mb-0.5 text-[9.5px]">
+                              <strong className="text-zinc-900 uppercase block mb-0.5 text-[9.5px]">
                                 Cláusula 3ª – Do Preço, Condições e Amortização
                               </strong>
                               <p className="text-justify">
-                                O valor integral estipulado é de <strong>{money(activeContractSale.total)}</strong>, a ser
-                                liquidado conforme discriminado no Quadro-Resumo, com vencimento todo dia{' '}
+                                O valor integral estipulado é de <strong>{money(activeContractSale.total)}</strong>
+                                {downPayment > 0 ? (
+                                  <>
+                                    , com entrada paga de <strong>{money(downPayment)}</strong>
+                                  </>
+                                ) : null}
+                                {' '}e total a pagar em parcelas de <strong>{money(installmentsTotal)}</strong> ({installmentsCount}{' '}
+                                {parcelLabel} de {money(installmentVal)}), a ser liquidado conforme discriminado no Quadro-Resumo, com vencimento todo dia{' '}
                                 <strong>{dueDay}</strong> de cada mês subsequente. É assegurado ao Comprador o direito de
                                 realizar quitações antecipadas ou amortizações com o devido abatimento proporcional.
                               </p>
@@ -1152,17 +1195,17 @@ export function AppModals(props: AppModalsProps) {
                                     alt={`Assinatura de ${activeContractSale.client}`}
                                     className="max-h-14 max-w-[180px] object-contain filter contrast-125"
                                   />
-                                  <span className="text-[7.5px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 mt-0.5">
+                                  <span className="text-[7.5px] font-black text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded-full border border-zinc-300 mt-0.5">
                                     ✓ Assinado Digitalmente
                                   </span>
                                 </div>
                               )}
-                              <div className="h-[1.5px] bg-slate-700 w-full" />
+                              <div className="h-[1.5px] bg-zinc-800 w-full" />
                               <div className="flex flex-col">
-                                <strong className="text-[9.5px] font-bold uppercase text-slate-900">
+                                <strong className="text-[9.5px] font-bold uppercase text-zinc-900">
                                   {activeContractSale.client}
                                 </strong>
-                                <span className="text-[7.5px] text-slate-400 font-bold uppercase tracking-widest">
+                                <span className="text-[7.5px] text-zinc-500 font-bold uppercase tracking-widest">
                                   Comprador(a)
                                   {activeContractSale.clientRg ? ` • RG: ${activeContractSale.clientRg}` : ''}
                                 </span>
@@ -1171,21 +1214,135 @@ export function AppModals(props: AppModalsProps) {
                           </div>
                         </div>
 
-                        {!isSaleReceipt && isContractSigned && contractHash ? (
-                          <div className="mt-3 p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[7.5px] text-emerald-950 font-mono space-y-0.5">
-                            <div className="font-bold break-all">HASH SHA-256: {contractHash}</div>
-                            <div className="flex flex-wrap justify-between text-emerald-800 gap-2">
-                              <span>IP: {contractIp || 'Registrado'}</span>
-                              <span>DATA/HORA: {contractSignedAt || dateFormatted} • MP 2.200-2/2001</span>
+                        {!isSaleReceipt ? (
+                          <div className="mt-3 p-2.5 rounded-xl bg-zinc-100 border border-zinc-300 text-[7.5px] text-zinc-900 font-mono space-y-0.5">
+                            <div className="flex flex-wrap justify-between gap-2 font-bold break-all">
+                              <span>HASH VERIFICAÇÃO (SHA-256): {docVerificationHash}</span>
+                              <span>PÁGINA 1/2 • ANEXO I</span>
+                            </div>
+                            <div className="flex flex-wrap justify-between text-zinc-600 gap-2">
+                              <span>
+                                IP/ORIGEM: {isContractSigned ? contractIp || 'Registrado' : 'Terminal Autenticado Nexus'}
+                              </span>
+                              <span>
+                                DATA/HORA: {isContractSigned ? contractSignedAt || dateFormatted : dateFormatted} • MP 2.200-2/2001
+                              </span>
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-3 pt-2 flex justify-between border-t border-dashed border-slate-200 text-[7.5px] text-slate-400 uppercase font-mono">
+                          <div className="mt-3 pt-2 flex justify-between border-t border-dashed border-zinc-300 text-[7.5px] text-zinc-500 uppercase font-mono">
                             <span>
-                              Autenticação: {activeContractSale.id.toUpperCase()}
-                              {isSaleReceipt ? ' • Recibo de Venda' : ''}
+                              Autenticação: {activeContractSale.id.toUpperCase()} • Recibo de Venda
                             </span>
                             <span>Via Original Digital • Emissão: {dateFormatted}</span>
+                          </div>
+                        )}
+                        </div>
+
+                        {!isSaleReceipt && (
+                          <div className="border-t-2 border-dashed border-zinc-300 pt-5 mt-2 space-y-3.5">
+                            <div className="border-b-2 border-zinc-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                              <div className="flex items-center gap-3">
+                                <LogoEmblem sizeClass="w-10 h-10" tone="paper" />
+                                <div>
+                                  <span className="text-[9px] font-black uppercase text-zinc-900 tracking-widest block">
+                                    {company}
+                                  </span>
+                                  <h2 className="text-sm sm:text-base font-black uppercase tracking-tight text-zinc-900">
+                                    Anexo I – Documentos de Identificação
+                                  </h2>
+                                  <span className="text-[9px] text-zinc-500 font-semibold">
+                                    Peça Integrante do Contrato de Compra e Venda
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="text-left sm:text-right">
+                                <div className="px-2.5 py-0.5 bg-zinc-100 border border-zinc-300 rounded-md font-mono text-[10px] font-black text-zinc-900 inline-block">
+                                  CONTRATO Nº: CT-{cleanId}
+                                </div>
+                                <div className="text-[9px] text-zinc-500 font-medium mt-0.5">
+                                  Emissão: <strong className="text-zinc-900">{dateFormatted}</strong>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="bg-zinc-100 border border-zinc-300 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
+                              <div>
+                                <span className="text-zinc-500 font-bold uppercase text-[8px] block">Comprador(a)</span>
+                                <strong className="text-zinc-900 uppercase">{activeContractSale.client}</strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-500 font-bold uppercase text-[8px] block">CPF</span>
+                                <strong className="text-zinc-900">{activeContractSale.clientCpf || 'N/A'}</strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-500 font-bold uppercase text-[8px] block">Aparelho / Cor</span>
+                                <strong className="text-zinc-900 uppercase">
+                                  {(activeContractSale.productName || 'PRODUTO').toUpperCase()}
+                                  {resolvedContractColor ? ` • ${resolvedContractColor.toUpperCase()}` : ''}
+                                </strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-500 font-bold uppercase text-[8px] block">IMEI</span>
+                                <strong className="text-zinc-900 font-mono">{resolvedContractImei || 'N/A'}</strong>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {CLIENT_ATTACHMENT_SLOTS.map((slot, idx) => {
+                                const imgData = linkedClientRecord?.[slot.key];
+                                return (
+                                  <div
+                                    key={slot.key}
+                                    className={`border border-zinc-300 rounded-xl overflow-hidden bg-white ${
+                                      idx === 2 ? 'sm:col-span-2' : ''
+                                    }`}
+                                  >
+                                    <div className="bg-zinc-100 border-b border-zinc-300 px-3 py-1.5 flex items-center justify-between">
+                                      <span className="text-[9.5px] font-black uppercase text-zinc-900">
+                                        {idx + 1}. {slot.contractLabel}
+                                      </span>
+                                      <span className="text-[8.5px] font-bold uppercase text-zinc-600">
+                                        {imgData ? 'Anexado' : 'Pendente'}
+                                      </span>
+                                    </div>
+                                    <div className={`p-3 flex items-center justify-center bg-white ${idx === 2 ? 'h-56' : 'h-48'}`}>
+                                      {imgData ? (
+                                        <img
+                                          src={imgData}
+                                          alt={slot.contractLabel}
+                                          className="max-h-full max-w-full object-contain rounded"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full border border-dashed border-zinc-300 rounded-lg flex flex-col items-center justify-center text-center p-4 bg-zinc-50">
+                                          <span className="text-[9.5px] font-bold uppercase text-zinc-700">
+                                            Pendente de anexo no cadastro do cliente
+                                          </span>
+                                          <span className="text-[8.5px] text-zinc-500 mt-1">
+                                            Anexe na ficha cadastral do cliente para vincular automaticamente ao PDF.
+                                          </span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            <div className="p-2.5 rounded-xl bg-zinc-100 border border-zinc-300 text-[7.5px] text-zinc-700 font-mono space-y-0.5">
+                              <div className="flex flex-wrap justify-between gap-2 font-bold text-zinc-900">
+                                <span>
+                                  CONTRATO: CT-{cleanId} • CPF: {activeContractSale.clientCpf || 'N/A'} • IMEI: {resolvedContractImei || 'N/A'}
+                                </span>
+                                <span>PÁGINA 2/2</span>
+                              </div>
+                              <div className="flex flex-wrap justify-between gap-2">
+                                <span>
+                                  HASH VERIFICAÇÃO: {docVerificationHash.substring(0, 32)}... • EMISSÃO: {isContractSigned ? contractSignedAt || dateFormatted : dateFormatted}
+                                </span>
+                                <span>ANEXO I • {company}</span>
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>

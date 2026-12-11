@@ -30,6 +30,7 @@ import {
 } from './lib/pdfGenerator';
 import { formatLocalDateBR, getLocalDateString, extractDueDay, parseDateToMidnight } from './lib/dateUtils';
 import { buildCrediarioSimulationText, buildInstallmentChargeMessage } from './lib/billingMessage';
+import { findClientForSale } from './lib/attachmentUtils';
 import { auth, signOut, resendVerificationEmail, linkAccountWithGoogle, translateFirebaseAuthError } from './lib/firebase';
 import { Client, Installment, Product, Sale } from './types';
 
@@ -878,15 +879,26 @@ export default function App() {
   };
 
   const resolveSaleWithImei = (sale: Sale): Sale => {
-    if (sale.productImei && sale.productImei.trim()) return sale;
-    const stockImei = (products.find((p) => p.id === sale.productId)?.imei || '').trim();
-    return stockImei ? { ...sale, productImei: stockImei } : sale;
+    const matchedProd = products.find((p) => p.id === sale.productId);
+    const resolvedImei = (sale.productImei || matchedProd?.imei || '').trim();
+    const resolvedColor = (sale.productColor || matchedProd?.color || '').trim();
+    if (resolvedImei === (sale.productImei || '').trim() && resolvedColor === (sale.productColor || '').trim()) {
+      return sale;
+    }
+    return {
+      ...sale,
+      ...(resolvedImei ? { productImei: resolvedImei } : {}),
+      ...(resolvedColor ? { productColor: resolvedColor } : {}),
+    };
   };
 
   const handleOpenShareSignModal = (sale: Sale) => {
     const enrichedSale = resolveSaleWithImei(sale);
     setShareSignModalSale(enrichedSale);
-    if (enrichedSale.productImei && enrichedSale.productImei !== sale.productImei) {
+    if (
+      (enrichedSale.productImei && enrichedSale.productImei !== sale.productImei) ||
+      (enrichedSale.productColor && enrichedSale.productColor !== sale.productColor)
+    ) {
       void syncPublicContract(enrichedSale);
     }
   };
@@ -900,13 +912,14 @@ export default function App() {
       return;
     }
     const targetSale = resolveSaleWithImei(rawTarget);
+    const clientRecord = findClientForSale(targetSale, mergedClients);
     const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
 
     setIsContractGenerating(true);
-    showToast(isReceipt ? 'Gerando PDF do recibo...' : 'Gerando PDF do contrato...');
+    showToast(isReceipt ? 'Gerando PDF do recibo...' : 'Gerando PDF do contrato (2 páginas)...');
 
     try {
-      const res = await downloadContractAsPDF(targetSale, settings, installments);
+      const res = await downloadContractAsPDF(targetSale, settings, installments, clientRecord);
       if (res.success) {
         showToast(isReceipt ? 'Recibo em PDF baixado com sucesso!' : 'Contrato em PDF baixado com sucesso!');
       } else {
@@ -914,7 +927,7 @@ export default function App() {
       }
     } catch (error) {
       console.error('Erro ao gerar PDF:', error);
-      fallbackPrintContract(targetSale, settings, installments);
+      fallbackPrintContract(targetSale, settings, installments, clientRecord);
       showToast('Abrindo opção de impressão/salvar em PDF...');
     } finally {
       setIsContractGenerating(false);
@@ -925,7 +938,8 @@ export default function App() {
     const rawTarget = saleToPrint || selectedSaleForContract;
     if (!rawTarget) return;
     const targetSale = resolveSaleWithImei(rawTarget);
-    fallbackPrintContract(targetSale, settings, installments);
+    const clientRecord = findClientForSale(targetSale, mergedClients);
+    fallbackPrintContract(targetSale, settings, installments, clientRecord);
     showToast('Abrindo diálogo de impressão...');
   };
 
@@ -933,9 +947,10 @@ export default function App() {
     const rawTarget = saleToShare || selectedSaleForContract;
     if (!rawTarget) return;
     const targetSale = resolveSaleWithImei(rawTarget);
+    const clientRecord = findClientForSale(targetSale, mergedClients);
     const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
     showToast(isReceipt ? 'Preparando recibo para envio...' : 'Preparando contrato para envio...');
-    const ok = await shareContractFile(targetSale, settings, installments);
+    const ok = await shareContractFile(targetSale, settings, installments, clientRecord);
     showToast(
       ok
         ? isReceipt
@@ -956,6 +971,7 @@ export default function App() {
     const cleanId = (targetSale.id || '').substring(0, 8).toUpperCase();
     const dateFormatted = formatLocalDateBR(targetSale.date || targetSale.createdAt || new Date());
     const contractImei = (targetSale.productImei || '').trim();
+    const contractColor = (targetSale.productColor || '').trim();
     const contractRg = (targetSale.clientRg || '').trim();
     const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
 
@@ -1018,9 +1034,13 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
     }
 
     const isInterest = !!targetSale.isInterestOnly;
+    const instCount = targetSale.installmentsCount || 1;
+    const instValue = Number(targetSale.installmentValue) || 0;
+    const installmentsTotal = Number((instCount * instValue).toFixed(2));
+    const parcelLabel = instCount === 1 ? 'parcela' : 'parcelas';
     const modalidadeDesc = isInterest
-      ? `${targetSale.installmentsCount || 1} parcelas de juros mensais de ${money(targetSale.installmentValue)} (${targetSale.interestRate || 0}% a.m.)`
-      : `${targetSale.installmentsCount || 1} parcelas fixas de ${money(targetSale.installmentValue)}`;
+      ? `${instCount} ${parcelLabel} de juros mensais de ${money(instValue)} (${targetSale.interestRate || 0}% a.m.), com vencimento todo dia ${dueDay}`
+      : `${instCount} ${parcelLabel} de ${money(instValue)}, com vencimento todo dia ${dueDay}`;
 
     const text = `📋 CONTRATO DE COMPRA E VENDA (Nº CT-${cleanId})
 Emissão: ${dateFormatted} • ${company}
@@ -1032,15 +1052,18 @@ Emissão: ${dateFormatted} • ${company}
 • Comprador(a): ${targetSale.client.toUpperCase()}
 • CPF/Doc: ${targetSale.clientCpf || 'Registrado em Sistema'}${contractRg ? `\n• RG: ${contractRg}` : ''}
 • Telefone: ${targetSale.clientPhone || 'N/A'}${targetSale.clientAddress ? `\n• Endereço: ${targetSale.clientAddress}` : ''}
-• Produto/Serviço: ${(targetSale.productName || 'Produto Registrado').toUpperCase()}${contractImei ? `\n• IMEI do Aparelho: ${contractImei}` : ''}
-• Valor Total: ${money(targetSale.total)}${targetSale.downPayment ? ` (Entrada: ${money(targetSale.downPayment)})` : ''}
+• Produto/Serviço: ${(targetSale.productName || 'Produto Registrado').toUpperCase()}${contractColor ? ` • COR: ${contractColor.toUpperCase()}` : ''}${contractImei ? `\n• IMEI do Aparelho: ${contractImei}` : ''}
+• Valor Total do Aparelho: ${money(targetSale.total)}
+• Entrada Paga: ${targetSale.downPayment ? money(targetSale.downPayment) : 'Sem entrada'}
+• Total em Parcelas: ${money(installmentsTotal)}
 • Plano de Pagamento: ${modalidadeDesc}
 • Vencimento Recorrente: Todo dia ${dueDay} de cada mês
+• Documentação: Anexo I – Documentos de Identificação (Página 2/2)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⚖️ CLÁUSULAS E CONDIÇÕES PRINCIPAIS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-1. OBJETO E RESERVA DE DOMÍNIO: Venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem ${(targetSale.productName || 'Produto Registrado').toUpperCase()}${contractImei ? ` (IMEI: ${contractImei})` : ''}, entregue em perfeitas condições de uso, permanecendo a propriedade resolúvel com o VENDEDOR até a quitação integral de todas as parcelas.
+1. OBJETO E RESERVA DE DOMÍNIO: Venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem ${(targetSale.productName || 'Produto Registrado').toUpperCase()}${contractColor ? ` • COR: ${contractColor.toUpperCase()}` : ''}${contractImei ? ` (IMEI: ${contractImei})` : ''}, entregue em perfeitas condições de uso, permanecendo a propriedade resolúvel com o VENDEDOR até a quitação integral de todas as parcelas.
 2. PAGAMENTO: O Comprador se compromete a efetuar os pagamentos nas datas estipuladas.
 3. ANTECIPAÇÃO: É facultado ao Comprador amortizar ou quitar parcelas a qualquer momento com abatimento proporcional.
 4. TOLERÂNCIA, ENCARGOS E RESTRIÇÃO POR ATRASO: EVENTUAL ATRASO NA QUITAÇÃO DE PARCELAS ACARRETARÁ MULTA MORATÓRIA DE 2% SOBRE O VALOR VENCIDO, ACRESCIDA DE JUROS DE MORA DE 1% AO MÊS (PRO RATA DIE). APÓS 3 DIAS CORRIDOS DE ATRASO, O VENDEDOR FICA AUTORIZADO A APLICAR RESTRIÇÃO PARCIAL DE FUNCIONALIDADES DO APARELHO COM CONTATO NA TELA. APÓS 5 DIAS CORRIDOS, FICA AUTORIZADO O BLOQUEIO TOTAL DO APARELHO ATÉ REGULARIZAÇÃO, COM DESBLOQUEIO EM ATÉ 24H APÓS PAGAMENTO INTEGRAL. Proibida tentativa de remoção, formatação clandestina ou burla do sistema de segurança, sob pena de vencimento antecipado do saldo devedor e medidas legais cabíveis.
@@ -1786,6 +1809,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
         <AppModals
           products={products}
+          clients={mergedClients}
           sales={sales}
           installments={installments}
           settings={settings}

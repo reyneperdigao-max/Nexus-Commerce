@@ -11,7 +11,7 @@ import {
   Loader2,
   RotateCcw
 } from 'lucide-react';
-import { downloadContractAsPDF, getSystemSellerName } from '../lib/pdfGenerator';
+import { computeDeterministicDocHash, downloadContractAsPDF, getSystemSellerName } from '../lib/pdfGenerator';
 import { formatLocalDateBR, extractDueDay } from '../lib/dateUtils';
 import { 
   fetchClientPublicIp, 
@@ -91,6 +91,7 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
       id: resolvedSaleId,
       productId: '',
       productName: data.productName || 'Produto Comercial',
+      productColor: data.productColor ? String(data.productColor).trim() : undefined,
       productImei: data.productImei ? String(data.productImei).trim() : undefined,
       client: data.client || 'Cliente',
       clientPhone: data.clientPhone || '',
@@ -275,9 +276,11 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
     dueDay = extractDueDay(sale.date);
   }
 
-  const downPayment = sale.downPayment || 0;
+  const downPayment = Math.max(0, Number(sale.downPayment) || 0);
   const installmentsCount = sale.installmentsCount || 1;
   const installmentVal = sale.installmentValue || 0;
+  const installmentsTotal = Number((installmentsCount * installmentVal).toFixed(2));
+  const parcelLabel = installmentsCount === 1 ? 'parcela' : 'parcelas';
   const isInterest = !!sale.isInterestOnly;
   const interestRate = sale.interestRate || 0;
 
@@ -499,57 +502,58 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
                 </span>
               </div>
 
-              <div className={`${sale.productImei ? '' : 'sm:col-span-2'} pt-2 border-t border-slate-200`}>
-                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+              <div className={`${sale.productImei ? '' : 'sm:col-span-2'} pt-2 border-t border-zinc-200`}>
+                <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">
                   Ativo / Bem Comercial Alienado
                 </span>
-                <strong className="text-slate-900 text-xs uppercase">
+                <strong className="text-zinc-900 text-xs uppercase">
                   {(sale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
+                  {sale.productColor ? ` • COR: ${sale.productColor.toUpperCase()}` : ''}
                 </strong>
               </div>
               {sale.productImei && (
-                <div className="pt-2 border-t border-slate-200">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
+                <div className="pt-2 border-t border-zinc-200">
+                  <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">
                     IMEI do Aparelho
                   </span>
-                  <strong className="text-slate-900 text-xs font-mono tracking-wide">
+                  <strong className="text-zinc-900 text-xs font-mono tracking-wide">
                     {sale.productImei}
                   </strong>
                 </div>
               )}
 
-              <div className="pt-2 border-t border-slate-200">
-                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Valor Total da Operação
+              <div className="pt-2 border-t border-zinc-200">
+                <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">
+                  Valor Total / Entrada / Total em Parcelas
                 </span>
-                <strong className="text-sm font-black text-slate-950">{money(sale.total)}</strong>
-                {downPayment > 0 && (
-                  <span className="text-[10px] text-emerald-700 font-bold block mt-0.5">
-                    Entrada Paga: {money(downPayment)}
-                  </span>
-                )}
+                <strong className="text-sm font-black text-zinc-950">{money(sale.total)}</strong>
+                <span className="text-[10px] text-zinc-700 font-bold block mt-0.5">
+                  {downPayment > 0 ? `Entrada Paga: ${money(downPayment)} • ` : 'Sem entrada • '}
+                  Total em Parcelas: {money(installmentsTotal)}
+                </span>
               </div>
 
-              <div className="pt-2 border-t border-slate-200">
-                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Condições de Pagamento
+              <div className="pt-2 border-t border-zinc-200">
+                <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">
+                  Plano de Pagamento
                 </span>
-                <strong className="text-slate-900 text-xs">
-                  {isInterest 
-                    ? `${installmentsCount} parcelas de juros de ${money(installmentVal)}`
-                    : `${installmentsCount} parcelas fixas de ${money(installmentVal)}`}
+                <strong className="text-zinc-900 text-xs">
+                  {isInterest
+                    ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)}`
+                    : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`}
+                  , com vencimento todo dia {dueDay}
                 </strong>
-                <span className="text-[10px] text-slate-500 block mt-0.5">
-                  Vencimento: Todo dia <strong>{dueDay}</strong> de cada mês
+                <span className="text-[10px] text-zinc-600 block mt-0.5">
+                  Vencimento: Todo dia <strong>{dueDay}</strong> de cada mês • Anexo I (Pág. 2/2)
                 </span>
               </div>
             </div>
           </div>
 
           {/* Cláusulas Contratuais */}
-          <div className="space-y-3.5 text-xs text-slate-700 pt-2">
+          <div className="space-y-3.5 text-xs text-zinc-700 pt-2">
             <div>
-              <strong className="text-slate-900 uppercase block text-[10.5px] font-black mb-1">
+              <strong className="text-zinc-900 uppercase block text-[10.5px] font-black mb-1">
                 Cláusula 1ª – Das Partes Contratantes
               </strong>
               <p className="text-justify leading-relaxed">
@@ -558,20 +562,20 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
             </div>
 
             <div>
-              <strong className="text-slate-900 uppercase block text-[10.5px] font-black mb-1">
-                Cláusula 2ª – Do Objeto e Reserva de Domínio
+              <strong className="text-zinc-900 uppercase block text-[10.5px] font-black mb-1">
+                Cláusula 2ª – Do Objeto, Reserva de Domínio e Anexo I
               </strong>
               <p className="text-justify leading-relaxed">
-                O presente contrato tem por objeto a venda com reserva de domínio (nos termos do art. 521 e seguintes do Código Civil) do bem: <strong>{(sale.productName || 'PRODUTO REGISTRADO').toUpperCase()}{sale.productImei ? ` (IMEI: ${sale.productImei})` : ''}</strong>, entregue em perfeitas condições de uso, conferido e aceito pelo Comprador. A propriedade resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas pactuadas neste instrumento.
+                O presente contrato tem por objeto a venda com reserva de domínio (nos termos do art. 521 e seguintes do Código Civil) do bem: <strong>{(sale.productName || 'PRODUTO REGISTRADO').toUpperCase()}{sale.productColor ? ` • COR: ${sale.productColor.toUpperCase()}` : ''}{sale.productImei ? ` (IMEI: ${sale.productImei})` : ''}</strong>, entregue em perfeitas condições de uso, conferido e aceito pelo Comprador conforme documentação vinculada no <strong>Anexo I – Documentos de Identificação (Página 2/2)</strong>. A propriedade resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas pactuadas neste instrumento.
               </p>
             </div>
 
             <div>
-              <strong className="text-slate-900 uppercase block text-[10.5px] font-black mb-1">
+              <strong className="text-zinc-900 uppercase block text-[10.5px] font-black mb-1">
                 Cláusula 3ª – Do Preço, Condições e Amortização
               </strong>
               <p className="text-justify leading-relaxed">
-                O valor total estipulado é de <strong>{money(sale.total)}</strong>, a ser liquidado conforme discriminado no Quadro-Resumo, com vencimento estipulado para todo dia <strong>{dueDay}</strong> de cada mês subsequente. Fica assegurado ao Comprador o direito de realizar quitações antecipadas ou amortizações extraordinárias a qualquer momento com abatimento proporcional da dívida.
+                O valor total estipulado é de <strong>{money(sale.total)}</strong>{downPayment > 0 ? <>, com entrada paga de <strong>{money(downPayment)}</strong></> : null} e total a pagar em parcelas de <strong>{money(installmentsTotal)}</strong> (<strong>{installmentsCount} {parcelLabel} de {money(installmentVal)}</strong>), a ser liquidado conforme discriminado no Quadro-Resumo, com vencimento estipulado para todo dia <strong>{dueDay}</strong> de cada mês subsequente. Fica assegurado ao Comprador o direito de realizar quitações antecipadas ou amortizações extraordinárias a qualquer momento com abatimento proporcional da dívida.
               </p>
             </div>
 
@@ -630,20 +634,20 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
                       alt="Assinatura Comprador" 
                       className="max-h-16 max-w-[200px] object-contain filter contrast-125"
                     />
-                    <span className="text-[8px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 mt-0.5">
+                    <span className="text-[8px] font-black text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded-full border border-zinc-300 mt-0.5">
                       ✓ Assinado Eletronicamente
                     </span>
                   </div>
                 ) : (
-                  <div className="h-10 flex items-center justify-center text-slate-300 text-[10px] italic">
+                  <div className="h-10 flex items-center justify-center text-zinc-400 text-[10px] italic">
                     (Assinatura no formulário abaixo)
                   </div>
                 )}
-                <div className="h-[1.5px] bg-slate-700 w-full mb-2"></div>
-                <strong className="text-xs font-black uppercase text-slate-900 block">
+                <div className="h-[1.5px] bg-zinc-800 w-full mb-2"></div>
+                <strong className="text-xs font-black uppercase text-zinc-900 block">
                   {clientDisplayName}
                 </strong>
-                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider block">
+                <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider block">
                   Comprador(a) • CPF: {sale.clientCpf || 'Registrado'}
                   {sale.clientRg ? ` • RG: ${sale.clientRg}` : ''}
                 </span>
@@ -651,22 +655,16 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
             </div>
 
             {/* Rodapé de Autenticação */}
-            {isAlreadySigned && auditHash ? (
-              <div className="mt-8 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[9px] text-emerald-950 font-mono space-y-1">
-                <div className="flex flex-col sm:flex-row justify-between gap-1 font-bold break-all">
-                  <span>HASH SHA-256: {auditHash}</span>
-                </div>
-                <div className="flex flex-col sm:flex-row justify-between text-emerald-800 gap-1">
-                  <span>IP ASSINANTE: {auditIp || 'Registrado'}</span>
-                  <span>DATA/HORA: {auditTime} • MP 2.200-2/2001</span>
-                </div>
+            <div className="mt-8 p-3 rounded-xl bg-zinc-100 border border-zinc-300 text-[9px] text-zinc-900 font-mono space-y-1">
+              <div className="flex flex-col sm:flex-row justify-between gap-1 font-bold break-all">
+                <span>HASH SHA-256: {auditHash || computeDeterministicDocHash(sale)}</span>
+                <span>PÁGINA 1/2 • ANEXO I</span>
               </div>
-            ) : (
-              <div className="mt-8 pt-3 border-t border-dashed border-slate-200 flex flex-col sm:flex-row justify-between text-[9px] text-slate-400 font-mono gap-1">
-                <span>AUTENTICAÇÃO: {(sale.id || '').toUpperCase()}</span>
-                <span>VIA DIGITAL • MP 2.200-2/2001 e CPC ART. 784</span>
+              <div className="flex flex-col sm:flex-row justify-between text-zinc-600 gap-1">
+                <span>IP/ORIGEM: {isAlreadySigned ? auditIp || 'Registrado' : 'Terminal Autenticado Nexus'}</span>
+                <span>DATA/HORA: {isAlreadySigned ? auditTime || dateFormatted : dateFormatted} • MP 2.200-2/2001 e CPC ART. 784</span>
               </div>
-            )}
+            </div>
           </div>
         </section>
 

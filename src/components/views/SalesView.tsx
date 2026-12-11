@@ -27,10 +27,18 @@ import {
   User,
   MoreHorizontal,
   Plus,
+  Upload,
+  FileCheck2,
 } from 'lucide-react';
 import { Client, Installment, Product, Sale, SaleType, CardDownPaymentMethod, Settings } from '../../types';
-import { formatLocalDateBR, getLocalDateString, getFutureLocalDateString, parseDateToMidnight } from '../../lib/dateUtils';
+import { extractDueDay, formatLocalDateBR, getLocalDateString, getFutureLocalDateString, parseDateToMidnight } from '../../lib/dateUtils';
 import { getSystemSellerName } from '../../lib/pdfGenerator';
+import {
+  CLIENT_ATTACHMENT_SLOTS,
+  ClientAttachmentKey,
+  compressDocumentImage,
+  getClientAttachmentCount,
+} from '../../lib/attachmentUtils';
 
 interface SalesViewProps {
   sales: Sale[];
@@ -158,6 +166,7 @@ export function SalesView({
 }: SalesViewProps) {
   const [saleFormImei, setSaleFormImei] = useState('');
   const [saleFormProductName, setSaleFormProductName] = useState('');
+  const [saleFormColor, setSaleFormColor] = useState('');
   const [saleFormSeller, setSaleFormSeller] = useState('');
   const [saleFormWarranty, setSaleFormWarranty] = useState('90 dias');
   const [saleFormDate, setSaleFormDate] = useState(getLocalDateString());
@@ -174,7 +183,27 @@ export function SalesView({
   const [newClientPhone, setNewClientPhone] = useState('');
   const [newClientAddress, setNewClientAddress] = useState('');
   const [newClientNotes, setNewClientNotes] = useState('');
+  const [newClientAttachments, setNewClientAttachments] = useState<
+    Partial<Record<ClientAttachmentKey, string>>
+  >({});
+  const [uploadingNewClientSlot, setUploadingNewClientSlot] = useState<ClientAttachmentKey | null>(
+    null
+  );
   const [savingNewClient, setSavingNewClient] = useState(false);
+
+  const handleUploadNewClientAttachment = async (slot: ClientAttachmentKey, file?: File) => {
+    if (!file) return;
+    setUploadingNewClientSlot(slot);
+    try {
+      const compressed = await compressDocumentImage(file);
+      setNewClientAttachments((prev) => ({ ...prev, [slot]: compressed }));
+      onShowToast('Documento anexado e otimizado!');
+    } catch (err: any) {
+      onShowToast(err?.message || 'Não foi possível processar a imagem.', 'error');
+    } finally {
+      setUploadingNewClientSlot(null);
+    }
+  };
 
   // Crediário controlled fields (preserved when toggling to dedicated client screen)
   const [crediarioDownPayment, setCrediarioDownPayment] = useState('0');
@@ -262,6 +291,7 @@ export function SalesView({
     setNewClientPhone('');
     setNewClientAddress('');
     setNewClientNotes('');
+    setNewClientAttachments({});
 
     const initFirstInst = saleToEdit
       ? installments.find(
@@ -282,6 +312,7 @@ export function SalesView({
       const linkedImei = linkedProd?.imei || '';
       setSaleFormImei(saleToEdit.productImei || linkedImei || '');
       setSaleFormProductName(saleToEdit.productName || linkedProd?.name || '');
+      setSaleFormColor(saleToEdit.productColor || linkedProd?.color || '');
       setSaleFormWarranty(saleToEdit.warrantyText || '90 dias');
       setSaleFormDate(saleToEdit.date ? getLocalDateString(saleToEdit.date) : getLocalDateString());
       setCrediarioDownPayment(
@@ -358,6 +389,7 @@ export function SalesView({
         const prod = products.find((p) => p.id === saleFormSelectedProductId);
         setSaleFormImei(prod?.imei || '');
         setSaleFormProductName(prod?.name || '');
+        setSaleFormColor(prod?.color || '');
         const basePrice = prod?.sale !== undefined ? Number(prod.sale) : 0;
         const priceStr = basePrice > 0 ? String(basePrice) : '';
         setPixPaidAmount(priceStr);
@@ -368,6 +400,7 @@ export function SalesView({
       } else {
         setSaleFormImei('');
         setSaleFormProductName('');
+        setSaleFormColor('');
         setPixPaidAmount('');
         setCardDevicePrice('');
         setCardTotalVal('');
@@ -519,6 +552,9 @@ export function SalesView({
           phone: newClientPhone.trim(),
           address: newClientAddress.trim() || undefined,
           notes: newClientNotes.trim() || undefined,
+          documentFront: newClientAttachments.documentFront || undefined,
+          documentBack: newClientAttachments.documentBack || undefined,
+          deliveryProof: newClientAttachments.deliveryProof || undefined,
         });
         if (created) {
           setSelectedClientId(created.id);
@@ -528,6 +564,7 @@ export function SalesView({
           setNewClientPhone('');
           setNewClientAddress('');
           setNewClientNotes('');
+          setNewClientAttachments({});
           setClientPickerFilter('');
           setIsClientSelectionScreenOpen(false);
           onShowToast('Cliente cadastrado e vinculado à venda!');
@@ -772,10 +809,78 @@ export function SalesView({
                 />
               </div>
 
+              {/* Comprovação e Documentos (Anexo I do Contrato) */}
+              <div className="flex flex-col gap-2 pt-2 border-t border-white/[0.08]">
+                <span className="text-xs font-semibold text-white">
+                  Comprovação e Documentos (Anexo I do Contrato)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {CLIENT_ATTACHMENT_SLOTS.map((slot) => {
+                    const imgSrc = newClientAttachments[slot.key];
+                    const isSlotLoading = uploadingNewClientSlot === slot.key;
+
+                    return (
+                      <div
+                        key={slot.key}
+                        className="rounded-xl bg-[#09090B] border border-white/[0.10] p-2.5 flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-semibold text-zinc-200 truncate">
+                            {slot.shortLabel}
+                          </span>
+                          {imgSrc && <FileCheck2 size={12} className="text-white shrink-0" />}
+                        </div>
+
+                        {imgSrc ? (
+                          <div className="relative aspect-[4/3] w-full rounded-lg overflow-hidden bg-black border border-white/[0.10]">
+                            <img
+                              src={imgSrc}
+                              alt={slot.label}
+                              className="w-full h-full object-contain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewClientAttachments((prev) => ({
+                                  ...prev,
+                                  [slot.key]: undefined,
+                                }))
+                              }
+                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/80 hover:bg-red-600 text-white grid place-items-center cursor-pointer"
+                              title={`Remover ${slot.label}`}
+                            >
+                              <Trash2 size={11} />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="aspect-[4/3] w-full rounded-lg border border-dashed border-white/[0.16] bg-white/[0.02] hover:bg-white/[0.05] flex flex-col items-center justify-center gap-1 p-2 text-center cursor-pointer transition-colors">
+                            <Upload size={14} className="text-zinc-300" />
+                            <span className="text-[10px] font-medium text-zinc-300 leading-tight">
+                              {isSlotLoading ? 'Otimizando...' : slot.label}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={isSlotLoading || savingNewClient}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                void handleUploadNewClientAttachment(slot.key, f);
+                                e.target.value = '';
+                              }}
+                              className="sr-only"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <button
                   type="button"
-                  disabled={savingNewClient}
+                  disabled={savingNewClient || uploadingNewClientSlot !== null}
                   onClick={() => setIsClientSelectionScreenOpen(false)}
                   className="h-11 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#23272F] text-zinc-300 font-semibold text-xs cursor-pointer"
                 >
@@ -783,7 +888,7 @@ export function SalesView({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingNewClient}
+                  disabled={savingNewClient || uploadingNewClientSlot !== null}
                   className="h-11 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] hover:brightness-95 text-[#000000] font-bold text-xs shadow-[0_4px_16px_rgba(255,255,255,0.14)] cursor-pointer disabled:opacity-50"
                 >
                   {savingNewClient ? 'Salvando...' : 'Cadastrar e Selecionar'}
@@ -880,6 +985,9 @@ export function SalesView({
               productName: (f.productName?.value !== undefined ? f.productName.value : saleFormProductName)
                 .trim()
                 .slice(0, 200),
+              productColor: (f.productColor?.value !== undefined ? f.productColor.value : saleFormColor)
+                .trim()
+                .slice(0, 80),
               sellerName: saleFormSeller.trim() || currentSeller,
               saleType: saleTypeForm,
               clientId: selectedClientRecord?.id.startsWith('legacy::')
@@ -1009,14 +1117,12 @@ export function SalesView({
                 if (createdSale) {
                   onShowToast(
                     saleTypeForm === 'crediario'
-                      ? 'Venda e contrato cadastrados com sucesso!'
+                      ? 'Venda finalizada! Contrato dinâmico em 2 páginas gerado.'
                       : 'Venda registrada! Recibo de Venda gerado.'
                   );
                   setShowSaleForm(false);
                   setSaleToEdit(null);
-                  if (saleTypeForm === 'pix' || saleTypeForm === 'credit_card') {
-                    onViewContract(createdSale);
-                  }
+                  onViewContract(createdSale);
                 } else {
                   onShowToast('Erro ao cadastrar venda. Verifique os dados informados.', 'error');
                 }
@@ -1096,6 +1202,7 @@ export function SalesView({
                     if (prod.cost !== undefined) setSaleFormCostPrice(prod.cost);
                     setSaleFormImei(prod.imei || '');
                     setSaleFormProductName(prod.name || '');
+                    setSaleFormColor(prod.color || '');
                     const priceStr = prod.sale ? String(prod.sale) : '';
                     const remaining = Math.max(0, (prod.sale || 0) - cardDownNum);
                     setPixPaidAmount(priceStr);
@@ -1107,6 +1214,7 @@ export function SalesView({
                   } else {
                     setSaleFormImei('');
                     setSaleFormProductName(saleToEdit?.productName || '');
+                    setSaleFormColor(saleToEdit?.productColor || '');
                   }
                 }}
                 className="fintech-select"
@@ -1127,6 +1235,7 @@ export function SalesView({
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
+                      {p.color ? ` • ${p.color}` : ''}
                       {p.imei ? ` • IMEI ${p.imei}` : ''} ({money(p.sale)})
                     </option>
                   ))}
@@ -1147,7 +1256,7 @@ export function SalesView({
 
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-[#E5E7EB]">
-                Modelo / Capacidade / Cor
+                Modelo / Capacidade
               </label>
               <input
                 name="productName"
@@ -1155,25 +1264,40 @@ export function SalesView({
                 maxLength={200}
                 value={saleFormProductName}
                 onChange={(e) => setSaleFormProductName(e.target.value)}
-                placeholder="Ex: iPhone 15 Pro Max 256GB Titânio"
+                placeholder="Ex: iPhone 15 Pro Max 256GB"
                 className="fintech-input text-white font-medium"
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-zinc-400">IMEI / Nº de Série</label>
-                <span className="text-[11px] text-zinc-500 hidden sm:inline">Auto do estoque</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-zinc-400">Cor do Aparelho</label>
+                <input
+                  name="productColor"
+                  type="text"
+                  maxLength={80}
+                  value={saleFormColor}
+                  onChange={(e) => setSaleFormColor(e.target.value)}
+                  placeholder="Ex: Titânio Natural"
+                  className="fintech-input text-white"
+                />
               </div>
-              <input
-                name="productImei"
-                type="text"
-                maxLength={64}
-                value={saleFormImei}
-                onChange={(e) => setSaleFormImei(e.target.value)}
-                placeholder="Ex: 356789012345678 (Opcional)"
-                className="fintech-input font-mono tracking-wide tabular-figure"
-              />
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-zinc-400">IMEI / Nº de Série</label>
+                  <span className="text-[11px] text-zinc-500 hidden sm:inline">Auto do estoque</span>
+                </div>
+                <input
+                  name="productImei"
+                  type="text"
+                  maxLength={64}
+                  value={saleFormImei}
+                  onChange={(e) => setSaleFormImei(e.target.value)}
+                  placeholder="Ex: 356789012345678"
+                  className="fintech-input font-mono tracking-wide tabular-figure"
+                />
+              </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -1507,6 +1631,92 @@ export function SalesView({
                   </div>
                 )}
               </div>
+
+              {/* Resumo Dinâmico da Operação & Contrato (Páginas 1 e 2) */}
+              {(() => {
+                const dynTotal = Math.max(0, Number(saleFormSalePrice) || 0);
+                const dynDown = Math.max(0, Number(crediarioDownPayment) || 0);
+                const dynBalance = Math.max(0, Number((dynTotal - dynDown).toFixed(2)));
+                const dynInstCount = Math.max(1, parseInt(crediarioInstallments || '1', 10) || 1);
+                const dynRate = isInterestOnlyForm ? Math.max(0, Number(interestRateForm) || 0) : 0;
+                const dynInstVal = isInterestOnlyForm
+                  ? Number((dynTotal * (dynRate / 100)).toFixed(2))
+                  : Number((dynBalance / dynInstCount).toFixed(2));
+                const dynInstallmentsTotal = Number((dynInstCount * dynInstVal).toFixed(2));
+                const dynDueDay = extractDueDay(crediarioFirstDueDate || saleFormDate);
+                const linkedClientAttCount = getClientAttachmentCount(selectedClientRecord);
+
+                return (
+                  <div className="p-4 rounded-xl bg-[#09090B] border border-white/[0.12] flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-200">
+                        Resumo Dinâmico do Contrato (2 Páginas)
+                      </span>
+                      <span className="text-[11px] text-zinc-400 tabular-nums">
+                        Emissão: <strong className="text-white">{formatLocalDateBR(saleFormDate)}</strong> • Vencimento todo dia{' '}
+                        <strong className="text-white">{dynDueDay}</strong>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <span className="text-[11px] text-zinc-400 block">Valor Total do Aparelho</span>
+                        <strong className="text-sm font-bold text-white tabular-nums block mt-0.5">
+                          {money(dynTotal)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-zinc-400 block">Entrada Paga</span>
+                        <strong className="text-sm font-bold text-zinc-100 tabular-nums block mt-0.5">
+                          {dynDown > 0 ? money(dynDown) : 'Sem entrada'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-zinc-400 block">Total em Parcelas</span>
+                        <strong className="text-sm font-bold text-white tabular-nums block mt-0.5">
+                          {money(dynInstallmentsTotal)}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-zinc-400 block">Plano de Pagamento</span>
+                        <strong className="text-sm font-bold text-white tabular-nums block mt-0.5">
+                          {dynInstCount} {dynInstCount === 1 ? 'parcela' : 'parcelas'} de {money(dynInstVal)}
+                        </strong>
+                        <span className="text-[10px] text-zinc-400 block mt-0.5 tabular-nums">
+                          Vencimento todo dia {dynDueDay}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5 text-zinc-300">
+                        <span className="text-zinc-400">Anexo I do Cliente:</span>
+                        {CLIENT_ATTACHMENT_SLOTS.map((slot) => {
+                          const hasImg = Boolean(selectedClientRecord?.[slot.key]);
+                          return (
+                            <span
+                              key={slot.key}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-medium ${
+                                hasImg
+                                  ? 'bg-white/[0.08] border-white/[0.18] text-white'
+                                  : 'bg-white/[0.02] border-white/[0.08] text-zinc-500'
+                              }`}
+                            >
+                              {hasImg && <FileCheck2 size={10} />}
+                              <span>{slot.shortLabel}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <span className="text-[10px] text-zinc-400 tabular-nums">
+                        {selectedClientRecord
+                          ? `${linkedClientAttCount}/3 documentos salvos no perfil`
+                          : 'Selecione ou cadastre um cliente acima'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           )}
 

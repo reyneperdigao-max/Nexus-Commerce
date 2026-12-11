@@ -6,6 +6,7 @@
 export interface Product {
   id: string;
   name: string;
+  color?: string;
   cost: number;
   sale: number;
   category: string;
@@ -59,6 +60,9 @@ export interface Client {
   phone: string;
   address?: string;
   notes?: string;
+  documentFront?: string;
+  documentBack?: string;
+  deliveryProof?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -67,6 +71,7 @@ export interface Sale {
   id: string;
   productId: string;
   productName: string;
+  productColor?: string;
   productImei?: string;
   saleType?: SaleType;
   clientId?: string;
