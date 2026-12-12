@@ -561,20 +561,20 @@ export function AppModals(props: AppModalsProps) {
           return (
             <div
               key="modal-contract"
-              className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-6 overflow-y-auto custom-scrollbar"
+              className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-6 overflow-y-auto custom-scrollbar print-contract-backdrop"
             >
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setSelectedSaleForContract(null)}
-                className="fixed inset-0 bg-black/85 backdrop-blur-sm"
+                className="fixed inset-0 bg-black/85 backdrop-blur-sm no-print"
               />
               <motion.div
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
-                className="relative bg-white w-full max-w-3xl p-4 sm:p-6 shadow-2xl overflow-y-auto max-h-[92vh] rounded-2xl text-black font-sans my-auto"
+                className="relative bg-white w-full max-w-3xl p-4 sm:p-6 shadow-2xl overflow-y-auto max-h-[92vh] rounded-2xl text-black font-sans my-auto print-contract-dialog"
               >
                 <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200 -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 p-3 sm:px-6 flex flex-wrap items-center justify-between gap-2.5 no-print shadow-sm mb-4">
                   <div className="flex items-center gap-2">
@@ -748,6 +748,14 @@ export function AppModals(props: AppModalsProps) {
                     const interestRate = activeContractSale.interestRate || 0;
                     const parcelLabel = installmentsCount === 1 ? 'parcela' : 'parcelas';
                     const docVerificationHash = contractHash || computeDeterministicDocHash(activeContractSale);
+                    const attachedContractSlots = CLIENT_ATTACHMENT_SLOTS.map((slot) => ({
+                      slot,
+                      imgData: linkedClientRecord?.[slot.key],
+                    })).filter(
+                      (entry): entry is { slot: (typeof CLIENT_ATTACHMENT_SLOTS)[number]; imgData: string } =>
+                        typeof entry.imgData === 'string' && entry.imgData.trim().length > 0
+                    );
+                    const hasAnexoPage = !isSaleReceipt && attachedContractSlots.length > 0;
 
                     return (
                       <div className="max-w-[720px] mx-auto flex flex-col gap-5 leading-normal">
@@ -990,12 +998,14 @@ export function AppModals(props: AppModalsProps) {
                                   </span>
                                   <strong className="text-zinc-900">Todo dia {dueDay} de cada mês</strong>
                                 </div>
-                                <div>
-                                  <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
-                                    Documentação Vinculada
-                                  </span>
-                                  <strong className="text-zinc-900">Anexo I (Página 2/2)</strong>
-                                </div>
+                                {hasAnexoPage && (
+                                  <div>
+                                    <span className="text-zinc-500 font-bold block text-[8.5px] uppercase tracking-wider">
+                                      Documentação Vinculada
+                                    </span>
+                                    <strong className="text-zinc-900">Anexo I (Página 2/2)</strong>
+                                  </div>
+                                )}
                               </>
                             )}
                           </div>
@@ -1028,7 +1038,9 @@ export function AppModals(props: AppModalsProps) {
 
                             <div>
                               <strong className="text-zinc-900 uppercase block mb-0.5 text-[9.5px]">
-                                Cláusula 2ª – Do Objeto, Reserva de Domínio e Anexo I
+                                {hasAnexoPage
+                                  ? 'Cláusula 2ª – Do Objeto, Reserva de Domínio e Anexo I'
+                                  : 'Cláusula 2ª – Do Objeto e Reserva de Domínio'}
                               </strong>
                               <p className="text-justify">
                                 O presente contrato tem por objeto a venda com reserva de domínio (nos termos do art. 521 e
@@ -1037,8 +1049,15 @@ export function AppModals(props: AppModalsProps) {
                                   {(activeContractSale.productName || 'PRODUTO REGISTRADO').toUpperCase()}
                                   {resolvedContractColor ? ` • COR: ${resolvedContractColor.toUpperCase()}` : ''}
                                   {resolvedContractImei ? ` (IMEI: ${resolvedContractImei})` : ''}
-                                </strong>,
-                                entregue em perfeitas condições de uso, conferido e aceito pelo Comprador conforme documentação vinculada no <strong>Anexo I – Documentos de Identificação (Página 2/2)</strong>. A propriedade resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas pactuadas neste instrumento.
+                                </strong>
+                                {hasAnexoPage ? (
+                                  <>
+                                    , entregue em perfeitas condições de uso, conferido e aceito pelo Comprador conforme documentação vinculada no <strong>Anexo I – Documentos de Identificação (Página 2/2)</strong>.
+                                  </>
+                                ) : (
+                                  ', entregue em perfeitas condições de uso, conferido e aceito pelo Comprador.'
+                                )}{' '}
+                                A propriedade resolúvel do bem permanece com o VENDEDOR até a liquidação integral de todas as parcelas pactuadas neste instrumento.
                               </p>
                             </div>
 
@@ -1223,7 +1242,7 @@ export function AppModals(props: AppModalsProps) {
                           <div className="mt-3 p-2.5 rounded-xl bg-zinc-100 border border-zinc-300 text-[7.5px] text-zinc-900 font-mono space-y-0.5">
                             <div className="flex flex-wrap justify-between gap-2 font-bold break-all">
                               <span>HASH VERIFICAÇÃO (SHA-256): {docVerificationHash}</span>
-                              <span>PÁGINA 1/2 • ANEXO I</span>
+                              <span>{hasAnexoPage ? 'PÁGINA 1/2 • ANEXO I' : 'PÁGINA 1/1'}</span>
                             </div>
                             <div className="flex flex-wrap justify-between text-zinc-600 gap-2">
                               <span>
@@ -1244,7 +1263,7 @@ export function AppModals(props: AppModalsProps) {
                         )}
                         </div>
 
-                        {!isSaleReceipt && (
+                        {hasAnexoPage && (
                           <div className="border-t-2 border-dashed border-zinc-300 pt-5 mt-2 space-y-3.5">
                             <div className="border-b-2 border-zinc-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                               <div className="flex items-center gap-3">
@@ -1294,13 +1313,13 @@ export function AppModals(props: AppModalsProps) {
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              {CLIENT_ATTACHMENT_SLOTS.map((slot, idx) => {
-                                const imgData = linkedClientRecord?.[slot.key];
+                              {attachedContractSlots.map(({ slot, imgData }, idx) => {
+                                const isFullWidth = attachedContractSlots.length === 1 || idx === 2;
                                 return (
                                   <div
                                     key={slot.key}
                                     className={`border border-zinc-300 rounded-xl overflow-hidden bg-white ${
-                                      idx === 2 ? 'sm:col-span-2' : ''
+                                      isFullWidth ? 'sm:col-span-2' : ''
                                     }`}
                                   >
                                     <div className="bg-zinc-100 border-b border-zinc-300 px-3 py-1.5 flex items-center justify-between">
@@ -1308,26 +1327,15 @@ export function AppModals(props: AppModalsProps) {
                                         {idx + 1}. {slot.contractLabel}
                                       </span>
                                       <span className="text-[8.5px] font-bold uppercase text-zinc-600">
-                                        {imgData ? 'Anexado' : 'Pendente'}
+                                        Anexado
                                       </span>
                                     </div>
-                                    <div className={`p-3 flex items-center justify-center bg-white ${idx === 2 ? 'h-56' : 'h-48'}`}>
-                                      {imgData ? (
-                                        <img
-                                          src={imgData}
-                                          alt={slot.contractLabel}
-                                          className="max-h-full max-w-full object-contain rounded"
-                                        />
-                                      ) : (
-                                        <div className="w-full h-full border border-dashed border-zinc-300 rounded-lg flex flex-col items-center justify-center text-center p-4 bg-zinc-50">
-                                          <span className="text-[9.5px] font-bold uppercase text-zinc-700">
-                                            Pendente de anexo no cadastro do cliente
-                                          </span>
-                                          <span className="text-[8.5px] text-zinc-500 mt-1">
-                                            Anexe na ficha cadastral do cliente para vincular automaticamente ao PDF.
-                                          </span>
-                                        </div>
-                                      )}
+                                    <div className={`p-3 flex items-center justify-center bg-white ${isFullWidth ? 'h-56' : 'h-48'}`}>
+                                      <img
+                                        src={imgData}
+                                        alt={slot.contractLabel}
+                                        className="max-h-full max-w-full object-contain rounded"
+                                      />
                                     </div>
                                   </div>
                                 );

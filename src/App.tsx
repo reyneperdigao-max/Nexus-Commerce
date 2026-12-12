@@ -971,10 +971,22 @@ export default function App() {
     const isReceipt = baseSale.saleType === 'pix' || baseSale.saleType === 'credit_card';
 
     setIsContractGenerating(true);
-    showToast(isReceipt ? 'Gerando PDF do recibo...' : 'Gerando PDF do contrato (2 páginas)...');
+    const initialClientRecord = findClientForSale(baseSale, mergedClients);
+    const hasClientAttachments = !!(
+      initialClientRecord?.documentFront ||
+      initialClientRecord?.documentBack ||
+      initialClientRecord?.deliveryProof
+    );
+    showToast(
+      isReceipt
+        ? 'Gerando PDF do recibo...'
+        : hasClientAttachments
+          ? 'Gerando PDF do contrato (2 páginas)...'
+          : 'Gerando PDF do contrato...'
+    );
 
     const targetSale = await resolveSaleSignatureIfNeeded(baseSale);
-    const clientRecord = findClientForSale(targetSale, mergedClients);
+    const clientRecord = initialClientRecord || findClientForSale(targetSale, mergedClients);
 
     try {
       const res = await downloadContractAsPDF(targetSale, settings, installments, clientRecord);

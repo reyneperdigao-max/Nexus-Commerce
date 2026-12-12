@@ -323,26 +323,57 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   doc.setLineWidth(0.7);
   doc.line(left, y, right, y);
 
-  // 2. Quadro-Resumo Box
+  // 2. Quadro-Resumo Box (dinâmico sem cortes)
   y += 5;
   const boxTop = y;
   const fullAddress = (sale.clientAddress || 'Conforme cadastro no sistema').trim() || 'Conforme cadastro no sistema';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.6);
-  const addrMaxWidth = right - 3 - (left + 128);
-  const addrLines = doc.splitTextToSize(fullAddress, addrMaxWidth) as string[];
-  const addrLineHeight = 3.8;
-  const extraAddrHeight = Math.max(0, addrLines.length - 1) * addrLineHeight;
-
   const productRaw = (sale.productName || 'PRODUTO REGISTRADO').toUpperCase();
-  const prodMaxWidth = contractImei ? left + 102 - (left + 30) : right - 4 - (left + 30);
+  const buyerRaw = (sale.client || 'CLIENTE').toUpperCase();
+  const cpfRgText = contractRg
+    ? `${sale.clientCpf || 'N/A'} • RG: ${contractRg}`
+    : sale.clientCpf || 'Registrado em Sistema';
+
+  const rLeftValX = left + 31;
+  const rLeftColMaxW = left + 102 - rLeftValX;
+  const rRightLabelX = left + 105;
+  const rRightValX = left + 129;
+  const rRightColMaxW = right - 3 - rRightValX;
+  const rFullValMaxW = right - 4 - rLeftValX;
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  const prodLines = doc.splitTextToSize(productRaw, prodMaxWidth) as string[];
-  const extraProdHeight = Math.max(0, prodLines.length - 1) * 4;
+  doc.setFontSize(8.8);
+  const rBuyerLines = doc.splitTextToSize(buyerRaw, rLeftColMaxW) as string[];
+  doc.setFontSize(contractRg ? 8.1 : 8.8);
+  const rCpfRgLines = doc.splitTextToSize(cpfRgText, rRightColMaxW) as string[];
+  const rRow1H = Math.max(rBuyerLines.length, rCpfRgLines.length) * 3.8 + 3.2;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  const rPhoneLines = doc.splitTextToSize(sale.clientPhone || 'N/A', rLeftColMaxW) as string[];
+  const rAddrLines = doc.splitTextToSize(fullAddress, rRightColMaxW) as string[];
+  const rRow2H = Math.max(rPhoneLines.length, rAddrLines.length) * 3.7 + 3.2;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
+  const rProdLines = doc.splitTextToSize(productRaw, contractImei ? rLeftColMaxW : rFullValMaxW) as string[];
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(8.4);
+  const rImeiLines = contractImei ? (doc.splitTextToSize(contractImei, rRightColMaxW) as string[]) : [];
+  const rRow3H = Math.max(rProdLines.length, rImeiLines.length || 1) * 3.8 + 3.2;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
+  const rWarrantyLines = doc.splitTextToSize(warrantyLabel, rLeftColMaxW) as string[];
+  const rMethodText = isPix
+    ? 'Pix / À Vista (Confirmado)'
+    : hasCardDownPayment
+      ? `Entrada (${cardDownMethod}) + Cartão (${cardCount}x)`
+      : `Cartão ${cardCount}x de ${money(cardInstVal)}`;
+  const rMethodLines = doc.splitTextToSize(rMethodText, rRightColMaxW) as string[];
+  const rRow4H = Math.max(rWarrantyLines.length, rMethodLines.length) * 3.8 + 3.2;
 
   const extraCardDownHeight = hasCardDownPayment ? 7.8 : 0;
-  const boxHeight = 64 + extraAddrHeight + extraProdHeight + extraCardDownHeight;
+  const boxHeight = 16 + rRow1H + rRow2H + rRow3H + rRow4H + 8 + extraCardDownHeight;
 
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
@@ -364,135 +395,128 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   doc.line(left + 3, y + 9.5, right - 3, y + 9.5);
 
   y += 16;
-  doc.setFontSize(9.2);
 
   // Row 1: Comprador e CPF/RG
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
   doc.setTextColor(100, 116, 139);
   doc.text('Comprador(a):', left + 4, y);
   doc.setTextColor(15, 23, 42);
-  doc.text((sale.client || 'CLIENTE').toUpperCase().substring(0, 38), left + 30, y);
+  doc.text(rBuyerLines, rLeftValX, y);
 
   doc.setTextColor(100, 116, 139);
-  doc.text(contractRg ? 'CPF / RG:' : 'CPF / Doc:', left + 106, y);
+  doc.text(contractRg ? 'CPF / RG:' : 'CPF / Doc:', rRightLabelX, y);
   doc.setTextColor(15, 23, 42);
-  const cpfRgText = contractRg
-    ? `${sale.clientCpf || 'N/A'} • RG: ${contractRg}`.substring(0, 38)
-    : sale.clientCpf || 'Registrado em Sistema';
-  if (contractRg && cpfRgText.length > 26) {
-    doc.setFontSize(8.2);
-  }
-  doc.text(cpfRgText, left + 128, y);
-  doc.setFontSize(9.2);
+  doc.setFontSize(contractRg ? 8.1 : 8.8);
+  doc.text(rCpfRgLines, rRightValX, y);
 
   // Row 2: Telefone e Endereço completo
-  y += 7.8;
+  y += rRow1H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
   doc.setTextColor(100, 116, 139);
   doc.text('Telefone:', left + 4, y);
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(sale.clientPhone || 'N/A', left + 30, y);
+  doc.text(rPhoneLines, rLeftValX, y);
 
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
   doc.setTextColor(100, 116, 139);
-  doc.text('Endereço:', left + 106, y);
+  doc.text('Endereço:', rRightLabelX, y);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.6);
+  doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(addrLines, left + 128, y);
-  doc.setFontSize(9.2);
+  doc.text(rAddrLines, rRightValX, y);
 
   // Row 3: Produto e IMEI/Série
-  y += 7.8 + extraAddrHeight;
+  y += rRow2H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
   doc.setTextColor(100, 116, 139);
   doc.text('Produto / Bem:', left + 4, y);
   doc.setTextColor(15, 23, 42);
-  doc.text(prodLines, left + 30, y);
+  doc.text(rProdLines, rLeftValX, y);
 
   if (contractImei) {
     doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
     doc.setTextColor(100, 116, 139);
-    doc.text('IMEI / Série:', left + 106, y);
+    doc.text('IMEI / Série:', rRightLabelX, y);
     doc.setFont('courier', 'bold');
+    doc.setFontSize(8.4);
     doc.setTextColor(15, 23, 42);
-    doc.text(contractImei.substring(0, 32), left + 128, y);
+    doc.text(rImeiLines, rRightValX, y);
   }
 
   // Row 4: Garantia e Forma de Pagamento
-  y += 7.8 + extraProdHeight;
+  y += rRow3H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
   doc.setTextColor(100, 116, 139);
   doc.text('Garantia:', left + 4, y);
   doc.setTextColor(15, 23, 42);
-  doc.text(warrantyLabel.substring(0, 42), left + 30, y);
+  doc.text(rWarrantyLines, rLeftValX, y);
 
   doc.setTextColor(100, 116, 139);
-  doc.text('Forma Pagto:', left + 106, y);
+  doc.text('Forma Pagto:', rRightLabelX, y);
   doc.setTextColor(15, 23, 42);
-  doc.text(
-    isPix
-      ? 'Pix / À Vista (Confirmado)'
-      : hasCardDownPayment
-        ? `Entrada (${cardDownMethod}) + Cartão (${cardCount}x)`
-        : `Cartão ${cardCount}x de ${money(cardInstVal)}`,
-    left + 128,
-    y
-  );
+  doc.text(rMethodLines, rRightValX, y);
 
   // Row 5: Valores
-  y += 7.8;
+  y += rRow4H;
+  doc.setFontSize(9.0);
   if (isPix) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(100, 116, 139);
     doc.text('Valor Pago:', left + 4, y);
     doc.setFontSize(10.5);
     doc.setTextColor(21, 128, 61);
-    doc.text(money(sale.total), left + 30, y);
+    doc.text(money(sale.total), rLeftValX, y);
 
-    doc.setFontSize(9.2);
+    doc.setFontSize(9.0);
     doc.setTextColor(100, 116, 139);
-    doc.text('Situação:', left + 106, y);
+    doc.text('Situação:', rRightLabelX, y);
     doc.setTextColor(21, 128, 61);
-    doc.text('Quitado à Vista', left + 128, y);
+    doc.text('Quitado à Vista', rRightValX, y);
   } else if (hasCardDownPayment) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(100, 116, 139);
     doc.text('Valor Aparelho:', left + 4, y);
     doc.setTextColor(15, 23, 42);
-    doc.text(money(deviceBasePrice), left + 30, y);
+    doc.text(money(deviceBasePrice), rLeftValX, y);
 
     doc.setTextColor(100, 116, 139);
-    doc.text(`Entrada (${cardDownMethod}):`, left + 106, y);
+    doc.text(`Entrada (${cardDownMethod}):`, rRightLabelX, y);
     doc.setTextColor(21, 128, 61);
-    doc.text(money(cardDown), left + 134, y);
+    doc.text(money(cardDown), left + 135, y);
 
     y += 7.8;
     doc.setTextColor(100, 116, 139);
     doc.text('Parc. Cartão:', left + 4, y);
     doc.setTextColor(15, 23, 42);
-    doc.text(`${money(cardFinancedAmount)} (${cardCount}x de ${money(cardInstVal)})`, left + 30, y);
+    doc.text(`${money(cardFinancedAmount)} (${cardCount}x de ${money(cardInstVal)})`, rLeftValX, y);
 
     doc.setTextColor(100, 116, 139);
-    doc.text('Valor Total:', left + 106, y);
+    doc.text('Valor Total:', rRightLabelX, y);
     doc.setFontSize(10.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(money(sale.total), left + 128, y);
-    doc.setFontSize(9.2);
+    doc.text(money(sale.total), rRightValX, y);
+    doc.setFontSize(9.0);
   } else {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(100, 116, 139);
     doc.text('Valor Aparelho:', left + 4, y);
     doc.setTextColor(15, 23, 42);
-    doc.text(money(deviceBasePrice), left + 30, y);
+    doc.text(money(deviceBasePrice), rLeftValX, y);
 
     doc.setTextColor(100, 116, 139);
-    doc.text('Total Cobrado:', left + 106, y);
+    doc.text('Total Cobrado:', rRightLabelX, y);
     doc.setFontSize(10.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(money(sale.total), left + 128, y);
-    doc.setFontSize(9.2);
+    doc.text(money(sale.total), rRightValX, y);
+    doc.setFontSize(9.0);
   }
 
   // 3. Declaração de Quitação e Garantia (sem cláusulas contratuais)
@@ -523,9 +547,27 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
   doc.text(receiptLines, left + 5, y + 13.5);
 
   // 4. Assinaturas
-  const footerY = 284;
-  y = Math.max(y + 52, 185);
-  if (y > footerY - 26) y = footerY - 26;
+  const footerY = 277;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.8);
+  const rSellerSigLines = doc.splitTextToSize(sellerName, 74) as string[];
+  const rBuyerSigLines = doc.splitTextToSize(buyerRaw, 74) as string[];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.6);
+  const rBuyerRoleLines = doc.splitTextToSize(
+    contractRg ? `COMPRADOR(A) • RG: ${contractRg}` : 'COMPRADOR(A)',
+    74
+  ) as string[];
+  const rSigNamesH = Math.max(rSellerSigLines.length, rBuyerSigLines.length) * 4.0 + rBuyerRoleLines.length * 3.5;
+
+  y = Math.max(y + declBoxHeight + 14, 185);
+  if (y + 24 + rSigNamesH > footerY - 4) {
+    y = Math.max(y, footerY - 26 - rSigNamesH);
+  }
+  if (y + 24 + rSigNamesH > footerY - 4) {
+    doc.addPage();
+    y = 32;
+  }
 
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(8.5);
@@ -540,17 +582,18 @@ export function createSaleReceiptPDFDoc(sale: Sale, settings: Settings): jsPDF {
 
   y += 4.5;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(8.8);
   doc.setTextColor(15, 23, 42);
-  doc.text(sellerName.substring(0, 36), left + 44, y, { align: 'center' });
-  doc.text((sale.client || 'CLIENTE').toUpperCase().substring(0, 36), left + 138, y, { align: 'center' });
+  doc.text(rSellerSigLines, left + 44, y, { align: 'center' });
+  doc.text(rBuyerSigLines, left + 138, y, { align: 'center' });
 
-  y += 3.8;
+  const rRoleOffset = Math.max(rSellerSigLines.length, rBuyerSigLines.length) * 4.0;
+  y += rRoleOffset;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.6);
   doc.setTextColor(100, 116, 139);
   doc.text('VENDEDOR(A) / EMISSOR', left + 44, y, { align: 'center' });
-  doc.text(contractRg ? `COMPRADOR(A) • RG: ${contractRg}`.substring(0, 38) : 'COMPRADOR(A)', left + 138, y, { align: 'center' });
+  doc.text(rBuyerRoleLines, left + 138, y, { align: 'center' });
 
   // 5. Rodapé
   doc.setDrawColor(203, 213, 225);
@@ -668,27 +711,75 @@ export function createContractPDFDoc(
     `Nº: CT-${cleanId}`
   );
 
-  // 2. Quadro-Resumo Box (100% monocromático sóbrio)
+  // 2. Quadro-Resumo Box (100% monocromático sóbrio, sem cortes nem sobreposições)
   y += 4;
   const boxTop = y;
   const fullAddress =
     (sale.clientAddress || 'Conforme cadastro no sistema').trim() ||
     'Conforme cadastro no sistema';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.4);
-  const addrMaxWidth = right - 3 - (left + 128);
-  const addrLines = doc.splitTextToSize(fullAddress, addrMaxWidth) as string[];
-  const extraAddrHeight = Math.max(0, addrLines.length - 1) * 3.5;
-
   const prodRaw = (sale.productName || 'PRODUTO REGISTRADO').toUpperCase();
   const prodDisplay = productColor ? `${prodRaw} • ${productColor.toUpperCase()}` : prodRaw;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.8);
-  const prodMaxWidth = contractImei ? left + 102 - (left + 30) : right - 4 - (left + 30);
-  const prodLines = doc.splitTextToSize(prodDisplay, prodMaxWidth) as string[];
-  const extraProdHeight = Math.max(0, prodLines.length - 1) * 3.6;
+  const parcelLabel = installmentsCount === 1 ? 'parcela' : 'parcelas';
+  const plan = isInterest
+    ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)} (${interestRate}% a.m.)`
+    : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`;
 
-  const boxHeight = 58 + extraAddrHeight + extraProdHeight;
+  const attachedSlots = CLIENT_ATTACHMENT_SLOTS.map((slot) => ({
+    slot,
+    imgData: client?.[slot.key],
+  })).filter(
+    (entry): entry is { slot: (typeof CLIENT_ATTACHMENT_SLOTS)[number]; imgData: string } =>
+      typeof entry.imgData === 'string' && entry.imgData.trim().length > 0
+  );
+  const hasAnexoPage = attachedSlots.length > 0;
+
+  const leftValX = left + 31;
+  const leftParcelValX = left + 35;
+  const rightLabelX = left + 105;
+  const rightValX = left + 127;
+  const rightEntryValX = left + 129;
+  const leftColMaxW = left + 102 - leftValX; // 71mm
+  const rightColMaxW = right - 3 - rightValX; // 52mm
+  const fullRowValMaxW = right - 4 - leftValX; // 147mm
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  const buyerLines = doc.splitTextToSize(buyerUpper, leftColMaxW) as string[];
+  const cpfRgText = contractRg
+    ? `${sale.clientCpf || 'N/A'} • RG: ${contractRg}`
+    : sale.clientCpf || 'Registrado em Sistema';
+  doc.setFontSize(contractRg ? 8.1 : 8.5);
+  const cpfRgLines = doc.splitTextToSize(cpfRgText, rightColMaxW) as string[];
+  const row1H = Math.max(buyerLines.length, cpfRgLines.length) * 3.7 + 2.8;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.3);
+  const phoneLines = doc.splitTextToSize(sale.clientPhone || 'N/A', leftColMaxW) as string[];
+  const addrLines = doc.splitTextToSize(fullAddress, rightColMaxW) as string[];
+  const row2H = Math.max(phoneLines.length, addrLines.length) * 3.6 + 2.8;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  const prodLines = doc.splitTextToSize(prodDisplay, contractImei ? leftColMaxW : fullRowValMaxW) as string[];
+  doc.setFont('courier', 'bold');
+  doc.setFontSize(8.3);
+  const imeiLines = contractImei ? (doc.splitTextToSize(contractImei, rightColMaxW) as string[]) : [];
+  const row3H = Math.max(prodLines.length, imeiLines.length || 1) * 3.7 + 2.8;
+
+  const row4H = 6.5;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  const dueLines = doc.splitTextToSize(`Todo dia ${dueDay} de cada mês`, rightColMaxW) as string[];
+  const row5H = Math.max(1, dueLines.length) * 3.7 + 2.8;
+
+  const planLines = doc.splitTextToSize(plan, hasAnexoPage ? leftColMaxW : fullRowValMaxW) as string[];
+  const anexoNote = hasAnexoPage ? 'Documentos ao final' : '';
+  const anexoLines = anexoNote ? (doc.splitTextToSize(anexoNote, rightColMaxW) as string[]) : [];
+  const row6H = Math.max(planLines.length, anexoLines.length || 1) * 3.7 + 2.2;
+
+  const boxHeight = 14.5 + row1H + row2H + row3H + row4H + row5H + row6H + 1.5;
+
   doc.setFillColor(244, 244, 245); // Zinc 100
   doc.setDrawColor(212, 212, 216); // Zinc 300
   doc.setLineWidth(0.35);
@@ -710,108 +801,107 @@ export function createContractPDFDoc(
   doc.setLineWidth(0.25);
   doc.line(left + 3, y + 8.8, right - 3, y + 8.8);
 
-  // Quadro-resumo campos (6 linhas compactas e completas)
   y += 14.5;
-  doc.setFontSize(8.8);
 
   // Row 1: Comprador e CPF/RG
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
   doc.text('Comprador(a):', left + 4, y);
   doc.setTextColor(24, 24, 27);
-  doc.text(buyerUpper.substring(0, 38), left + 30, y);
+  doc.text(buyerLines, leftValX, y);
 
   doc.setTextColor(82, 82, 91);
-  doc.text(contractRg ? 'CPF / RG:' : 'CPF / Doc:', left + 106, y);
+  doc.text(contractRg ? 'CPF / RG:' : 'CPF / Doc:', rightLabelX, y);
   doc.setTextColor(24, 24, 27);
-  const cpfRgText = contractRg
-    ? `${sale.clientCpf || 'N/A'} • RG: ${contractRg}`.substring(0, 38)
-    : sale.clientCpf || 'Registrado em Sistema';
-  if (contractRg && cpfRgText.length > 26) {
-    doc.setFontSize(8.0);
-  }
-  doc.text(cpfRgText, left + 128, y);
-  doc.setFontSize(8.8);
+  doc.setFontSize(contractRg ? 8.1 : 8.5);
+  doc.text(cpfRgLines, rightValX, y);
 
   // Row 2: Telefone e Endereço
-  y += 6.8;
+  y += row1H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
   doc.text('Telefone:', left + 4, y);
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.3);
   doc.setTextColor(24, 24, 27);
-  doc.text(sale.clientPhone || 'N/A', left + 30, y);
+  doc.text(phoneLines, leftValX, y);
 
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
-  doc.text('Endereço:', left + 106, y);
+  doc.text('Endereço:', rightLabelX, y);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.3);
   doc.setTextColor(24, 24, 27);
-  doc.text(addrLines, left + 128, y);
-  doc.setFontSize(8.8);
+  doc.text(addrLines, rightValX, y);
 
   // Row 3: Produto/Cor e IMEI
-  y += 6.8 + extraAddrHeight;
+  y += row2H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
   doc.text('Produto / Cor:', left + 4, y);
   doc.setTextColor(24, 24, 27);
-  doc.text(prodLines, left + 30, y);
+  doc.text(prodLines, leftValX, y);
 
   if (contractImei) {
     doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
     doc.setTextColor(82, 82, 91);
-    doc.text('IMEI:', left + 106, y);
+    doc.text('IMEI:', rightLabelX, y);
     doc.setFont('courier', 'bold');
+    doc.setFontSize(8.3);
     doc.setTextColor(24, 24, 27);
-    doc.text(contractImei.substring(0, 32), left + 128, y);
+    doc.text(imeiLines, rightValX, y);
   }
 
   // Row 4: Valor Total e Entrada Paga
-  y += 6.8 + extraProdHeight;
+  y += row3H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
   doc.text('Valor Total:', left + 4, y);
   doc.setTextColor(24, 24, 27);
-  doc.text(money(totalValue), left + 30, y);
+  doc.text(money(totalValue), leftValX, y);
 
   doc.setTextColor(82, 82, 91);
-  doc.text('Entrada Paga:', left + 106, y);
+  doc.text('Entrada Paga:', rightLabelX, y);
   doc.setTextColor(24, 24, 27);
-  doc.text(downPayment > 0 ? money(downPayment) : 'Sem entrada', left + 128, y);
+  doc.text(downPayment > 0 ? money(downPayment) : 'Sem entrada', rightEntryValX, y);
 
   // Row 5: Total em Parcelas e Vencimento
-  y += 6.8;
+  y += row4H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
   doc.text('Total em Parcelas:', left + 4, y);
   doc.setTextColor(24, 24, 27);
-  doc.text(money(installmentsTotal), left + 35, y);
+  doc.text(money(installmentsTotal), leftParcelValX, y);
 
   doc.setTextColor(82, 82, 91);
-  doc.text('Vencimento:', left + 106, y);
+  doc.text('Vencimento:', rightLabelX, y);
   doc.setTextColor(24, 24, 27);
-  doc.text(`Todo dia ${dueDay} de cada mês`, left + 128, y);
+  doc.text(dueLines, rightValX, y);
 
   // Row 6: Plano de Pagamento
-  y += 6.8;
+  y += row5H;
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
   doc.setTextColor(82, 82, 91);
   doc.text('Plano Pagto:', left + 4, y);
   doc.setTextColor(24, 24, 27);
-  const parcelLabel = installmentsCount === 1 ? 'parcela' : 'parcelas';
-  const plan = isInterest
-    ? `${installmentsCount} ${parcelLabel} de juros de ${money(installmentVal)} (${interestRate}% a.m.)`
-    : `${installmentsCount} ${parcelLabel} de ${money(installmentVal)}`;
-  doc.text(plan.substring(0, 44), left + 30, y);
+  doc.text(planLines, leftValX, y);
 
-  doc.setTextColor(82, 82, 91);
-  doc.text('Anexo I:', left + 106, y);
-  doc.setTextColor(24, 24, 27);
-  doc.text('Documentos na Página 2/2', left + 128, y);
+  if (hasAnexoPage) {
+    doc.setTextColor(82, 82, 91);
+    doc.text('Anexo I:', rightLabelX, y);
+    doc.setTextColor(24, 24, 27);
+    doc.text(anexoLines, rightValX, y);
+  }
 
-  // 3. Cláusulas Contratuais
+  // 3. Cláusulas Contratuais (com ajuste adaptativo e quebra de página automática caso necessário)
   y = boxTop + boxHeight + 5.2;
 
   const productWithDetails = [
@@ -828,8 +918,12 @@ export function createContractPDFDoc(
       body: `Pelo presente instrumento, de um lado denominada(o) VENDEDOR(A): ${sellerName}; e de outro lado denominada(o) COMPRADOR(A): ${buyerUpper}, portador(a) do CPF/Doc nº ${sale.clientCpf || 'N/A'}${contractRg ? `, RG nº ${contractRg}` : ''}, telefone ${sale.clientPhone || 'N/A'}${sale.clientAddress ? `, domiciliado(a) em ${sale.clientAddress}` : ''}, firmam o presente compromisso de compra e venda mercantil.`,
     },
     {
-      title: 'CLÁUSULA 2ª – DO OBJETO, RESERVA DE DOMÍNIO E ANEXO I',
-      body: `O presente contrato tem por objeto a venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem: ${productWithDetails}, entregue em perfeitas condições de uso, conferido e aceito pelo Comprador, conforme documentação vinculada no Anexo I – Documentos de Identificação (Página 2/2), parte integrante deste instrumento. A propriedade resolúvel permanece com o VENDEDOR até a liquidação integral das parcelas.`,
+      title: hasAnexoPage
+        ? 'CLÁUSULA 2ª – DO OBJETO, RESERVA DE DOMÍNIO E ANEXO I'
+        : 'CLÁUSULA 2ª – DO OBJETO E RESERVA DE DOMÍNIO',
+      body: hasAnexoPage
+        ? `O presente contrato tem por objeto a venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem: ${productWithDetails}, entregue em perfeitas condições de uso, conferido e aceito pelo Comprador, conforme documentação vinculada no Anexo I – Documentos de Identificação, parte integrante deste instrumento. A propriedade resolúvel permanece com o VENDEDOR até a liquidação integral das parcelas.`
+        : `O presente contrato tem por objeto a venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem: ${productWithDetails}, entregue em perfeitas condições de uso, conferido e aceito pelo Comprador. A propriedade resolúvel permanece com o VENDEDOR até a liquidação integral das parcelas.`,
     },
     {
       title: 'CLÁUSULA 3ª – DO PREÇO, CONDIÇÕES E AMORTIZAÇÃO',
@@ -841,7 +935,9 @@ export function createContractPDFDoc(
     },
     {
       title: 'CLÁUSULA 5ª – DA EFICÁCIA, NOTIFICAÇÕES E CONFISSÃO DE DÍVIDA',
-      body: 'As partes reconhecem a plena validade jurídica deste instrumento eletrônico, de seu Anexo I documental e de seus comprovantes, constituindo confissão líquida, certa e exigível de dívida nos termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Avisos, notificações e cobranças enviadas via WhatsApp ao número cadastrado pelo Comprador possuem plena validade jurídica.',
+      body: hasAnexoPage
+        ? 'As partes reconhecem a plena validade jurídica deste instrumento eletrônico, de seu Anexo I documental e de seus comprovantes, constituindo confissão líquida, certa e exigível de dívida nos termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Avisos, notificações e cobranças enviadas via WhatsApp ao número cadastrado pelo Comprador possuem plena validade jurídica.'
+        : 'As partes reconhecem a plena validade jurídica deste instrumento eletrônico e de seus respectivos comprovantes, constituindo confissão líquida, certa e exigível de dívida nos termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Avisos, notificações e cobranças enviadas via WhatsApp ao número cadastrado pelo Comprador possuem plena validade jurídica.',
     },
     {
       title: 'CLÁUSULA 6ª – DO FORO DE ELEIÇÃO',
@@ -849,34 +945,95 @@ export function createContractPDFDoc(
     },
   ];
 
-  for (const c of clauses) {
+  // Pré-cálculo do bloco de assinaturas (sem cortes de nomes/RG)
+  const footerY = 277;
+  const sigColMaxW = 74;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  const sellerSigLines = doc.splitTextToSize(sellerName, sigColMaxW) as string[];
+  const buyerSigLines = doc.splitTextToSize(buyerUpper, sigColMaxW) as string[];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.4);
+  const buyerRoleText = contractRg ? `COMPRADOR(A) • RG: ${contractRg}` : 'COMPRADOR(A)';
+  const buyerRoleLines = doc.splitTextToSize(buyerRoleText, sigColMaxW) as string[];
+  const sigNamesHeight =
+    Math.max(sellerSigLines.length, buyerSigLines.length) * 3.8 +
+    buyerRoleLines.length * 3.3 +
+    (isSigned ? 3.8 : 0);
+  const sigBlockHeight = 16.5 + 4.2 + sigNamesHeight + 3;
+
+  // Escolhe a densidade ideal para caber na 1ª página se possível, mantendo legibilidade
+  const measureClauses = (titleSize: number, bodySize: number, lineH: number, gap: number) => {
+    let totalH = 0;
+    const prepared = clauses.map((c) => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(bodySize);
+      const lines = doc.splitTextToSize(c.body, width) as string[];
+      const h = 3.5 + lines.length * lineH + gap;
+      totalH += h;
+      return { title: c.title, lines, h };
+    });
+    return { totalH, prepared, titleSize, bodySize, lineH, gap };
+  };
+
+  let layoutSpec = measureClauses(8.1, 7.55, 3.25, 2.2);
+  if (y + layoutSpec.totalH > footerY - 3 - sigBlockHeight) {
+    const mediumSpec = measureClauses(7.9, 7.25, 3.05, 1.7);
+    if (y + mediumSpec.totalH <= footerY - 3 - sigBlockHeight) {
+      layoutSpec = mediumSpec;
+    } else {
+      const compactSpec = measureClauses(7.6, 6.95, 2.9, 1.4);
+      layoutSpec = compactSpec;
+    }
+  }
+
+  const contractPages: number[] = [1];
+
+  for (const c of layoutSpec.prepared) {
+    if (y + c.h > footerY - 6) {
+      doc.addPage();
+      contractPages.push(doc.getNumberOfPages());
+      y = drawLogoHeader(
+        'CONTRATO DE COMPRA E VENDA (CONTINUAÇÃO)',
+        'Instrumento Particular de Compromisso de Venda e Confissão de Dívida',
+        `Nº: CT-${cleanId}`
+      );
+      y += 5;
+    }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.2);
+    doc.setFontSize(layoutSpec.titleSize);
     doc.setTextColor(24, 24, 27);
     doc.text(c.title, left, y);
     y += 3.5;
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.6);
+    doc.setFontSize(layoutSpec.bodySize);
     doc.setTextColor(63, 63, 70);
-    const lines = doc.splitTextToSize(c.body, width);
-    doc.text(lines, left, y);
-    y += lines.length * 3.3 + 2.3;
+    doc.text(c.lines, left, y);
+    y += c.lines.length * layoutSpec.lineH + layoutSpec.gap;
   }
 
-  // 4. Declaração de Aceite & Assinaturas na Página 1
-  const footerY = 281;
-  const minSignatureSpace = 32;
-
-  if (y + minSignatureSpace < footerY - 3) {
-    y = footerY - minSignatureSpace - 3;
+  // 4. Declaração de Aceite & Assinaturas (nunca colide com rodapé)
+  if (y + sigBlockHeight > footerY - 3) {
+    doc.addPage();
+    contractPages.push(doc.getNumberOfPages());
+    y = drawLogoHeader(
+      'CONTRATO DE COMPRA E VENDA (ASSINATURAS)',
+      'Instrumento Particular de Compromisso de Venda e Confissão de Dívida',
+      `Nº: CT-${cleanId}`
+    );
+    y += 12;
+  } else if (y + sigBlockHeight < footerY - 4) {
+    y = footerY - sigBlockHeight - 2;
   }
 
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(8.2);
   doc.setTextColor(82, 82, 91);
   doc.text(
-    'E por estarem justos, acordados e de pleno acordo, firmam o presente compromisso (ver Anexo I na Página 2/2).',
+    hasAnexoPage
+      ? 'E por estarem justos, acordados e de pleno acordo, firmam o presente compromisso (ver Anexo I ao final).'
+      : 'E por estarem justos, acordados e de pleno acordo, firmam o presente compromisso.',
     105,
     y,
     { align: 'center' }
@@ -901,231 +1058,284 @@ export function createContractPDFDoc(
   // Linha Comprador (Lado Inferior Direito)
   doc.line(left + 100, y, left + 176, y);
 
-  y += 4.3;
+  y += 4.2;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.8);
+  doc.setFontSize(8.5);
   doc.setTextColor(24, 24, 27);
-  doc.text(sellerName.substring(0, 36), left + 44, y, { align: 'center' });
-  doc.text(buyerUpper.substring(0, 36), left + 138, y, { align: 'center' });
+  doc.text(sellerSigLines, left + 44, y, { align: 'center' });
+  doc.text(buyerSigLines, left + 138, y, { align: 'center' });
 
-  y += 3.6;
+  y += Math.max(sellerSigLines.length, buyerSigLines.length) * 3.8;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.6);
+  doc.setFontSize(7.4);
   doc.setTextColor(82, 82, 91);
   doc.text('VENDEDOR(A)', left + 44, y, { align: 'center' });
-  doc.text(
-    contractRg ? `COMPRADOR(A) • RG: ${contractRg}`.substring(0, 38) : 'COMPRADOR(A)',
-    left + 138,
-    y,
-    { align: 'center' }
-  );
+  doc.text(buyerRoleLines, left + 138, y, { align: 'center' });
 
   if (isSigned) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.6);
     doc.setTextColor(24, 24, 27);
-    doc.text('[ ASSINADO DIGITALMENTE ]', left + 138, y + 3.1, { align: 'center' });
+    doc.text('[ ASSINADO DIGITALMENTE ]', left + 138, y + buyerRoleLines.length * 3.3, { align: 'center' });
   }
 
-  // 5. Rodapé Página 1
-  doc.setDrawColor(212, 212, 216);
-  doc.setLineWidth(0.35);
-  doc.line(left, footerY - 2, right, footerY - 2);
-
-  doc.setFont('courier', 'bold');
-  doc.setFontSize(6.0);
-  doc.setTextColor(39, 39, 42);
-  doc.text(`HASH VERIFICAÇÃO (SHA-256): ${resolvedHash}`, left, footerY + 1.8);
-  doc.text('PÁGINA 1/2 • ANEXO I', right, footerY + 1.8, { align: 'right' });
-
-  doc.setFont('courier', 'normal');
-  doc.setFontSize(5.8);
-  doc.setTextColor(82, 82, 91);
-  doc.text(
-    `IP/ORIGEM: ${resolvedIp} • DATA/HORA: ${resolvedTimestamp} • MP 2.200-2/2001 E ART. 784, III CPC`,
-    left,
-    footerY + 5.2
-  );
-
-  // ==================== PÁGINA 2: ANEXO I ====================
-  doc.addPage();
-  let p2y = drawLogoHeader(
-    'ANEXO I – DOCUMENTOS DE IDENTIFICAÇÃO',
-    'Peça Integrante do Contrato de Compra e Venda',
-    `CONTRATO Nº: CT-${cleanId}`
-  );
-
-  p2y += 4;
-  // Bloco de vinculação no topo do Anexo I
-  doc.setFillColor(244, 244, 245);
-  doc.setDrawColor(212, 212, 216);
-  doc.setLineWidth(0.35);
-  doc.roundedRect(left, p2y, width, 16, 2.5, 2.5, 'FD');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
-  doc.setTextColor(82, 82, 91);
-  doc.text('COMPRADOR(A):', left + 4, p2y + 5.6);
-  doc.setTextColor(24, 24, 27);
-  doc.text(buyerUpper.substring(0, 42), left + 31, p2y + 5.6);
-
-  doc.setTextColor(82, 82, 91);
-  doc.text('CPF:', left + 124, p2y + 5.6);
-  doc.setTextColor(24, 24, 27);
-  doc.text(sale.clientCpf || 'N/A', left + 134, p2y + 5.6);
-
-  doc.setTextColor(82, 82, 91);
-  doc.text('APARELHO:', left + 4, p2y + 11.6);
-  doc.setTextColor(24, 24, 27);
-  doc.text(prodDisplay.substring(0, 52), left + 25, p2y + 11.6);
-
-  doc.setTextColor(82, 82, 91);
-  doc.text('IMEI:', left + 124, p2y + 11.6);
-  doc.setFont('courier', 'bold');
-  doc.setTextColor(24, 24, 27);
-  doc.text(contractImei || 'N/A', left + 134, p2y + 11.6);
-
-  p2y += 20;
-
-  // Render helper para cada slot documental preservando proporção original
-  const drawAttachmentFrame = (
-    x: number,
-    fy: number,
-    fw: number,
-    fh: number,
-    indexLabel: string,
-    slotTitle: string,
-    imgData?: string
-  ) => {
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(161, 161, 170);
-    doc.setLineWidth(0.35);
-    doc.roundedRect(x, fy, fw, fh, 2.5, 2.5, 'FD');
-
-    // Top bar of card
-    doc.setFillColor(244, 244, 245);
-    doc.roundedRect(x, fy, fw, 9.5, 2.5, 2.5, 'F');
-    doc.rect(x, fy + 6, fw, 3.5, 'F');
-    doc.setDrawColor(212, 212, 216);
-    doc.line(x, fy + 9.5, x + fw, fy + 9.5);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.2);
-    doc.setTextColor(24, 24, 27);
-    doc.text(`${indexLabel}. ${slotTitle.toUpperCase()}`, x + 3.5, fy + 6.2);
-
-    doc.setFontSize(7.2);
-    doc.setTextColor(imgData ? 24 : 113, imgData ? 24 : 113, imgData ? 27 : 122);
-    doc.text(imgData ? 'ANEXADO' : 'PENDENTE', x + fw - 3.5, fy + 6.2, { align: 'right' });
-
-    const pad = 3.5;
-    const areaX = x + pad;
-    const areaY = fy + 9.5 + pad;
-    const areaW = fw - pad * 2;
-    const areaH = fh - 9.5 - pad * 2;
-
-    if (imgData && typeof imgData === 'string' && imgData.startsWith('data:image/')) {
-      try {
-        const props = doc.getImageProperties(imgData);
-        const imgW = Math.max(1, Number(props.width) || 1);
-        const imgH = Math.max(1, Number(props.height) || 1);
-        const ratio = Math.min(areaW / imgW, areaH / imgH);
-        const drawW = imgW * ratio;
-        const drawH = imgH * ratio;
-        const drawX = areaX + (areaW - drawW) / 2;
-        const drawY = areaY + (areaH - drawH) / 2;
-        doc.addImage(imgData, detectImageFormat(imgData), drawX, drawY, drawW, drawH);
-        return;
-      } catch (e) {
-        console.warn(`Erro ao renderizar imagem do ${slotTitle} no Anexo I:`, e);
-      }
-    }
-
-    // Fallback limpo quando documento ainda não está anexado
-    doc.setDrawColor(212, 212, 216);
-    doc.setLineDashPattern([1.8, 1.5], 0);
-    doc.roundedRect(areaX + 2, areaY + 2, areaW - 4, areaH - 4, 2, 2, 'S');
-    doc.setLineDashPattern([], 0);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(82, 82, 91);
-    doc.text('PENDENTE DE ANEXO NO CADASTRO DO CLIENTE', x + fw / 2, areaY + areaH / 2 - 2, {
-      align: 'center',
-    });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.2);
-    doc.setTextColor(113, 113, 122);
-    doc.text(
-      'Anexe na ficha cadastral do cliente para vincular automaticamente.',
-      x + fw / 2,
-      areaY + areaH / 2 + 3.5,
-      { align: 'center' }
+  // ==================== PÁGINA ANEXO I (QUANDO HOUVER FOTOS) ====================
+  let anexoPageNum: number | null = null;
+  if (hasAnexoPage) {
+    doc.addPage();
+    anexoPageNum = doc.getNumberOfPages();
+    let p2y = drawLogoHeader(
+      'ANEXO I – DOCUMENTOS DE IDENTIFICAÇÃO',
+      'Peça Integrante do Contrato de Compra e Venda',
+      `CONTRATO Nº: CT-${cleanId}`
     );
-  };
 
-  const slotFront = CLIENT_ATTACHMENT_SLOTS[0];
-  const slotBack = CLIENT_ATTACHMENT_SLOTS[1];
-  const slotDelivery = CLIENT_ATTACHMENT_SLOTS[2];
+    p2y += 4;
+    // Bloco de vinculação no topo do Anexo I (com quebra de linha dinâmica sem cortes)
+    const p2LeftValX = left + 31;
+    const p2LeftProdX = left + 25;
+    const p2RightLabelX = left + 118;
+    const p2RightValX = left + 129;
+    const p2LeftBuyerMaxW = left + 115 - p2LeftValX;
+    const p2LeftProdMaxW = left + 115 - p2LeftProdX;
+    const p2RightMaxW = right - 3 - p2RightValX;
 
-  const colGap = 6;
-  const halfW = (width - colGap) / 2;
-  const topBoxH = 98;
-  drawAttachmentFrame(
-    left,
-    p2y,
-    halfW,
-    topBoxH,
-    '1',
-    slotFront.contractLabel,
-    client?.documentFront
-  );
-  drawAttachmentFrame(
-    left + halfW + colGap,
-    p2y,
-    halfW,
-    topBoxH,
-    '2',
-    slotBack.contractLabel,
-    client?.documentBack
-  );
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.0);
+    const p2BuyerLines = doc.splitTextToSize(buyerUpper, p2LeftBuyerMaxW) as string[];
+    const p2CpfLines = doc.splitTextToSize(sale.clientCpf || 'N/A', p2RightMaxW) as string[];
+    const p2Row1H = Math.max(p2BuyerLines.length, p2CpfLines.length) * 3.6 + 2.4;
 
-  p2y += topBoxH + 6;
-  const bottomBoxH = Math.max(92, footerY - 8 - p2y);
-  drawAttachmentFrame(
-    left,
-    p2y,
-    width,
-    bottomBoxH,
-    '3',
-    slotDelivery.contractLabel,
-    client?.deliveryProof
-  );
+    const p2ProdLines = doc.splitTextToSize(prodDisplay, p2LeftProdMaxW) as string[];
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(8.0);
+    const p2ImeiLines = doc.splitTextToSize(contractImei || 'N/A', p2RightMaxW) as string[];
+    const p2Row2H = Math.max(p2ProdLines.length, p2ImeiLines.length) * 3.6 + 2.4;
 
-  // Rodapé Página 2 (repetindo CT-..., CPF, IMEI e Hash/Emissão + Página 2/2)
-  doc.setDrawColor(212, 212, 216);
-  doc.setLineWidth(0.35);
-  doc.line(left, footerY - 2, right, footerY - 2);
+    const p2BoxH = 5.6 + p2Row1H + p2Row2H + 1.5;
 
-  doc.setFont('courier', 'bold');
-  doc.setFontSize(6.2);
-  doc.setTextColor(24, 24, 27);
-  doc.text(
-    `CONTRATO: CT-${cleanId} • CPF: ${sale.clientCpf || 'N/A'} • IMEI: ${contractImei || 'N/A'}`,
-    left,
-    footerY + 1.8
-  );
-  doc.text('PÁGINA 2/2', right, footerY + 1.8, { align: 'right' });
+    doc.setFillColor(244, 244, 245);
+    doc.setDrawColor(212, 212, 216);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(left, p2y, width, p2BoxH, 2.5, 2.5, 'FD');
 
-  doc.setFont('courier', 'normal');
-  doc.setFontSize(5.8);
-  doc.setTextColor(82, 82, 91);
-  doc.text(
-    `HASH VERIFICAÇÃO: ${resolvedHash.substring(0, 32)}... • EMISSÃO: ${resolvedTimestamp}`,
-    left,
-    footerY + 5.2
-  );
-  doc.text(`ANEXO I • ${companyName}`, right, footerY + 5.2, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.0);
+    doc.setTextColor(82, 82, 91);
+    doc.text('COMPRADOR(A):', left + 4, p2y + 5.6);
+    doc.setTextColor(24, 24, 27);
+    doc.text(p2BuyerLines, p2LeftValX, p2y + 5.6);
+
+    doc.setTextColor(82, 82, 91);
+    doc.text('CPF:', p2RightLabelX, p2y + 5.6);
+    doc.setTextColor(24, 24, 27);
+    doc.text(p2CpfLines, p2RightValX, p2y + 5.6);
+
+    const p2Row2Y = p2y + 5.6 + p2Row1H;
+    doc.setTextColor(82, 82, 91);
+    doc.text('APARELHO:', left + 4, p2Row2Y);
+    doc.setTextColor(24, 24, 27);
+    doc.text(p2ProdLines, p2LeftProdX, p2Row2Y);
+
+    doc.setTextColor(82, 82, 91);
+    doc.text('IMEI:', p2RightLabelX, p2Row2Y);
+    doc.setFont('courier', 'bold');
+    doc.setTextColor(24, 24, 27);
+    doc.text(p2ImeiLines, p2RightValX, p2Row2Y);
+
+    p2y += p2BoxH + 4;
+
+    // Render helper para cada slot documental preservando proporção original
+    const drawAttachmentFrame = (
+      x: number,
+      fy: number,
+      fw: number,
+      fh: number,
+      indexLabel: string,
+      slotTitle: string,
+      imgData?: string
+    ) => {
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(161, 161, 170);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(x, fy, fw, fh, 2.5, 2.5, 'FD');
+
+      // Top bar of card
+      doc.setFillColor(244, 244, 245);
+      doc.roundedRect(x, fy, fw, 9.5, 2.5, 2.5, 'F');
+      doc.rect(x, fy + 6, fw, 3.5, 'F');
+      doc.setDrawColor(212, 212, 216);
+      doc.line(x, fy + 9.5, x + fw, fy + 9.5);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.0);
+      doc.setTextColor(24, 24, 27);
+      doc.text(`${indexLabel}. ${slotTitle.toUpperCase()}`, x + 3.5, fy + 6.2);
+
+      doc.setFontSize(7.0);
+      doc.setTextColor(imgData ? 24 : 113, imgData ? 24 : 113, imgData ? 27 : 122);
+      doc.text(imgData ? 'ANEXADO' : 'PENDENTE', x + fw - 3.5, fy + 6.2, { align: 'right' });
+
+      const pad = 3.5;
+      const areaX = x + pad;
+      const areaY = fy + 9.5 + pad;
+      const areaW = fw - pad * 2;
+      const areaH = fh - 9.5 - pad * 2;
+
+      if (imgData && typeof imgData === 'string' && imgData.startsWith('data:image/')) {
+        try {
+          const props = doc.getImageProperties(imgData);
+          const imgW = Math.max(1, Number(props.width) || 1);
+          const imgH = Math.max(1, Number(props.height) || 1);
+          const ratio = Math.min(areaW / imgW, areaH / imgH);
+          const drawW = imgW * ratio;
+          const drawH = imgH * ratio;
+          const drawX = areaX + (areaW - drawW) / 2;
+          const drawY = areaY + (areaH - drawH) / 2;
+          doc.addImage(imgData, detectImageFormat(imgData), drawX, drawY, drawW, drawH);
+          return;
+        } catch (e) {
+          console.warn(`Erro ao renderizar imagem do ${slotTitle} no Anexo I:`, e);
+        }
+      }
+
+      // Fallback limpo caso imagem falhe ao decodificar
+      doc.setDrawColor(212, 212, 216);
+      doc.setLineDashPattern([1.8, 1.5], 0);
+      doc.roundedRect(areaX + 2, areaY + 2, areaW - 4, areaH - 4, 2, 2, 'S');
+      doc.setLineDashPattern([], 0);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(82, 82, 91);
+      doc.text('DOCUMENTO ANEXADO INDISPONÍVEL PARA EXIBIÇÃO', x + fw / 2, areaY + areaH / 2, {
+        align: 'center',
+      });
+    };
+
+    const colGap = 6;
+    const halfW = (width - colGap) / 2;
+    const availableAnexoH = Math.max(85, footerY - 8 - p2y);
+
+    if (attachedSlots.length === 1) {
+      const first = attachedSlots[0];
+      drawAttachmentFrame(
+        left,
+        p2y,
+        width,
+        Math.min(165, availableAnexoH),
+        '1',
+        first.slot.contractLabel,
+        first.imgData
+      );
+    } else if (attachedSlots.length === 2) {
+      const twoColH = Math.min(144, availableAnexoH);
+      drawAttachmentFrame(
+        left,
+        p2y,
+        halfW,
+        twoColH,
+        '1',
+        attachedSlots[0].slot.contractLabel,
+        attachedSlots[0].imgData
+      );
+      drawAttachmentFrame(
+        left + halfW + colGap,
+        p2y,
+        halfW,
+        twoColH,
+        '2',
+        attachedSlots[1].slot.contractLabel,
+        attachedSlots[1].imgData
+      );
+    } else {
+      const topBoxH = Math.min(96, Math.floor((availableAnexoH - 6) / 2));
+      drawAttachmentFrame(
+        left,
+        p2y,
+        halfW,
+        topBoxH,
+        '1',
+        attachedSlots[0].slot.contractLabel,
+        attachedSlots[0].imgData
+      );
+      drawAttachmentFrame(
+        left + halfW + colGap,
+        p2y,
+        halfW,
+        topBoxH,
+        '2',
+        attachedSlots[1].slot.contractLabel,
+        attachedSlots[1].imgData
+      );
+
+      p2y += topBoxH + 6;
+      const bottomBoxH = Math.max(85, footerY - 8 - p2y);
+      drawAttachmentFrame(
+        left,
+        p2y,
+        width,
+        bottomBoxH,
+        '3',
+        attachedSlots[2].slot.contractLabel,
+        attachedSlots[2].imgData
+      );
+    }
+  }
+
+  // ==================== RODAPÉS COM NUMERAÇÃO REAL E QUEBRA SEGURA ====================
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(212, 212, 216);
+    doc.setLineWidth(0.35);
+    doc.line(left, footerY - 2, right, footerY - 2);
+
+    if (anexoPageNum !== null && p === anexoPageNum) {
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(6.1);
+      doc.setTextColor(24, 24, 27);
+      const p2LeftLine = doc.splitTextToSize(
+        `CONTRATO: CT-${cleanId} • CPF: ${sale.clientCpf || 'N/A'} • IMEI: ${contractImei || 'N/A'}`,
+        width - 32
+      ) as string[];
+      doc.text(p2LeftLine[0], left, footerY + 1.8);
+      doc.text(`PÁGINA ${p}/${totalPages}`, right, footerY + 1.8, { align: 'right' });
+
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(5.7);
+      doc.setTextColor(82, 82, 91);
+      const rightTag = `ANEXO I • ${companyName}`;
+      const rightTagW = doc.getTextWidth(rightTag) + 4;
+      const leftMeta = doc.splitTextToSize(
+        `HASH VERIFICAÇÃO: ${resolvedHash.substring(0, 32)}... • EMISSÃO: ${resolvedTimestamp}`,
+        Math.max(70, width - rightTagW)
+      ) as string[];
+      doc.text(leftMeta[0], left, footerY + 5.2);
+      doc.text(rightTag, right, footerY + 5.2, { align: 'right' });
+    } else {
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(6.0);
+      doc.setTextColor(39, 39, 42);
+      const pageBadge = hasAnexoPage ? `PÁGINA ${p}/${totalPages} • ANEXO I` : `PÁGINA ${p}/${totalPages}`;
+      const pageBadgeW = doc.getTextWidth(pageBadge) + 4;
+      const hashLine = doc.splitTextToSize(
+        `HASH VERIFICAÇÃO (SHA-256): ${resolvedHash}`,
+        Math.max(80, width - pageBadgeW)
+      ) as string[];
+      doc.text(hashLine[0], left, footerY + 1.8);
+      doc.text(pageBadge, right, footerY + 1.8, { align: 'right' });
+
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(5.7);
+      doc.setTextColor(82, 82, 91);
+      const metaLine = doc.splitTextToSize(
+        `IP/ORIGEM: ${resolvedIp} • DATA/HORA: ${resolvedTimestamp} • MP 2.200-2/2001 E ART. 784, III CPC`,
+        width
+      ) as string[];
+      doc.text(metaLine.slice(0, 2), left, footerY + 5.2);
+    }
+  }
 
   return doc;
 }
@@ -1725,9 +1935,9 @@ export function fallbackPrintContract(
             <meta charset="utf-8">
             <style>
               * { box-sizing: border-box; }
-              @page { size: A4 portrait; margin: 6mm 10mm; }
+              @page { size: A4 portrait; margin: 10mm 12mm; }
               @media print {
-                html, body { margin: 0; padding: 0; background: #fff; }
+                html, body { margin: 0; padding: 0; background: #fff; width: 100%; height: auto; }
                 body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
               }
               body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; }
@@ -1993,27 +2203,45 @@ export function buildContractHTML(
     ? `<span style="display: inline-block; background-color: #f4f4f5; color: #18181b; border: 1px solid #d4d4d8; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">JUROS MENSAIS (${interestRate}% A.M.)</span>`
     : `<span style="display: inline-block; background-color: #f4f4f5; color: #18181b; border: 1px solid #d4d4d8; padding: 3px 8px; border-radius: 4px; font-weight: 800; font-size: 9.5px;">PARCELAMENTO DIRETO</span>`;
 
-  const renderSlotHTML = (indexLabel: string, title: string, imgSrc?: string) => `
-    <div style="border: 1px solid #d4d4d8; border-radius: 6px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column;">
+  const attachedSlots = CLIENT_ATTACHMENT_SLOTS.map((slot) => ({
+    slot,
+    imgData: client?.[slot.key],
+  })).filter(
+    (entry): entry is { slot: (typeof CLIENT_ATTACHMENT_SLOTS)[number]; imgData: string } =>
+      typeof entry.imgData === 'string' && entry.imgData.trim().length > 0
+  );
+  const hasAnexoPage = attachedSlots.length > 0;
+
+  const renderSlotHTML = (indexLabel: string, title: string, imgSrc: string) => `
+    <div style="border: 1px solid #d4d4d8; border-radius: 6px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; break-inside: avoid;">
       <div style="background: #f4f4f5; border-bottom: 1px solid #d4d4d8; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center;">
         <span style="font-size: 9px; font-weight: 800; color: #18181b; text-transform: uppercase;">${indexLabel}. ${title}</span>
-        <span style="font-size: 8px; font-weight: 700; color: ${imgSrc ? '#18181b' : '#71717a'};">${imgSrc ? 'ANEXADO' : 'PENDENTE'}</span>
+        <span style="font-size: 8px; font-weight: 700; color: #18181b;">ANEXADO</span>
       </div>
       <div style="padding: 8px; min-height: 170px; display: flex; align-items: center; justify-content: center; background: #ffffff;">
-        ${
-          imgSrc
-            ? `<img src="${imgSrc}" style="max-width: 100%; max-height: 220px; object-fit: contain; display: block;" alt="${title}" />`
-            : `<div style="border: 1px dashed #d4d4d8; border-radius: 4px; width: 100%; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px; color: #71717a;">
-                 <strong style="font-size: 9px; color: #52525b;">PENDENTE DE ANEXO NO CADASTRO DO CLIENTE</strong>
-                 <span style="font-size: 8px; margin-top: 3px;">Anexe na ficha cadastral do cliente para vincular automaticamente.</span>
-               </div>`
-        }
+        <img src="${imgSrc}" style="max-width: 100%; max-height: 240px; object-fit: contain; display: block;" alt="${title}" />
       </div>
     </div>
   `;
 
+  const anexoCardsHTML =
+    attachedSlots.length === 1
+      ? `<div>${renderSlotHTML('1', attachedSlots[0].slot.contractLabel, attachedSlots[0].imgData)}</div>`
+      : attachedSlots.length === 2
+        ? `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            ${renderSlotHTML('1', attachedSlots[0].slot.contractLabel, attachedSlots[0].imgData)}
+            ${renderSlotHTML('2', attachedSlots[1].slot.contractLabel, attachedSlots[1].imgData)}
+          </div>`
+        : `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+            ${renderSlotHTML('1', attachedSlots[0].slot.contractLabel, attachedSlots[0].imgData)}
+            ${renderSlotHTML('2', attachedSlots[1].slot.contractLabel, attachedSlots[1].imgData)}
+          </div>
+          <div>
+            ${renderSlotHTML('3', attachedSlots[2].slot.contractLabel, attachedSlots[2].imgData)}
+          </div>`;
+
   return `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #18181b; background-color: #ffffff; padding: 18px 24px 12px 24px; max-width: 760px; min-height: 280mm; margin: 0 auto; line-height: 1.42; font-size: 10px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #18181b; background-color: #ffffff; padding: 12px 16px; max-width: 760px; width: 100%; margin: 0 auto; line-height: 1.42; font-size: 10px; box-sizing: border-box; overflow-wrap: anywhere;">
       <div>
         <div style="border-bottom: 2px solid #18181b; padding-bottom: 8px; margin-bottom: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
@@ -2073,7 +2301,7 @@ export function buildContractHTML(
             <tr>
               <td style="padding: 2px 0; color: #52525b;"><strong>Plano de Pagto:</strong></td>
               <td style="padding: 2px 0; color: #18181b; font-weight: 700;" colspan="3">
-                ${planDesc} • Anexo I na Página 2/2
+                ${planDesc}${hasAnexoPage ? ' • Anexo I na Página 2/2' : ''}
               </td>
             </tr>
           </table>
@@ -2085,8 +2313,8 @@ export function buildContractHTML(
             <p style="margin: 2px 0 0 0; text-align: justify;">Pelo presente instrumento, de um lado denominada(o) <strong>VENDEDOR(A)</strong>: <strong>${sellerName}</strong>; e de outro lado denominada(o) <strong>COMPRADOR(A)</strong>: <strong>${buyerUpper}</strong>, CPF/Doc nº <strong>${sale.clientCpf || 'N/A'}</strong>${contractRg ? `, RG nº <strong>${contractRg}</strong>` : ''}, tel <strong>${sale.clientPhone || 'N/A'}</strong>${sale.clientAddress ? `, residente em ${sale.clientAddress}` : ''}, firmam o presente compromisso de compra e venda mercantil.</p>
           </div>
           <div style="margin-bottom: 6px;">
-            <strong style="color: #18181b; text-transform: uppercase; display: block; font-size: 9.5px;">Cláusula 2ª – Do Objeto, Reserva de Domínio e Anexo I</strong>
-            <p style="margin: 2px 0 0 0; text-align: justify;">O presente contrato tem por objeto a venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem: <strong>${prodWithDetails}</strong>, entregue em perfeitas condições de uso, conforme documentação vinculada no <strong>Anexo I – Documentos de Identificação (Página 2/2)</strong>, parte integrante deste instrumento. A propriedade resolúvel permanece com o VENDEDOR até a liquidação integral de todas as parcelas.</p>
+            <strong style="color: #18181b; text-transform: uppercase; display: block; font-size: 9.5px;">${hasAnexoPage ? 'Cláusula 2ª – Do Objeto, Reserva de Domínio e Anexo I' : 'Cláusula 2ª – Do Objeto e Reserva de Domínio'}</strong>
+            <p style="margin: 2px 0 0 0; text-align: justify;">O presente contrato tem por objeto a venda com reserva de domínio (art. 521 e seguintes do Código Civil) do bem: <strong>${prodWithDetails}</strong>, entregue em perfeitas condições de uso${hasAnexoPage ? ', conforme documentação vinculada no <strong>Anexo I – Documentos de Identificação (Página 2/2)</strong>, parte integrante deste instrumento' : ' e aceito pelo Comprador'}. A propriedade resolúvel permanece com o VENDEDOR até a liquidação integral de todas as parcelas.</p>
           </div>
           <div style="margin-bottom: 6px;">
             <strong style="color: #18181b; text-transform: uppercase; display: block; font-size: 9.5px;">Cláusula 3ª – Do Preço, Condições e Amortização</strong>
@@ -2098,7 +2326,7 @@ export function buildContractHTML(
           </div>
           <div style="margin-bottom: 6px;">
             <strong style="color: #18181b; text-transform: uppercase; display: block; font-size: 9.5px;">Cláusula 5ª – Da Eficácia, Notificações e Confissão de Dívida</strong>
-            <p style="margin: 2px 0 0 0; text-align: justify;">As partes reconhecem a plena validade jurídica deste instrumento eletrônico, de seu Anexo I documental e de seus comprovantes, constituindo confissão líquida, certa e exigível de dívida nos termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Avisos, notificações e cobranças enviadas via WhatsApp ao número cadastrado possuem plena validade jurídica.</p>
+            <p style="margin: 2px 0 0 0; text-align: justify;">As partes reconhecem a plena validade jurídica deste instrumento eletrônico${hasAnexoPage ? ', de seu Anexo I documental' : ''} e de seus comprovantes, constituindo confissão líquida, certa e exigível de dívida nos termos do art. 784, inciso III do Código de Processo Civil Brasileiro. Avisos, notificações e cobranças enviadas via WhatsApp ao número cadastrado possuem plena validade jurídica.</p>
           </div>
           <div style="margin-bottom: 6px;">
             <strong style="color: #18181b; text-transform: uppercase; display: block; font-size: 9.5px;">Cláusula 6ª – Do Foro</strong>
@@ -2107,10 +2335,10 @@ export function buildContractHTML(
         </div>
       </div>
 
-      <div style="margin-top: 10px;">
+      <div style="margin-top: 12px; break-inside: avoid;">
         <div style="padding-top: 8px; border-top: 1px solid #d4d4d8;">
           <p style="text-align: center; font-size: 8.5px; color: #52525b; margin-bottom: 20px; font-style: italic;">
-            E por estarem justos e acordados, firmam o presente compromisso (ver Anexo I na Página 2/2).
+            E por estarem justos e acordados, firmam o presente compromisso${hasAnexoPage ? ' (ver Anexo I na Página 2/2)' : ''}.
           </p>
           <div style="display: flex; justify-content: space-between; gap: 36px; padding: 0 16px;">
             <div style="flex: 1; text-align: center;">
@@ -2130,17 +2358,19 @@ export function buildContractHTML(
             </div>
           </div>
         </div>
-        <div style="margin-top: 10px; padding-top: 6px; border-top: 1px dashed #d4d4d8; font-size: 7px; color: #52525b; font-family: monospace;">
-          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <div style="margin-top: 10px; padding-top: 6px; border-top: 1px dashed #d4d4d8; font-size: 7px; color: #52525b; font-family: monospace; word-break: break-word;">
+          <div style="display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px;">
             <span>HASH VERIFICAÇÃO (SHA-256): ${resolvedHash}</span>
-            <span style="font-weight: 700;">PÁGINA 1/2 • ANEXO I</span>
+            <span style="font-weight: 700; white-space: nowrap;">${hasAnexoPage ? 'PÁGINA 1/2 • ANEXO I' : 'PÁGINA 1/1'}</span>
           </div>
           <div>IP/ORIGEM: ${resolvedIp} • DATA/HORA: ${resolvedTime} • MP 2.200-2/2001 E ART. 784, III CPC</div>
         </div>
       </div>
     </div>
 
-    <div style="page-break-before: always; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #18181b; background-color: #ffffff; padding: 18px 24px 12px 24px; max-width: 760px; min-height: 280mm; margin: 0 auto; line-height: 1.42; font-size: 10px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+    ${
+      hasAnexoPage
+        ? `<div style="page-break-before: always; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #18181b; background-color: #ffffff; padding: 12px 16px; max-width: 760px; width: 100%; margin: 0 auto; line-height: 1.42; font-size: 10px; box-sizing: border-box; overflow-wrap: anywhere;">
       <div>
         <div style="border-bottom: 2px solid #18181b; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
           <div style="display: flex; align-items: center; gap: 10px;">
@@ -2168,13 +2398,7 @@ export function buildContractHTML(
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-          ${renderSlotHTML('1', CLIENT_ATTACHMENT_SLOTS[0].contractLabel, client?.documentFront)}
-          ${renderSlotHTML('2', CLIENT_ATTACHMENT_SLOTS[1].contractLabel, client?.documentBack)}
-        </div>
-        <div>
-          ${renderSlotHTML('3', CLIENT_ATTACHMENT_SLOTS[2].contractLabel, client?.deliveryProof)}
-        </div>
+        ${anexoCardsHTML}
       </div>
 
       <div style="margin-top: 14px; padding-top: 6px; border-top: 1px dashed #d4d4d8; font-size: 7.5px; color: #52525b; font-family: monospace;">
@@ -2187,6 +2411,8 @@ export function buildContractHTML(
           <span>ANEXO I • ${companyName}</span>
         </div>
       </div>
-    </div>
+    </div>`
+        : ''
+    }
   `;
 }
