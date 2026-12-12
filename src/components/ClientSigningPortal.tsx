@@ -66,7 +66,28 @@ export const ClientSigningPortal: React.FC<ClientSigningPortalProps> = ({
       })
     : undefined;
 
-  const baseSale = matchedFromState || remoteSale;
+  const remoteHasSig = Boolean(
+    remoteSale && (remoteSale.isSigned || remoteSale.signature?.signed || remoteSale.signatureImage)
+  );
+  const matchedHasSig = Boolean(
+    matchedFromState &&
+      (matchedFromState.isSigned || matchedFromState.signature?.signed) &&
+      (matchedFromState.signatureImage || matchedFromState.signature?.signatureImage)
+  );
+  const baseSale = matchedFromState
+    ? remoteHasSig && !matchedHasSig && remoteSale
+      ? {
+          ...matchedFromState,
+          isSigned: true,
+          signature: remoteSale.signature || matchedFromState.signature,
+          signatureImage: remoteSale.signatureImage || matchedFromState.signatureImage,
+          signedAt: remoteSale.signedAt || matchedFromState.signedAt,
+          signerIp: remoteSale.signerIp || matchedFromState.signerIp,
+          signerUserAgent: remoteSale.signerUserAgent || matchedFromState.signerUserAgent,
+          signatureHash: remoteSale.signatureHash || matchedFromState.signatureHash,
+        }
+      : matchedFromState
+    : remoteSale;
   const sale: Sale | null = baseSale
     ? signedAuditOverride
       ? {

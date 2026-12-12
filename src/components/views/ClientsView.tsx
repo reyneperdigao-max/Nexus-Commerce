@@ -688,7 +688,8 @@ export function ClientsView({
                 const isExpanded = expandedSaleId === sale.id;
                 const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
                 const modalityBadge = getSaleModalityBadge(sale);
-                const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
+                const sigImg = sale.signatureImage || sale.signature?.signatureImage;
+                const isSigned = Boolean(sigImg || sale.isSigned || sale.signature?.signed);
                 const sInstallments = installments.filter((i) => i.saleId === sale.id);
                 const paidCount = sInstallments.filter((i) => i.status === 'Pago').length;
                 const invSummary = calculateSaleInvestment(sale, sInstallments);
@@ -743,6 +744,16 @@ export function ClientsView({
                             >
                               {modalityBadge.label}
                             </span>
+                            {!isReceiptSale && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-zinc-300 bg-white/[0.04] px-2 py-0.5 rounded-md border border-white/[0.08]">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    isSigned ? 'bg-emerald-400/80' : 'bg-zinc-400'
+                                  }`}
+                                />
+                                {isSigned ? 'Assinado' : 'Pendente'}
+                              </span>
+                            )}
                           </div>
                           <span className="text-xs text-zinc-300 tabular-figure tabular-nums block mt-0.5">
                             {money(sale.total)} · {paymentSummaryLabel}
@@ -810,6 +821,20 @@ export function ClientsView({
                                   ? 'Assinado eletronicamente'
                                   : 'Aguardando assinatura'}
                             </span>
+                            {!isReceiptSale && isSigned && sigImg && (
+                              <div className="mt-2.5 pt-2 border-t border-white/[0.08] flex items-center gap-2.5">
+                                <div className="h-9 px-2 rounded-lg bg-white border border-zinc-200 flex items-center justify-center shrink-0">
+                                  <img
+                                    src={sigImg}
+                                    alt={`Assinatura de ${sale.client}`}
+                                    className="max-h-7 max-w-[100px] object-contain filter contrast-125"
+                                  />
+                                </div>
+                                <span className="text-[11px] text-emerald-400 font-medium leading-tight">
+                                  Assinatura registrada
+                                </span>
+                              </div>
+                            )}
                           </div>
 
                           <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.08]">

@@ -1919,7 +1919,7 @@ export function SalesView({
                   ? (paidCount / totalCount) * 100
                   : 0;
               const isExpanded = !isReceiptSale && expandedSaleId === sale.id;
-              const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
+              const isSigned = Boolean(sale.isSigned || sale.signature?.signed || sale.signatureImage || sale.signature?.signatureImage);
 
               return (
                 <div
@@ -2174,7 +2174,7 @@ export function SalesView({
                         ? (paidCount / totalCount) * 100
                         : 0;
                     const isExpanded = !isReceiptSale && expandedSaleId === sale.id;
-                    const isSigned = Boolean(sale.isSigned || sale.signature?.signed);
+                    const isSigned = Boolean(sale.isSigned || sale.signature?.signed || sale.signatureImage || sale.signature?.signatureImage);
 
                     return (
                       <Fragment key={sale.id}>
@@ -2531,7 +2531,7 @@ export function SalesView({
               const isReceipt = target.saleType === 'pix' || target.saleType === 'credit_card';
               const targetInsts = installments.filter((i) => i.saleId === target.id);
               const hasPending = !isReceipt && targetInsts.some((i) => i.status === 'Pendente');
-              const isSigned = Boolean(target.isSigned || target.signature?.signed);
+              const isSigned = Boolean(target.isSigned || target.signature?.signed || target.signatureImage || target.signature?.signatureImage);
 
               return (
                 <>

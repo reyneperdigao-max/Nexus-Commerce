@@ -546,8 +546,12 @@ export function AppModals(props: AppModalsProps) {
           const cardDownMethod = activeContractSale.cardDownPaymentMethod || 'Pix';
           const deviceBasePrice = activeContractSale.deviceBasePrice ?? activeContractSale.total;
           const warrantyLabel = (activeContractSale.warrantyText || '90 dias').trim() || '90 dias';
-          const isContractSigned = !!(activeContractSale.isSigned || activeContractSale.signature?.signed);
           const contractSigImg = activeContractSale.signatureImage || activeContractSale.signature?.signatureImage;
+          const isContractSigned = !!(
+            contractSigImg ||
+            activeContractSale.isSigned ||
+            activeContractSale.signature?.signed
+          );
           const contractHash = activeContractSale.signature?.signatureHash || activeContractSale.signatureHash;
           const contractIp = activeContractSale.signature?.signerIp || activeContractSale.signerIp;
           const contractSignedAt =
@@ -1187,13 +1191,15 @@ export function AppModals(props: AppModalsProps) {
                               </div>
                             </div>
                             <div className="text-center space-y-1 flex flex-col items-center">
-                              {!isSaleReceipt && isContractSigned && contractSigImg && (
+                              {!isSaleReceipt && isContractSigned && (
                                 <div className="mb-1 flex flex-col items-center">
-                                  <img
-                                    src={contractSigImg}
-                                    alt={`Assinatura de ${activeContractSale.client}`}
-                                    className="max-h-14 max-w-[180px] object-contain filter contrast-125"
-                                  />
+                                  {contractSigImg && (
+                                    <img
+                                      src={contractSigImg}
+                                      alt={`Assinatura de ${activeContractSale.client}`}
+                                      className="max-h-14 max-w-[180px] object-contain filter contrast-125"
+                                    />
+                                  )}
                                   <span className="text-[7.5px] font-black text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded-full border border-zinc-300 mt-0.5">
                                     ✓ Assinado Digitalmente
                                   </span>

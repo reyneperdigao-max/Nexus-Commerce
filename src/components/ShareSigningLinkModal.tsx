@@ -33,7 +33,8 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
   const previewUrl = getDevPreviewSigningLink(sale.id);
   const signingUrl = inDevPreview && linkMode === 'preview' ? previewUrl : publicUrl;
 
-  const isSigned = !!(sale.isSigned || sale.signature?.signed);
+  const sigImg = sale.signatureImage || sale.signature?.signatureImage;
+  const isSigned = !!(sigImg || sale.isSigned || sale.signature?.signed);
   const companyName = settings.companyName || 'NEXUS COMMERCE';
 
   const money = (val: number) =>
@@ -125,6 +126,27 @@ export const ShareSigningLinkModal: React.FC<ShareSigningLinkModalProps> = ({
               )}
             </div>
           </div>
+
+          {isSigned && sigImg && (
+            <div className="p-3.5 rounded-2xl bg-[#000000] border border-emerald-500/25 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                  Assinatura Capturada do Cliente
+                </span>
+                <span className="text-[10px] text-zinc-400">
+                  {sale.signature?.signedAtFormatted ||
+                    (sale.signedAt ? new Date(sale.signedAt).toLocaleString('pt-BR') : '')}
+                </span>
+              </div>
+              <div className="bg-white rounded-xl p-2.5 flex items-center justify-center border border-zinc-200">
+                <img
+                  src={sigImg}
+                  alt={`Assinatura de ${sale.client}`}
+                  className="max-h-16 max-w-full object-contain filter contrast-125"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Seletor de Link quando rodando no domínio privado de desenvolvimento */}
           {inDevPreview && (

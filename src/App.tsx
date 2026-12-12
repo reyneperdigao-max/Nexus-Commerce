@@ -79,6 +79,7 @@ export default function App() {
     saveDigitalSignature,
     resetDigitalSignature,
     syncPublicContract,
+    syncSaleSignatureFromPublic,
     isInitialLoading,
     migrationState,
     retryLegacyMigration,
@@ -892,10 +893,65 @@ export default function App() {
     };
   };
 
+  const resolveSaleSignatureIfNeeded = async (sale: Sale): Promise<Sale> => {
+    const isCrediario = !sale.saleType || sale.saleType === 'crediario';
+    const hasImg = Boolean(sale.signatureImage || sale.signature?.signatureImage);
+    const hasFlag = Boolean(sale.isSigned || sale.signature?.signed);
+    if (!isCrediario || (hasImg && hasFlag)) return sale;
+    try {
+      const synced = await Promise.race([
+        syncSaleSignatureFromPublic(sale.id),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+      ]);
+      return synced ? resolveSaleWithImei(synced) : sale;
+    } catch {
+      return sale;
+    }
+  };
+
+  const handleViewContract = (sale: Sale) => {
+    const enriched = resolveSaleWithImei(sale);
+    setSelectedSaleForContract(enriched);
+    const isCrediario = !enriched.saleType || enriched.saleType === 'crediario';
+    const hasCompleteSig = Boolean(
+      (enriched.isSigned || enriched.signature?.signed) &&
+      (enriched.signatureImage || enriched.signature?.signatureImage)
+    );
+    if (isCrediario && !hasCompleteSig) {
+      void syncSaleSignatureFromPublic(enriched.id);
+    }
+  };
+
+  const handleOpenAuditModal = (sale: Sale) => {
+    const enriched = resolveSaleWithImei(sale);
+    setAuditModalSale(enriched);
+    const hasCompleteSig = Boolean(
+      (enriched.isSigned || enriched.signature?.signed) &&
+      (enriched.signatureImage || enriched.signature?.signatureImage)
+    );
+    if (!hasCompleteSig) {
+      void syncSaleSignatureFromPublic(enriched.id);
+    }
+  };
+
   const handleOpenShareSignModal = (sale: Sale) => {
     const enrichedSale = resolveSaleWithImei(sale);
     setShareSignModalSale(enrichedSale);
-    if (
+    const isCrediario = !enrichedSale.saleType || enrichedSale.saleType === 'crediario';
+    const hasCompleteSig = Boolean(
+      (enrichedSale.isSigned || enrichedSale.signature?.signed) &&
+      (enrichedSale.signatureImage || enrichedSale.signature?.signatureImage)
+    );
+    if (isCrediario && !hasCompleteSig) {
+      void syncSaleSignatureFromPublic(enrichedSale.id).then(() => {
+        if (
+          (enrichedSale.productImei && enrichedSale.productImei !== sale.productImei) ||
+          (enrichedSale.productColor && enrichedSale.productColor !== sale.productColor)
+        ) {
+          void syncPublicContract(enrichedSale);
+        }
+      });
+    } else if (
       (enrichedSale.productImei && enrichedSale.productImei !== sale.productImei) ||
       (enrichedSale.productColor && enrichedSale.productColor !== sale.productColor)
     ) {
@@ -911,12 +967,14 @@ export default function App() {
       showToast('Erro: Documento não selecionado.', 'error');
       return;
     }
-    const targetSale = resolveSaleWithImei(rawTarget);
-    const clientRecord = findClientForSale(targetSale, mergedClients);
-    const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
+    const baseSale = resolveSaleWithImei(rawTarget);
+    const isReceipt = baseSale.saleType === 'pix' || baseSale.saleType === 'credit_card';
 
     setIsContractGenerating(true);
     showToast(isReceipt ? 'Gerando PDF do recibo...' : 'Gerando PDF do contrato (2 páginas)...');
+
+    const targetSale = await resolveSaleSignatureIfNeeded(baseSale);
+    const clientRecord = findClientForSale(targetSale, mergedClients);
 
     try {
       const res = await downloadContractAsPDF(targetSale, settings, installments, clientRecord);
@@ -934,10 +992,10 @@ export default function App() {
     }
   };
 
-  const handlePrintContract = (saleToPrint?: Sale) => {
+  const handlePrintContract = async (saleToPrint?: Sale) => {
     const rawTarget = saleToPrint || selectedSaleForContract;
     if (!rawTarget) return;
-    const targetSale = resolveSaleWithImei(rawTarget);
+    const targetSale = await resolveSaleSignatureIfNeeded(resolveSaleWithImei(rawTarget));
     const clientRecord = findClientForSale(targetSale, mergedClients);
     fallbackPrintContract(targetSale, settings, installments, clientRecord);
     showToast('Abrindo diálogo de impressão...');
@@ -946,10 +1004,11 @@ export default function App() {
   const handleShareContract = async (saleToShare?: Sale) => {
     const rawTarget = saleToShare || selectedSaleForContract;
     if (!rawTarget) return;
-    const targetSale = resolveSaleWithImei(rawTarget);
-    const clientRecord = findClientForSale(targetSale, mergedClients);
-    const isReceipt = targetSale.saleType === 'pix' || targetSale.saleType === 'credit_card';
+    const baseSale = resolveSaleWithImei(rawTarget);
+    const isReceipt = baseSale.saleType === 'pix' || baseSale.saleType === 'credit_card';
     showToast(isReceipt ? 'Preparando recibo para envio...' : 'Preparando contrato para envio...');
+    const targetSale = await resolveSaleSignatureIfNeeded(baseSale);
+    const clientRecord = findClientForSale(targetSale, mergedClients);
     const ok = await shareContractFile(targetSale, settings, installments, clientRecord);
     showToast(
       ok
@@ -1275,7 +1334,11 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
         onExitPortal={
           isAuthenticated
             ? () => {
+                const exitedId = clientSigningSaleId;
                 setClientSigningSaleId(null);
+                if (exitedId) {
+                  void syncSaleSignatureFromPublic(exitedId);
+                }
                 try {
                   const url = new URL(window.location.href);
                   url.searchParams.delete('sign');
@@ -1487,7 +1550,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                       setFilterStatus(filter as any);
                     }
                   }}
-                  onViewContract={(sale) => setSelectedSaleForContract(sale)}
+                  onViewContract={handleViewContract}
                   onEditSale={(sale) => {
                     setSaleToEdit(sale);
                     setShowSaleForm(true);
@@ -1631,8 +1694,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     setSelectedInstallmentForPayment(pendingInst);
                   }}
                   onOpenShareSignModal={handleOpenShareSignModal}
-                  onOpenAuditModal={(sale) => setAuditModalSale(sale)}
-                  onViewContract={(sale) => setSelectedSaleForContract(sale)}
+                  onOpenAuditModal={handleOpenAuditModal}
+                  onViewContract={handleViewContract}
                   onDownloadContract={handleDownloadContract}
                   onDeleteSale={(sale) => {
                     const isReceipt = sale.saleType === 'pix' || sale.saleType === 'credit_card';
@@ -1712,8 +1775,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     setSelectedInstallmentForPayment(pendingInst);
                   }}
                   onOpenShareSignModal={handleOpenShareSignModal}
-                  onOpenAuditModal={(sale) => setAuditModalSale(sale)}
-                  onViewContract={(sale) => setSelectedSaleForContract(sale)}
+                  onOpenAuditModal={handleOpenAuditModal}
+                  onViewContract={handleViewContract}
                   onDownloadContract={handleDownloadContract}
                   onEditSale={(sale) => {
                     setSaleToEdit(sale);

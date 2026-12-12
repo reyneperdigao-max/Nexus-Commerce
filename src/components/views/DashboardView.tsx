@@ -123,7 +123,7 @@ export function DashboardView({
               <div className="divide-y divide-white/[0.06]">
                 {recentSales.map((sale) => {
                   const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
-                  const signed = Boolean(sale.isSigned || sale.signature?.signed);
+                  const signed = Boolean(sale.isSigned || sale.signature?.signed || sale.signatureImage || sale.signature?.signatureImage);
                   const modalityLabel =
                     sale.saleType === 'pix'
                       ? 'Pix'

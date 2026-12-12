@@ -16,6 +16,7 @@ import {
   onSnapshot,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   setDoc,
   deleteDoc,
@@ -246,12 +247,12 @@ function sanitizeSaleForFirestore(raw: any, id: string): Sale {
     cardFinancedAmount: Number.isFinite(Number(raw?.cardFinancedAmount)) ? Number(raw.cardFinancedAmount) : undefined,
     isSigned: typeof raw?.isSigned === 'boolean' ? raw.isSigned : undefined,
     signatureImage:
-      typeof raw?.signatureImage === 'string' && raw.signatureImage.length <= 750000
+      typeof raw?.signatureImage === 'string' && raw.signatureImage.length <= 900000
         ? raw.signatureImage
         : undefined,
     signedAt: raw?.signedAt ? String(raw.signedAt).slice(0, 64) : undefined,
     signerIp: raw?.signerIp ? String(raw.signerIp).slice(0, 128) : undefined,
-    signerUserAgent: raw?.signerUserAgent ? String(raw.signerUserAgent).slice(0, 512) : undefined,
+    signerUserAgent: raw?.signerUserAgent ? String(raw.signerUserAgent).slice(0, 1024) : undefined,
     signatureHash: raw?.signatureHash ? String(raw.signatureHash).slice(0, 128) : undefined,
     signature: sanitizeSignatureAudit(raw?.signature),
   });
@@ -394,14 +395,14 @@ function buildPublicContractPayload(
     isSigned: Boolean(sale.isSigned || sale.signature?.signed),
     signatureImage:
       typeof (sale.signatureImage || sale.signature?.signatureImage) === 'string' &&
-      String(sale.signatureImage || sale.signature?.signatureImage).length <= 750000
+      String(sale.signatureImage || sale.signature?.signatureImage).length <= 900000
         ? sale.signatureImage || sale.signature?.signatureImage
         : undefined,
     signedAt: sale.signedAt || sale.signature?.signedAt ? String(sale.signedAt || sale.signature?.signedAt).slice(0, 64) : undefined,
     signerIp: sale.signerIp || sale.signature?.signerIp ? String(sale.signerIp || sale.signature?.signerIp).slice(0, 128) : undefined,
     signerUserAgent:
       sale.signerUserAgent || sale.signature?.signerUserAgent
-        ? String(sale.signerUserAgent || sale.signature?.signerUserAgent).slice(0, 512)
+        ? String(sale.signerUserAgent || sale.signature?.signerUserAgent).slice(0, 1024)
         : undefined,
     signatureHash:
       sale.signatureHash || sale.signature?.signatureHash
@@ -410,6 +411,52 @@ function buildPublicContractPayload(
     signature: sanitizeSignatureAudit(sale.signature),
     updatedAt: new Date().toISOString(),
   });
+}
+
+function extractSignaturePayloadFromPublic(pub: any): Partial<Sale> | null {
+  if (!pub || typeof pub !== 'object') return null;
+  const sigObj = pub.signature && typeof pub.signature === 'object' ? pub.signature : undefined;
+  const sigImage =
+    typeof (pub.signatureImage || sigObj?.signatureImage) === 'string' &&
+    String(pub.signatureImage || sigObj?.signatureImage).length <= 900000
+      ? pub.signatureImage || sigObj?.signatureImage
+      : undefined;
+  const isPubSigned = Boolean(pub.isSigned || sigObj?.signed || sigImage);
+  if (!isPubSigned) return null;
+
+  const signedAt = pub.signedAt || sigObj?.signedAt;
+  const signerIp = pub.signerIp || sigObj?.signerIp;
+  const signerUserAgent = pub.signerUserAgent || sigObj?.signerUserAgent;
+  const signatureHash = pub.signatureHash || sigObj?.signatureHash;
+
+  const normalizedAudit = sanitizeSignatureAudit({
+    ...(sigObj || {}),
+    signed: true,
+    signatureImage: sigImage,
+    signedAt,
+    signerIp,
+    signerUserAgent,
+    signatureHash,
+    signerName: sigObj?.signerName || pub.client,
+    signerCpf: sigObj?.signerCpf || pub.clientCpf,
+  });
+
+  return cleanData({
+    isSigned: true,
+    signature: normalizedAudit,
+    signatureImage: normalizedAudit?.signatureImage,
+    signedAt: normalizedAudit?.signedAt,
+    signerIp: normalizedAudit?.signerIp,
+    signerUserAgent: normalizedAudit?.signerUserAgent,
+    signatureHash: normalizedAudit?.signatureHash,
+  });
+}
+
+function hasCompleteSignature(sale: Partial<Sale> | undefined): boolean {
+  if (!sale) return false;
+  const hasSignedFlag = Boolean(sale.isSigned || sale.signature?.signed);
+  const hasImg = Boolean(sale.signatureImage || sale.signature?.signatureImage);
+  return hasSignedFlag && hasImg;
 }
 
 async function commitBatchedWrites(
@@ -444,6 +491,8 @@ export function useNexusState(user: User | null) {
 
   const migrationRunningRef = useRef(false);
   const syncedPublicIdsRef = useRef<Set<string>>(new Set());
+  const checkedPublicSigIdsRef = useRef<Set<string>>(new Set());
+  const publicSignaturesRef = useRef<Map<string, Partial<Sale>>>(new Map());
 
   const mergeSettingsWithDefaults = useCallback(
     (rawSettings: Partial<Settings>, targetUser: User): Settings => {
@@ -753,6 +802,8 @@ export function useNexusState(user: User | null) {
       setMigrationState({ status: 'idle' });
       setIsInitialLoading(false);
       syncedPublicIdsRef.current.clear();
+      checkedPublicSigIdsRef.current.clear();
+      publicSignaturesRef.current.clear();
       return;
     }
 
@@ -772,6 +823,8 @@ export function useNexusState(user: User | null) {
     setSettings(cachedSettings ? mergeSettingsWithDefaults(cachedSettings, user) : buildDefaultSettings(user));
     setMigrationState({ status: 'idle' });
     syncedPublicIdsRef.current.clear();
+    checkedPublicSigIdsRef.current.clear();
+    publicSignaturesRef.current.clear();
 
     const hasUserCache = cachedSales.length > 0 || cachedProducts.length > 0;
     setIsInitialLoading(!hasUserCache);
@@ -891,10 +944,96 @@ export function useNexusState(user: User | null) {
       }
     );
 
+    const mergeKnownPublicSignatures = (salesList: Sale[]): Sale[] => {
+      if (publicSignaturesRef.current.size === 0) return salesList;
+      return salesList.map((s) => {
+        const cleanSid = String(s.id || '').trim();
+        const sig = publicSignaturesRef.current.get(cleanSid) || publicSignaturesRef.current.get(s.id);
+        if (!sig) return s;
+        if (hasCompleteSignature(s)) return s;
+        return {
+          ...s,
+          ...sig,
+          signature: sig.signature || s.signature,
+          signatureImage: sig.signatureImage || s.signatureImage,
+        };
+      });
+    };
+
+    const syncPublicDocIntoSystem = async (saleId: string, pubData: any) => {
+      const cleanSaleId = String(saleId || '').trim();
+      if (!cleanSaleId) return;
+      const sigPayload = extractSignaturePayloadFromPublic(pubData);
+      if (!sigPayload) return;
+
+      publicSignaturesRef.current.set(cleanSaleId, sigPayload);
+
+      setSales((prev) => {
+        let changed = false;
+        const next = prev.map((s) => {
+          const sid = String(s.id || '').trim();
+          if (sid !== cleanSaleId && s.id !== cleanSaleId) return s;
+          if (
+            hasCompleteSignature(s) &&
+            (!sigPayload.signatureHash || s.signatureHash === sigPayload.signatureHash)
+          ) {
+            return s;
+          }
+          changed = true;
+          return {
+            ...s,
+            ...sigPayload,
+            signature: sigPayload.signature || s.signature,
+            signatureImage: sigPayload.signatureImage || s.signatureImage,
+          };
+        });
+        if (changed) {
+          saveUserCached(uid, 'sales', next);
+          return next;
+        }
+        return prev;
+      });
+
+      try {
+        const saleRef = doc(db, 'users', uid, 'sales', cleanSaleId);
+        const saleSnap = await getDoc(saleRef);
+        if (!saleSnap.exists()) return;
+        const existingData = saleSnap.data() as Partial<Sale>;
+        const needsPersist =
+          !existingData?.isSigned ||
+          (Boolean(sigPayload.signatureImage) && !existingData?.signatureImage) ||
+          (Boolean(sigPayload.signature) && !existingData?.signature?.signed) ||
+          (Boolean(sigPayload.signatureHash) && existingData?.signatureHash !== sigPayload.signatureHash);
+
+        if (needsPersist) {
+          try {
+            await updateDoc(saleRef, sigPayload);
+          } catch {
+            // Fallback: heal legacy sale doc fields so isValidSale passes cleanly while preserving createdAt
+            const healedSale = sanitizeSaleForFirestore(
+              {
+                ...existingData,
+                ...sigPayload,
+                createdAt:
+                  typeof existingData?.createdAt === 'string' && existingData.createdAt
+                    ? existingData.createdAt
+                    : new Date().toISOString(),
+              },
+              cleanSaleId
+            );
+            await setDoc(saleRef, healedSale);
+          }
+        }
+      } catch (syncErr) {
+        console.warn('Sincronização de assinatura pública:', syncErr);
+      }
+    };
+
     const unsubSales = onSnapshot(
       collection(db, 'users', uid, 'sales'),
       (snapshot) => {
-        const data = snapshot.docs.map((d) => ({ ...d.data(), id: d.id } as Sale));
+        const rawDocs = snapshot.docs.map((d) => ({ ...d.data(), id: d.id } as Sale));
+        const data = mergeKnownPublicSignatures(rawDocs);
         latestSalesDocs = data;
         setSales(data);
         saveUserCached(uid, 'sales', data);
@@ -973,28 +1112,10 @@ export function useNexusState(user: User | null) {
       async (snapshot) => {
         for (const change of snapshot.docs) {
           const pub = change.data();
-          if (!pub?.isSigned) continue;
-          const saleId = change.id;
-          try {
-            const saleRef = doc(db, 'users', uid, 'sales', saleId);
-            const saleSnap = await getDoc(saleRef);
-            if (saleSnap.exists() && !saleSnap.data()?.isSigned) {
-              await updateDoc(
-                saleRef,
-                cleanData({
-                  isSigned: true,
-                  signature: pub.signature,
-                  signatureImage: pub.signatureImage,
-                  signedAt: pub.signedAt,
-                  signerIp: pub.signerIp,
-                  signerUserAgent: pub.signerUserAgent,
-                  signatureHash: pub.signatureHash,
-                })
-              );
-            }
-          } catch (syncErr) {
-            console.warn('Sincronização de assinatura pública:', syncErr);
-          }
+          const sigPayload = extractSignaturePayloadFromPublic(pub);
+          if (!sigPayload) continue;
+          const saleId = String(pub?.saleId || change.id).trim();
+          await syncPublicDocIntoSystem(saleId, pub);
         }
       },
       (err) => {
@@ -1014,56 +1135,192 @@ export function useNexusState(user: User | null) {
     };
   }, [user, uid, mergeSettingsWithDefaults, runPrincipalOwnerMigration]);
 
+  const applySignatureToStateAndUserSale = useCallback(
+    async (saleId: string, pubData: any): Promise<Partial<Sale> | null> => {
+      if (!uid) return null;
+      const cleanSaleId = String(saleId || '').trim();
+      if (!cleanSaleId) return null;
+      const sigPayload = extractSignaturePayloadFromPublic(pubData);
+      if (!sigPayload) return null;
+
+      publicSignaturesRef.current.set(cleanSaleId, sigPayload);
+
+      setSales((prev) => {
+        let changed = false;
+        const next = prev.map((s) => {
+          const sid = String(s.id || '').trim();
+          if (sid !== cleanSaleId && s.id !== cleanSaleId) return s;
+          if (
+            hasCompleteSignature(s) &&
+            (!sigPayload.signatureHash || s.signatureHash === sigPayload.signatureHash)
+          ) {
+            return s;
+          }
+          changed = true;
+          return {
+            ...s,
+            ...sigPayload,
+            signature: sigPayload.signature || s.signature,
+            signatureImage: sigPayload.signatureImage || s.signatureImage,
+          };
+        });
+        if (changed) {
+          saveUserCached(uid, 'sales', next);
+          return next;
+        }
+        return prev;
+      });
+
+      try {
+        const saleRef = doc(db, 'users', uid, 'sales', cleanSaleId);
+        const saleSnap = await getDoc(saleRef);
+        if (saleSnap.exists()) {
+          const existingData = saleSnap.data() as Partial<Sale>;
+          const needsPersist =
+            !existingData?.isSigned ||
+            (Boolean(sigPayload.signatureImage) && !existingData?.signatureImage) ||
+            (Boolean(sigPayload.signature) && !existingData?.signature?.signed) ||
+            (Boolean(sigPayload.signatureHash) && existingData?.signatureHash !== sigPayload.signatureHash);
+
+          if (needsPersist) {
+            try {
+              await updateDoc(saleRef, sigPayload);
+            } catch {
+              const healedSale = sanitizeSaleForFirestore(
+                {
+                  ...existingData,
+                  ...sigPayload,
+                  createdAt:
+                    typeof existingData?.createdAt === 'string' && existingData.createdAt
+                      ? existingData.createdAt
+                      : new Date().toISOString(),
+                },
+                cleanSaleId
+              );
+              await setDoc(saleRef, healedSale);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Persistência de assinatura no cadastro da venda:', err);
+      }
+
+      return sigPayload;
+    },
+    [uid]
+  );
+
+  // On-demand direct lookup on publicContracts/{saleId} (bypasses query/cache delays)
+  const syncSaleSignatureFromPublic = useCallback(
+    async (saleId: string): Promise<Sale | null> => {
+      const cleanId = String(saleId || '').trim();
+      if (!uid || !cleanId) return null;
+
+      try {
+        const pubRef = doc(db, 'publicContracts', cleanId);
+        const pubSnap = await getDocFromServer(pubRef).catch(() => getDoc(pubRef));
+        if (!pubSnap.exists()) return null;
+
+        const sigPayload = await applySignatureToStateAndUserSale(cleanId, pubSnap.data());
+        if (!sigPayload) return null;
+
+        const existingSale = sales.find(
+          (s) => s.id === cleanId || String(s.id || '').trim() === cleanId
+        );
+        if (!existingSale) return null;
+
+        return {
+          ...existingSale,
+          ...sigPayload,
+          signature: sigPayload.signature || existingSale.signature,
+          signatureImage: sigPayload.signatureImage || existingSale.signatureImage,
+        };
+      } catch (err) {
+        console.warn('Busca sob demanda de assinatura pública:', err);
+        return null;
+      }
+    },
+    [uid, sales, applySignatureToStateAndUserSale]
+  );
+
   // Ensure every sale owned by the current user has an up-to-date publicContracts mirror for ?sign= links
   const syncPublicContract = useCallback(
     async (sale: Sale, currentSettings?: Settings, saleInstallments?: Installment[]) => {
       if (!uid || !sale?.id) return;
       if (sale.saleType && sale.saleType !== 'crediario') return;
+      const cleanId = String(sale.id).trim();
       try {
+        const pubRef = doc(db, 'publicContracts', cleanId);
+        let saleForPayload = sale;
+
+        if (!hasCompleteSignature(saleForPayload)) {
+          const cachedSig = publicSignaturesRef.current.get(cleanId);
+          if (cachedSig) {
+            saleForPayload = { ...saleForPayload, ...cachedSig };
+          } else {
+            const existingPub = await getDocFromServer(pubRef).catch(() => getDoc(pubRef));
+            if (existingPub.exists()) {
+              const sigPayload = await applySignatureToStateAndUserSale(cleanId, existingPub.data());
+              if (sigPayload) {
+                saleForPayload = { ...saleForPayload, ...sigPayload };
+              }
+            }
+          }
+        }
+
         const effSettings = currentSettings || settings;
         const firstInst = (saleInstallments || installments)
-          .filter((i) => i.saleId === sale.id)
+          .filter((i) => i.saleId === cleanId || i.saleId === sale.id)
           .sort((a, b) => a.number - b.number)[0];
-        const payload = buildPublicContractPayload(sale, uid, effSettings, firstInst?.dueDate);
-        await setDoc(doc(db, 'publicContracts', sale.id), payload);
-        syncedPublicIdsRef.current.add(sale.id);
+        const payload = buildPublicContractPayload(saleForPayload, uid, effSettings, firstInst?.dueDate);
+        await setDoc(pubRef, payload);
+        syncedPublicIdsRef.current.add(cleanId);
       } catch (err) {
         console.warn('Sync publicContract notice:', err);
       }
     },
-    [uid, settings, installments]
+    [uid, settings, installments, applySignatureToStateAndUserSale]
   );
 
-  // Lazily backfill publicContracts for any loaded crediário sales not yet mirrored in this session
+  // Lazily backfill missing publicContracts AND pull any already-signed publicContracts into the system
   useEffect(() => {
     if (!uid || sales.length === 0) return;
-    const missing = sales.filter(
-      (s) => s.id && (!s.saleType || s.saleType === 'crediario') && !syncedPublicIdsRef.current.has(s.id)
-    );
-    if (missing.length === 0) return;
+    const candidates = sales.filter((s) => {
+      const cleanId = String(s.id || '').trim();
+      if (!cleanId || (s.saleType && s.saleType !== 'crediario')) return false;
+      const needsBackfill = !syncedPublicIdsRef.current.has(cleanId);
+      const needsSigCheck = !hasCompleteSignature(s) && !checkedPublicSigIdsRef.current.has(cleanId);
+      return needsBackfill || needsSigCheck;
+    });
+    if (candidates.length === 0) return;
 
-    missing.forEach((sale) => {
-      syncedPublicIdsRef.current.add(sale.id);
+    candidates.forEach((sale) => {
+      const cleanId = String(sale.id).trim();
+      syncedPublicIdsRef.current.add(cleanId);
+      checkedPublicSigIdsRef.current.add(cleanId);
     });
 
     (async () => {
-      for (const sale of missing) {
+      for (const sale of candidates) {
+        const cleanId = String(sale.id).trim();
         try {
-          const pubRef = doc(db, 'publicContracts', sale.id);
-          const pubSnap = await getDoc(pubRef);
+          const pubRef = doc(db, 'publicContracts', cleanId);
+          const pubSnap = await getDocFromServer(pubRef).catch(() => getDoc(pubRef));
           if (!pubSnap.exists()) {
             const firstInst = installments
-              .filter((i) => i.saleId === sale.id)
+              .filter((i) => i.saleId === cleanId || i.saleId === sale.id)
               .sort((a, b) => a.number - b.number)[0];
             const fallbackImei = products.find((p) => p.id === sale.productId)?.imei;
             const enrichedSale =
               sale.productImei || !fallbackImei ? sale : { ...sale, productImei: fallbackImei };
             await setDoc(pubRef, buildPublicContractPayload(enrichedSale, uid, settings, firstInst?.dueDate));
+          } else {
+            await applySignatureToStateAndUserSale(cleanId, pubSnap.data());
           }
         } catch {}
       }
     })();
-  }, [uid, sales, installments, products, settings]);
+  }, [uid, sales, installments, products, settings, applySignatureToStateAndUserSale]);
 
   const saveSettings = async (newSettings: Settings) => {
     if (!uid) return;
@@ -1764,8 +2021,10 @@ export function useNexusState(user: User | null) {
       }
       const newStatus = isLiquidated ? 'Liquidada' : 'Ativa';
 
+      const knownPubSig = !hasCompleteSignature(sale) ? publicSignaturesRef.current.get(cleanSaleId) : undefined;
       const updatedSaleObj: Sale = {
         ...sale,
+        ...(knownPubSig || {}),
         total: newTotal,
         installmentValue: newInstallmentValue,
         status: newStatus,
@@ -1777,11 +2036,12 @@ export function useNexusState(user: User | null) {
 
       const batch = writeBatch(db);
 
-      batch.update(doc(db, 'users', uid, 'sales', cleanSaleId), {
+      batch.update(doc(db, 'users', uid, 'sales', cleanSaleId), cleanData({
         total: newTotal,
         installmentValue: newInstallmentValue,
         status: newStatus,
-      });
+        ...(knownPubSig || {}),
+      }));
 
       batch.set(
         doc(db, 'publicContracts', cleanSaleId),
@@ -2141,7 +2401,8 @@ export function useNexusState(user: User | null) {
       cardFinancedAmount,
     };
 
-    const fullUpdatedSale = sanitizeSaleForFirestore({ ...sale, ...updatedSaleFields }, cleanId);
+    const knownPubSig = !hasCompleteSignature(sale) ? publicSignaturesRef.current.get(cleanId) : undefined;
+    const fullUpdatedSale = sanitizeSaleForFirestore({ ...sale, ...(knownPubSig || {}), ...updatedSaleFields }, cleanId);
     if (!resolvedProductImei) {
       delete fullUpdatedSale.productImei;
     }
@@ -2526,6 +2787,7 @@ export function useNexusState(user: User | null) {
       const isOwnedByCurrentUser = Boolean(uid && sales.some((s) => s.id === cleanId || s.id === saleId));
 
       if (uid && isOwnedByCurrentUser) {
+        publicSignaturesRef.current.set(cleanId, signatureUpdates);
         setSales((prev) =>
           prev.map((s) =>
             s.id === cleanId || s.id === saleId || String(s.id).trim() === cleanId
@@ -2603,6 +2865,7 @@ export function useNexusState(user: User | null) {
     };
 
     try {
+      publicSignaturesRef.current.delete(cleanId);
       let matchedSale = sales.find(
         (s) => s.id === cleanId || s.id === saleId || String(s.id).trim() === cleanId
       );
@@ -2753,6 +3016,7 @@ export function useNexusState(user: User | null) {
     saveDigitalSignature,
     resetDigitalSignature,
     syncPublicContract,
+    syncSaleSignatureFromPublic,
     isInitialLoading,
     migrationState,
     retryLegacyMigration,
