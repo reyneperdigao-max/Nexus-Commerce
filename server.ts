@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import {
   HttpError,
@@ -26,6 +27,7 @@ function sendApiError(res: Response, err: unknown) {
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
 
   // Webhook route MUST receive the exact raw body before JSON parsing for HMAC-SHA256 verification
@@ -113,9 +115,32 @@ async function startServer() {
   });
 
   if (!isProduction) {
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: hmrDisabled ? false : undefined,
+        hmr: hmrDisabled ? false : { server: httpServer },
+        watch: hmrDisabled ? null : undefined,
+      },
+      plugins: hmrDisabled
+        ? [
+            {
+              name: 'disable-vite-client-ws-when-hmr-off',
+              enforce: 'post',
+              transform(code, id) {
+                const normalized = id.replace(/\\/g, '/');
+                if (normalized.endsWith('/vite/dist/client/client.mjs')) {
+                  return code.replace(
+                    'transport.connect(createHMRHandler(handleMessage));',
+                    '/* HMR WebSocket disabled via DISABLE_HMR=true */'
+                  );
+                }
+              },
+            },
+          ]
+        : undefined,
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -136,7 +161,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Nexus Commerce server running on http://0.0.0.0:${PORT}`);
   });
 }
