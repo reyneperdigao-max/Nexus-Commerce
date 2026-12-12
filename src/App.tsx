@@ -80,6 +80,9 @@ export default function App() {
     resetDigitalSignature,
     syncPublicContract,
     syncSaleSignatureFromPublic,
+    generateIdfacePreRegistration,
+    generateIdfaceContract,
+    syncIdfaceRecords,
     isInitialLoading,
     migrationState,
     retryLegacyMigration,
@@ -937,6 +940,9 @@ export default function App() {
   const handleOpenShareSignModal = (sale: Sale) => {
     const enrichedSale = resolveSaleWithImei(sale);
     setShareSignModalSale(enrichedSale);
+    if (enrichedSale.idfaceContratoId) {
+      void syncIdfaceRecords({ saleId: enrichedSale.id, forceRefresh: false }).catch(() => {});
+    }
     const isCrediario = !enrichedSale.saleType || enrichedSale.saleType === 'crediario';
     const hasCompleteSig = Boolean(
       (enrichedSale.isSigned || enrichedSale.signature?.signed) &&
@@ -1829,6 +1835,14 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     setActiveView('sales');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
+                  onGenerateIdfaceCadastro={generateIdfacePreRegistration}
+                  onSyncIdfaceClient={(clientId, forceRefresh = true) =>
+                    syncIdfaceRecords({ clientId, forceRefresh })
+                  }
+                  onGenerateIdfaceContract={generateIdfaceContract}
+                  onSyncIdfaceSale={(saleId, forceRefresh = true) =>
+                    syncIdfaceRecords({ saleId, forceRefresh })
+                  }
                   onShowToast={showToast}
                 />
               )}
@@ -1962,6 +1976,10 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
           setAuditModalSale={setAuditModalSale}
           onSignOnDevice={(saleToSign) => setClientSigningSaleId(saleToSign.id)}
           onResetDigitalSignature={resetDigitalSignature}
+          onGenerateIdfaceContract={generateIdfaceContract}
+          onSyncIdfaceSale={(saleId, forceRefresh = true) =>
+            syncIdfaceRecords({ saleId, forceRefresh })
+          }
           confirmModal={confirmModal}
           setConfirmModal={setConfirmModal}
           toast={toast}
