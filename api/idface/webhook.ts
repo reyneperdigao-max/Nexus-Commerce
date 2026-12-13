@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   processIdfaceWebhookEvent,
   verifyIdfaceWebhookSignature,
-} from '../../server/idfaceService.ts';
+} from '../../server/idfaceService';
 
 export const config = {
   api: {

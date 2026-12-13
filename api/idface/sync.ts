@@ -3,7 +3,7 @@ import {
   HttpError,
   syncIdfaceForUser,
   verifyFirebaseBearerToken,
-} from '../../server/idfaceService.ts';
+} from '../../server/idfaceService';
 
 async function readJsonBody(req: IncomingMessage & { body?: any }): Promise<Record<string, unknown>> {
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
