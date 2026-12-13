@@ -12,13 +12,6 @@ import {
 } from './lib/firebase';
 import { getLocalDateString, parseDateSafe, extractDueDay } from './lib/dateUtils';
 import {
-  buildCleanContractHtmlForIdface,
-  createIdfaceCadastro,
-  createIdfaceContrato,
-  isIdfaceCadastroConcluded,
-  syncIdfaceUpdates,
-} from './lib/idfaceClient';
-import {
   collection,
   onSnapshot,
   doc,
@@ -177,17 +170,11 @@ function sanitizeClientForFirestore(raw: any, id: string): Client {
     cpf: cleanStr(raw?.cpf, 40),
     rg: cleanStr(raw?.rg, 40),
     phone: String(raw?.phone || '').trim().slice(0, 40),
-    email: cleanStr(raw?.email, 320),
     address: cleanStr(raw?.address, 400),
-    income: cleanStr(raw?.income, 120),
     notes: cleanStr(raw?.notes, 1000),
     documentFront: cleanAttachment(raw?.documentFront),
     documentBack: cleanAttachment(raw?.documentBack),
     deliveryProof: cleanAttachment(raw?.deliveryProof),
-    idfaceCadastroId: cleanStr(raw?.idfaceCadastroId, 128),
-    idfaceCadastroLink: cleanStr(raw?.idfaceCadastroLink, 1024),
-    idfaceStatus: cleanStr(raw?.idfaceStatus, 64),
-    idfaceUpdatedAt: cleanStr(raw?.idfaceUpdatedAt, 64),
     createdAt: String(raw?.createdAt || new Date().toISOString()).slice(0, 64),
     updatedAt: cleanStr(raw?.updatedAt, 64),
   }) as Client;
@@ -268,22 +255,6 @@ function sanitizeSaleForFirestore(raw: any, id: string): Sale {
     signerUserAgent: raw?.signerUserAgent ? String(raw.signerUserAgent).slice(0, 1024) : undefined,
     signatureHash: raw?.signatureHash ? String(raw.signatureHash).slice(0, 128) : undefined,
     signature: sanitizeSignatureAudit(raw?.signature),
-    idfaceContratoId:
-      typeof raw?.idfaceContratoId === 'string' && raw.idfaceContratoId.trim()
-        ? raw.idfaceContratoId.trim().slice(0, 128)
-        : undefined,
-    idfaceContratoLink:
-      typeof raw?.idfaceContratoLink === 'string' && raw.idfaceContratoLink.trim()
-        ? raw.idfaceContratoLink.trim().slice(0, 1024)
-        : undefined,
-    idfaceStatus:
-      typeof raw?.idfaceStatus === 'string' && raw.idfaceStatus.trim()
-        ? raw.idfaceStatus.trim().slice(0, 64)
-        : undefined,
-    idfaceUpdatedAt:
-      typeof raw?.idfaceUpdatedAt === 'string' && raw.idfaceUpdatedAt.trim()
-        ? raw.idfaceUpdatedAt.trim().slice(0, 64)
-        : undefined,
   });
 }
 
@@ -522,28 +493,6 @@ export function useNexusState(user: User | null) {
   const syncedPublicIdsRef = useRef<Set<string>>(new Set());
   const checkedPublicSigIdsRef = useRef<Set<string>>(new Set());
   const publicSignaturesRef = useRef<Map<string, Partial<Sale>>>(new Map());
-  const clientsRef = useRef<Client[]>(clients);
-  const salesRef = useRef<Sale[]>(sales);
-  const installmentsRef = useRef<Installment[]>(installments);
-  const settingsRef = useRef<Settings>(settings);
-  const lastIdfaceSyncAtRef = useRef<number>(0);
-  const lastAutoSyncUidRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    clientsRef.current = clients;
-  }, [clients]);
-
-  useEffect(() => {
-    salesRef.current = sales;
-  }, [sales]);
-
-  useEffect(() => {
-    installmentsRef.current = installments;
-  }, [installments]);
-
-  useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
 
   const mergeSettingsWithDefaults = useCallback(
     (rawSettings: Partial<Settings>, targetUser: User): Settings => {
@@ -3037,339 +2986,6 @@ export function useNexusState(user: User | null) {
   };
 
 
-  const generateIdfacePreRegistration = useCallback(
-    async (clientInput: Client): Promise<{
-      client: Client;
-      cadastroId: string;
-      link: string;
-      status: string;
-    }> => {
-      if (!uid) {
-        throw new Error('Usuário não autenticado.');
-      }
-
-      let targetClient = clientInput;
-      if (targetClient.id.startsWith('legacy::')) {
-        const created = await addClient({
-          name: targetClient.name,
-          cpf: targetClient.cpf,
-          rg: targetClient.rg,
-          phone: targetClient.phone || '',
-          email: targetClient.email,
-          address: targetClient.address,
-          income: targetClient.income,
-          notes: targetClient.notes,
-          documentFront: targetClient.documentFront,
-          documentBack: targetClient.documentBack,
-          deliveryProof: targetClient.deliveryProof,
-        });
-        if (!created) {
-          throw new Error('Não foi possível salvar a ficha do cliente antes de gerar o link.');
-        }
-        targetClient = created;
-      }
-
-      const apiRes = await createIdfaceCadastro({
-        id: targetClient.id,
-        nome: targetClient.name,
-        cpf: targetClient.cpf,
-        telefone: targetClient.phone,
-        email: targetClient.email,
-      });
-
-      const nowIso = new Date().toISOString();
-      const idfacePatch: Partial<Client> = {
-        idfaceCadastroId: apiRes.cadastro_id,
-        idfaceCadastroLink: apiRes.link,
-        idfaceStatus: apiRes.status || 'pendente',
-        idfaceUpdatedAt: nowIso,
-      };
-
-      await updateClient(targetClient.id, idfacePatch);
-
-      const updatedClient = {
-        ...targetClient,
-        ...idfacePatch,
-        updatedAt: nowIso,
-      };
-
-      return {
-        client: updatedClient,
-        cadastroId: apiRes.cadastro_id,
-        link: apiRes.link,
-        status: apiRes.status || 'pendente',
-      };
-    },
-    [uid, addClient, updateClient]
-  );
-
-  const generateIdfaceContract = useCallback(
-    async (
-      sale: Sale,
-      clientRecord?: Client | null
-    ): Promise<{
-      sale: Sale;
-      contratoId: string;
-      link: string;
-      status: string;
-    }> => {
-      if (!uid) {
-        throw new Error('Usuário não autenticado.');
-      }
-
-      const matchedClient =
-        clientRecord ||
-        (sale.clientId
-          ? clientsRef.current.find((c) => c.id === sale.clientId)
-          : undefined) ||
-        clientsRef.current.find(
-          (c) => c.name.trim().toLowerCase() === (sale.client || '').trim().toLowerCase()
-        ) ||
-        null;
-
-      const hasConcludedCadastro = Boolean(
-        matchedClient?.idfaceCadastroId &&
-          isIdfaceCadastroConcluded(matchedClient?.idfaceStatus)
-      );
-
-      const cleanId = (sale.id || '').substring(0, 8).toUpperCase();
-      const titulo = `Contrato CT-${cleanId} - ${sale.productName || 'Aparelho'}`.slice(0, 200);
-      const conteudo = buildCleanContractHtmlForIdface(
-        sale,
-        settingsRef.current,
-        installmentsRef.current,
-        matchedClient
-      );
-
-      const apiRes = await createIdfaceContrato({
-        referencia: sale.id,
-        titulo,
-        conteudo,
-        ...(hasConcludedCadastro
-          ? { cadastro_id: matchedClient!.idfaceCadastroId }
-          : {
-              signatario: {
-                nome: matchedClient?.name || sale.client,
-                cpf: sale.clientCpf || matchedClient?.cpf,
-                telefone: sale.clientPhone || matchedClient?.phone,
-                email: matchedClient?.email,
-              },
-            }),
-      });
-
-      const nowIso = new Date().toISOString();
-      const salePatch: Partial<Sale> = {
-        idfaceContratoId: apiRes.contrato_id,
-        idfaceContratoLink: apiRes.link,
-        idfaceStatus: apiRes.status || 'pendente',
-        idfaceUpdatedAt: nowIso,
-      };
-
-      const cleanSaleId = (sale.id || '').trim();
-      const updatedSale = sanitizeSaleForFirestore(
-        {
-          ...sale,
-          ...salePatch,
-        },
-        cleanSaleId
-      );
-
-      const nextSales = salesRef.current.map((s) =>
-        s.id === cleanSaleId || s.id === sale.id ? updatedSale : s
-      );
-      setSales(nextSales);
-      saveUserCached(uid, 'sales', nextSales);
-
-      try {
-        await updateDoc(doc(db, 'users', uid, 'sales', cleanSaleId), cleanData(salePatch));
-      } catch {
-        await setDoc(doc(db, 'users', uid, 'sales', cleanSaleId), updatedSale);
-      }
-
-      return {
-        sale: updatedSale,
-        contratoId: apiRes.contrato_id,
-        link: apiRes.link,
-        status: apiRes.status || 'pendente',
-      };
-    },
-    [uid]
-  );
-
-  const syncIdfaceRecords = useCallback(
-    async (options?: {
-      clientId?: string;
-      saleId?: string;
-      forceRefresh?: boolean;
-    }): Promise<{
-      updatedClientsCount: number;
-      updatedSalesCount: number;
-    }> => {
-      if (!uid) {
-        return { updatedClientsCount: 0, updatedSalesCount: 0 };
-      }
-
-      const currentClients = clientsRef.current.filter((c) => !c.id.startsWith('legacy::'));
-      const currentSales = salesRef.current;
-
-      const cadastrosQuery = options?.clientId
-        ? currentClients
-            .filter((c) => c.id === options.clientId)
-            .map((c) => ({ clientId: c.id, cadastroId: c.idfaceCadastroId }))
-        : currentClients.map((c) => ({ clientId: c.id, cadastroId: c.idfaceCadastroId }));
-
-      const contratosQuery = options?.saleId
-        ? currentSales
-            .filter((s) => s.id === options.saleId)
-            .map((s) => ({ saleId: s.id, contratoId: s.idfaceContratoId }))
-        : currentSales
-            .filter((s) => !s.saleType || s.saleType === 'crediario')
-            .map((s) => ({ saleId: s.id, contratoId: s.idfaceContratoId }));
-
-      const syncRes = await syncIdfaceUpdates({
-        cadastros: cadastrosQuery,
-        contratos: contratosQuery,
-        forceRefresh: Boolean(options?.forceRefresh),
-      });
-
-      let updatedClientsCount = 0;
-      for (const item of syncRes.cadastros || []) {
-        const matched = clientsRef.current.find(
-          (c) =>
-            !c.id.startsWith('legacy::') &&
-            ((item.clientId && c.id === item.clientId) ||
-              (item.cadastroId && c.idfaceCadastroId === item.cadastroId))
-        );
-        if (!matched) continue;
-
-        const nextPatch: Partial<Client> = {};
-        if (item.cadastroId && item.cadastroId !== matched.idfaceCadastroId) {
-          nextPatch.idfaceCadastroId = item.cadastroId;
-        }
-        if (item.link && item.link !== matched.idfaceCadastroLink) {
-          nextPatch.idfaceCadastroLink = item.link;
-        }
-        if (item.status && item.status !== matched.idfaceStatus) {
-          nextPatch.idfaceStatus = item.status;
-        }
-        if (item.name && item.name.trim() && item.name.trim() !== matched.name) {
-          nextPatch.name = item.name.trim();
-        }
-        if (item.cpf && item.cpf.trim() && item.cpf.trim() !== (matched.cpf || '')) {
-          nextPatch.cpf = item.cpf.trim();
-        }
-        if (item.rg && item.rg.trim() && item.rg.trim() !== (matched.rg || '')) {
-          nextPatch.rg = item.rg.trim();
-        }
-        if (item.phone && item.phone.trim() && item.phone.trim() !== (matched.phone || '')) {
-          nextPatch.phone = item.phone.trim();
-        }
-        if (item.email && item.email.trim() && item.email.trim() !== (matched.email || '')) {
-          nextPatch.email = item.email.trim();
-        }
-        if (item.address && item.address.trim() && item.address.trim() !== (matched.address || '')) {
-          nextPatch.address = item.address.trim();
-        }
-        if (item.income && item.income.trim() && item.income.trim() !== (matched.income || '')) {
-          nextPatch.income = item.income.trim();
-        }
-
-        if (Object.keys(nextPatch).length > 0) {
-          nextPatch.idfaceUpdatedAt = item.updatedAt || new Date().toISOString();
-          await updateClient(matched.id, nextPatch);
-          updatedClientsCount += 1;
-        }
-      }
-
-      let updatedSalesCount = 0;
-      for (const item of syncRes.contratos || []) {
-        const matched = salesRef.current.find(
-          (s) =>
-            (item.saleId && s.id === item.saleId) ||
-            (item.contratoId && s.idfaceContratoId === item.contratoId)
-        );
-        if (!matched) continue;
-
-        const nextPatch: Partial<Sale> = {};
-        if (item.contratoId && item.contratoId !== matched.idfaceContratoId) {
-          nextPatch.idfaceContratoId = item.contratoId;
-        }
-        if (item.link && item.link !== matched.idfaceContratoLink) {
-          nextPatch.idfaceContratoLink = item.link;
-        }
-        if (item.status && item.status !== matched.idfaceStatus) {
-          nextPatch.idfaceStatus = item.status;
-        }
-        if (item.status === 'assinado' && !matched.isSigned) {
-          nextPatch.isSigned = true;
-          nextPatch.signedAt = item.signedAt || item.updatedAt || new Date().toISOString();
-        }
-
-        if (Object.keys(nextPatch).length > 0) {
-          nextPatch.idfaceUpdatedAt = item.updatedAt || new Date().toISOString();
-          const cleanSaleId = (matched.id || '').trim();
-          const updatedSale = sanitizeSaleForFirestore(
-            {
-              ...matched,
-              ...nextPatch,
-            },
-            cleanSaleId
-          );
-          setSales((prev) => {
-            const next = prev.map((s) => (s.id === cleanSaleId || s.id === matched.id ? updatedSale : s));
-            saveUserCached(uid, 'sales', next);
-            return next;
-          });
-          try {
-            await updateDoc(doc(db, 'users', uid, 'sales', cleanSaleId), cleanData(nextPatch));
-          } catch {
-            await setDoc(doc(db, 'users', uid, 'sales', cleanSaleId), updatedSale);
-          }
-          updatedSalesCount += 1;
-        }
-      }
-
-      return { updatedClientsCount, updatedSalesCount };
-    },
-    [uid, updateClient]
-  );
-
-  // Automaticamente sincroniza atualizações pendentes do webhook IDface ao abrir logado ou retornar à aba
-  useEffect(() => {
-    if (!uid || isInitialLoading) {
-      if (!uid) {
-        lastAutoSyncUidRef.current = null;
-      }
-      return;
-    }
-
-    const runSilentAutoSync = () => {
-      const now = Date.now();
-      if (now - lastIdfaceSyncAtRef.current < 15000) return;
-      lastIdfaceSyncAtRef.current = now;
-      void syncIdfaceRecords({ forceRefresh: false }).catch(() => {
-        // Silent auto-sync: server or secret might not be configured yet
-      });
-    };
-
-    if (lastAutoSyncUidRef.current !== uid) {
-      lastAutoSyncUidRef.current = uid;
-      runSilentAutoSync();
-    }
-
-    const onVisibilityOrFocus = () => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      runSilentAutoSync();
-    };
-
-    window.addEventListener('focus', onVisibilityOrFocus);
-    document.addEventListener('visibilitychange', onVisibilityOrFocus);
-    return () => {
-      window.removeEventListener('focus', onVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
-    };
-  }, [uid, isInitialLoading, syncIdfaceRecords]);
-
   return {
     clients,
     products,
@@ -3401,9 +3017,6 @@ export function useNexusState(user: User | null) {
     resetDigitalSignature,
     syncPublicContract,
     syncSaleSignatureFromPublic,
-    generateIdfacePreRegistration,
-    generateIdfaceContract,
-    syncIdfaceRecords,
     isInitialLoading,
     migrationState,
     retryLegacyMigration,

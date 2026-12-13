@@ -1,19 +1,7 @@
-import {
-  LayoutDashboard,
-  TrendingUp,
-  Smartphone,
-  Users,
-  CreditCard,
-  FileSpreadsheet,
-  Calculator,
-  Settings,
-  LogOut,
-  X,
-  ArrowLeftRight,
-} from 'lucide-react';
+import { LayoutDashboard, Boxes, ShoppingBag, User, Calculator, LogOut, Settings, X, Receipt, BarChart3, ImagePlus } from 'lucide-react';
 import { Settings as SettingsType } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
-import { LogoEmblem } from './CommonUI';
+import { Logo } from './CommonUI';
 
 interface SidebarProps {
   activeView: string;
@@ -28,22 +16,6 @@ interface SidebarProps {
   setDesktopSidebarOpen: (open: boolean) => void;
 }
 
-function IdfaceBadgeIcon({ variant }: { variant: 'cadastro' | 'contrato' }) {
-  const isBlue = variant === 'contrato';
-  return (
-    <span
-      className={`w-[22px] h-[22px] rounded-md flex items-center justify-center text-[9px] font-black tracking-tighter shrink-0 border ${
-        isBlue
-          ? 'bg-[#2563EB] text-white border-[#3B82F6]/60'
-          : 'bg-[#18181B] text-zinc-100 border-white/[0.16]'
-      }`}
-      aria-hidden="true"
-    >
-      ID
-    </span>
-  );
-}
-
 export function Sidebar({
   activeView,
   setActiveView,
@@ -54,49 +26,39 @@ export function Sidebar({
   setIsMobileOpen,
   desktopSidebarOpen,
 }: SidebarProps) {
-  const menuItems: Array<{
-    id: string;
-    label: string;
-    icon?: typeof LayoutDashboard;
-    idBadge?: 'cadastro' | 'contrato';
-  }> = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'sales', label: 'Vendas', icon: TrendingUp },
-    { id: 'stock', label: 'Dispositivos', icon: Smartphone },
-    { id: 'idface_cadastro', label: 'Cadastro', idBadge: 'cadastro' },
-    { id: 'idface_contrato', label: 'Contrato', idBadge: 'contrato' },
-    { id: 'clients', label: 'Clientes', icon: Users },
-    { id: 'transactions', label: 'Transações', icon: CreditCard },
-    { id: 'reports', label: 'Relatórios', icon: FileSpreadsheet },
-    { id: 'simulation', label: 'Calculadora', icon: Calculator },
-    { id: 'settings', label: 'Configurações', icon: Settings },
+  const menuGroups = [
+    {
+      label: 'Principal',
+      items: [
+        { id: 'dashboard', label: 'Visão Geral', icon: LayoutDashboard },
+        { id: 'sales', label: 'Vendas & Recebíveis', icon: ShoppingBag },
+        { id: 'stock', label: 'Estoque', icon: Boxes },
+        { id: 'clients', label: 'Clientes', icon: User },
+      ],
+    },
+    {
+      label: 'Financeiro & Ferramentas',
+      items: [
+        { id: 'transactions', label: 'Transações', icon: Receipt },
+        { id: 'reports', label: 'Relatório & Caixa', icon: BarChart3 },
+        { id: 'simulation', label: 'Simulador', icon: Calculator },
+        { id: 'ad_studio', label: 'Anúncio 9:16', icon: ImagePlus },
+        { id: 'settings', label: 'Configurações', icon: Settings },
+      ],
+    },
   ];
 
   const renderContent = (isDrawer = false) => {
     const isCollapsed = collapsed && !isDrawer;
-    const companyDisplay = (settings.companyName || 'NEXUS COMMERCE').toUpperCase();
-    const roleDisplay = settings.userRole || 'Proprietário';
-
     return (
-      <div className="flex flex-col h-full bg-[#09090B]/95 backdrop-blur-2xl border-r border-white/[0.08] px-3.5 py-5 overflow-hidden select-none">
-        {/* Topo: Marca + fechar drawer */}
-        <div className={`flex items-center mb-5 ${isCollapsed ? 'justify-center' : 'justify-between px-1'}`}>
-          {isCollapsed ? (
-            <LogoEmblem sizeClass="w-9 h-9" />
-          ) : (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <LogoEmblem sizeClass="w-8 h-8" />
-              <span className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
-                Nexus <span className="text-zinc-400 font-normal">Commerce</span>
-              </span>
-            </div>
-          )}
-
+      <div className="flex flex-col h-full bg-[#121215]/95 backdrop-blur-2xl border-r border-white/[0.08] p-4 sm:p-5 overflow-hidden select-none">
+        <div className="flex items-center justify-between mb-6 px-1 pt-0.5">
+          <Logo showText={!isCollapsed} />
           {isDrawer && (
             <button
               type="button"
               onClick={() => setIsMobileOpen(false)}
-              className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
               aria-label="Fechar menu"
             >
               <X size={17} />
@@ -104,102 +66,70 @@ export function Sidebar({
           )}
         </div>
 
-        {/* Cartão da Empresa / Operador */}
-        {!isCollapsed && (
-          <button
-            type="button"
-            onClick={() => {
-              setActiveView('settings');
-              setIsMobileOpen(false);
-            }}
-            className="relative mb-5 w-full rounded-2xl bg-[#121215] hover:bg-[#16161A] border border-white/[0.10] hover:border-white/[0.20] p-3 flex items-center gap-3 text-left transition-colors overflow-hidden cursor-pointer shrink-0"
-            title="Configurar dados da loja e operador"
-          >
-            <span
-              className="absolute top-0 left-4 right-4 h-[1px] bg-gradient-to-r from-emerald-400/50 via-white/30 to-blue-400/50"
-              aria-hidden="true"
-            />
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0">
-              <ArrowLeftRight size={16} />
+        <nav className="flex-1 flex flex-col gap-5 overflow-y-auto custom-scrollbar pr-0.5">
+          {menuGroups.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              {!isCollapsed && (
+                <span className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  {group.label}
+                </span>
+              )}
+              {group.items.map((item) => {
+                const isActive = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveView(item.id);
+                      setIsMobileOpen(false);
+                    }}
+                    className={`flex items-center h-11 rounded-xl transition-colors duration-150 relative group cursor-pointer ${
+                      isActive
+                        ? 'bg-white/[0.1] text-white border border-white/[0.18] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent font-medium'
+                    } ${isCollapsed ? 'justify-center px-2' : 'px-3.5 gap-3'}`}
+                  >
+                    <item.icon
+                      size={18}
+                      className={`shrink-0 transition-colors duration-150 ${
+                        isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-200'
+                      }`}
+                    />
+                    {!isCollapsed && (
+                      <span className="truncate text-left text-[13px] tracking-tight whitespace-nowrap">
+                        {item.label}
+                      </span>
+                    )}
+                    {isActive && !isCollapsed && (
+                      <motion.div
+                        layoutId="active-sidebar-pill"
+                        className="absolute left-0 w-[3px] h-5 bg-white rounded-r-full shadow-[0_0_8px_rgba(255,255,255,0.45)]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            <div className="min-w-0 flex-1">
-              <strong className="text-xs font-semibold text-white tracking-tight block truncate">
-                {companyDisplay}
-              </strong>
-              <span className="text-[11px] text-zinc-400 block truncate mt-0.5">{roleDisplay}</span>
-            </div>
-            <LogoEmblem sizeClass="w-6 h-6" />
-          </button>
-        )}
-
-        {/* Navegação Vertical Limpa */}
-        <nav className="flex-1 flex flex-col gap-0.5 overflow-y-auto custom-scrollbar pr-0.5">
-          {menuItems.map((item) => {
-            const isActive = activeView === item.id;
-            const IconComp = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveView(item.id);
-                  setIsMobileOpen(false);
-                }}
-                className={`flex items-center h-11 rounded-xl transition-colors duration-150 relative group cursor-pointer ${
-                  isActive
-                    ? 'text-white font-semibold bg-white/[0.04]'
-                    : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.03] font-medium'
-                } ${isCollapsed ? 'justify-center px-2' : 'px-3.5 gap-3.5'}`}
-              >
-                {isActive && !isCollapsed && (
-                  <motion.div
-                    layoutId="active-sidebar-bar"
-                    className="absolute left-0 w-[3px] h-5 bg-[#A3E635] rounded-r-full"
-                  />
-                )}
-
-                {item.idBadge ? (
-                  <IdfaceBadgeIcon variant={item.idBadge} />
-                ) : IconComp ? (
-                  <IconComp
-                    size={19}
-                    strokeWidth={isActive ? 2.1 : 1.75}
-                    className={`shrink-0 transition-colors duration-150 ${
-                      isActive ? 'text-[#A3E635]' : 'text-zinc-400 group-hover:text-zinc-200'
-                    }`}
-                  />
-                ) : null}
-
-                {!isCollapsed && (
-                  <span className="truncate text-left text-[14px] tracking-tight whitespace-nowrap">
-                    {item.label}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          ))}
         </nav>
 
-        {/* Rodapé */}
-        <div className="mt-3 flex flex-col gap-2 border-t border-white/[0.08] pt-3.5">
+        <div className="mt-auto flex flex-col gap-2.5 border-t border-[#23272F] pt-4">
+          {/* User Card */}
           <button
             type="button"
             onClick={() => {
               setActiveView('settings');
               setIsMobileOpen(false);
             }}
-            className={`flex items-center gap-3 rounded-xl hover:bg-white/[0.04] transition-colors text-left cursor-pointer ${
-              isCollapsed ? 'justify-center p-2' : 'px-2.5 py-2'
+            className={`flex items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-[#23272F] transition-colors text-left cursor-pointer ${
+              isCollapsed ? 'justify-center p-2' : 'px-3 py-2.5'
             }`}
             title="Configurar perfil do operador"
           >
-            <div className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/[0.14] text-zinc-200 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+            <div className="w-9 h-9 rounded-full bg-white/[0.08] border border-white/[0.16] text-[#E5E7EB] flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
               {settings.profilePhoto ? (
-                <img
-                  src={settings.profilePhoto}
-                  alt={settings.userName || 'Operador'}
-                  className="w-full h-full object-cover"
-                />
+                <img src={settings.profilePhoto} alt={settings.userName || 'Operador'} className="w-full h-full object-cover" />
               ) : (
                 (settings.userName?.charAt(0) || 'U').toUpperCase()
               )}
@@ -207,11 +137,11 @@ export function Sidebar({
 
             {!isCollapsed && (
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-zinc-100 text-xs font-semibold truncate">
-                  {settings.userName || 'Operador'}
-                </span>
-                {settings.userFunction && (
-                  <span className="text-[11px] text-zinc-400 truncate">{settings.userFunction}</span>
+                <span className="text-zinc-100 text-xs font-semibold truncate">{settings.userName || 'Operador'}</span>
+                {(settings.userRole || settings.userFunction) && (
+                  <span className="text-[10px] text-zinc-400 truncate mt-0.5">
+                    {[settings.userRole, settings.userFunction].filter(Boolean).join(' · ')}
+                  </span>
                 )}
               </div>
             )}
@@ -220,8 +150,8 @@ export function Sidebar({
           <button
             type="button"
             onClick={onLogout}
-            className={`flex items-center h-10 rounded-xl text-zinc-400 hover:text-red-400 hover:bg-red-500/[0.08] transition-colors font-medium text-xs cursor-pointer ${
-              isCollapsed ? 'justify-center' : 'px-3 gap-3'
+            className={`flex items-center h-10 rounded-xl text-zinc-400 hover:text-red-400 hover:bg-red-500/[0.08] border border-transparent hover:border-red-500/20 transition-all font-medium text-xs cursor-pointer ${
+              isCollapsed ? 'justify-center' : 'px-3.5 gap-2.5'
             }`}
           >
             <LogOut size={16} className="shrink-0" />

@@ -18,8 +18,6 @@ import { StockView } from './components/views/StockView';
 import { SalesView } from './components/views/SalesView';
 import { TransactionsView } from './components/views/TransactionsView';
 import { ClientsView } from './components/views/ClientsView';
-import { IdfaceCadastroView } from './components/views/IdfaceCadastroView';
-import { IdfaceContratoView } from './components/views/IdfaceContratoView';
 import { SimulationView } from './components/views/SimulationView';
 import { SettingsView } from './components/views/SettingsView';
 
@@ -37,11 +35,9 @@ import { auth, signOut, resendVerificationEmail, linkAccountWithGoogle, translat
 import { Client, Installment, Product, Sale } from './types';
 
 const VIEW_TITLES: Record<string, string> = {
-  dashboard: 'Dashboard',
+  dashboard: 'Visão Geral',
   sales: 'Vendas & Recebíveis',
-  stock: 'Dispositivos & Estoque',
-  idface_cadastro: 'Cadastro · IDface',
-  idface_contrato: 'Contrato · IDface',
+  stock: 'Estoque de Produtos',
   clients: 'Carteira de Clientes',
   transactions: 'Transações & Recebimentos',
   reports: 'Relatório Mensal & Caixa',
@@ -84,9 +80,6 @@ export default function App() {
     resetDigitalSignature,
     syncPublicContract,
     syncSaleSignatureFromPublic,
-    generateIdfacePreRegistration,
-    generateIdfaceContract,
-    syncIdfaceRecords,
     isInitialLoading,
     migrationState,
     retryLegacyMigration,
@@ -944,9 +937,6 @@ export default function App() {
   const handleOpenShareSignModal = (sale: Sale) => {
     const enrichedSale = resolveSaleWithImei(sale);
     setShareSignModalSale(enrichedSale);
-    if (enrichedSale.idfaceContratoId) {
-      void syncIdfaceRecords({ saleId: enrichedSale.id, forceRefresh: false }).catch(() => {});
-    }
     const isCrediario = !enrichedSale.saleType || enrichedSale.saleType === 'crediario';
     const hasCompleteSig = Boolean(
       (enrichedSale.isSigned || enrichedSale.signature?.signed) &&
@@ -1839,44 +1829,6 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     setActiveView('sales');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  onGenerateIdfaceCadastro={generateIdfacePreRegistration}
-                  onSyncIdfaceClient={(clientId?: string, forceRefresh = true) =>
-                    syncIdfaceRecords({ clientId, forceRefresh })
-                  }
-                  onGenerateIdfaceContract={generateIdfaceContract}
-                  onSyncIdfaceSale={(saleId, forceRefresh = true) =>
-                    syncIdfaceRecords({ saleId, forceRefresh })
-                  }
-                  onShowToast={showToast}
-                />
-              )}
-
-              {activeView === 'idface_cadastro' && (
-                <IdfaceCadastroView
-                  clients={mergedClients}
-                  onAddClient={addClient}
-                  onGenerateIdfaceCadastro={generateIdfacePreRegistration}
-                  onSyncIdface={(clientId?: string, forceRefresh = true) =>
-                    syncIdfaceRecords({ clientId, forceRefresh })
-                  }
-                  onOpenClientProfile={(clientName) => {
-                    setSelectedClient(clientName);
-                    setActiveView('clients');
-                  }}
-                  onShowToast={showToast}
-                />
-              )}
-
-              {activeView === 'idface_contrato' && (
-                <IdfaceContratoView
-                  sales={sales}
-                  clients={mergedClients}
-                  money={money}
-                  onGenerateIdfaceContract={generateIdfaceContract}
-                  onSyncIdface={(saleId?: string, forceRefresh = true) =>
-                    syncIdfaceRecords({ saleId, forceRefresh })
-                  }
-                  onViewContract={handleViewContract}
                   onShowToast={showToast}
                 />
               )}
@@ -2010,10 +1962,6 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
           setAuditModalSale={setAuditModalSale}
           onSignOnDevice={(saleToSign) => setClientSigningSaleId(saleToSign.id)}
           onResetDigitalSignature={resetDigitalSignature}
-          onGenerateIdfaceContract={generateIdfaceContract}
-          onSyncIdfaceSale={(saleId, forceRefresh = true) =>
-            syncIdfaceRecords({ saleId, forceRefresh })
-          }
           confirmModal={confirmModal}
           setConfirmModal={setConfirmModal}
           toast={toast}

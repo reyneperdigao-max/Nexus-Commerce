@@ -13,7 +13,6 @@ import {
   Percent,
   Printer,
   Receipt,
-  RefreshCw,
   RotateCcw,
   Share2,
   ShieldCheck,
@@ -26,7 +25,6 @@ import { Client, Installment, Product, Sale, Settings } from '../types';
 import { extractDueDay, formatLocalDateBR, getLocalDateString, parseDateSafe, parseDateToMidnight } from '../lib/dateUtils';
 import { computeDeterministicDocHash, getSystemSellerName } from '../lib/pdfGenerator';
 import { CLIENT_ATTACHMENT_SLOTS, findClientForSale } from '../lib/attachmentUtils';
-import { getIdfaceStatusMeta } from '../lib/idfaceClient';
 import { SignatureAuditModal } from './SignatureAuditModal';
 import { ShareSigningLinkModal } from './ShareSigningLinkModal';
 import { LogoEmblem } from './CommonUI';
@@ -139,19 +137,6 @@ interface AppModalsProps {
   setAuditModalSale: (s: Sale | null) => void;
   onSignOnDevice: (sale: Sale) => void;
   onResetDigitalSignature: (saleId: string) => Promise<boolean>;
-  onGenerateIdfaceContract?: (
-    sale: Sale,
-    clientRecord?: Client | null
-  ) => Promise<{
-    sale: Sale;
-    contratoId: string;
-    link: string;
-    status: string;
-  }>;
-  onSyncIdfaceSale?: (
-    saleId: string,
-    forceRefresh?: boolean
-  ) => Promise<{ updatedClientsCount: number; updatedSalesCount: number }>;
 
   // Confirm Modal & Toast
   confirmModal: {
@@ -247,13 +232,10 @@ export function AppModals(props: AppModalsProps) {
     setAuditModalSale,
     onSignOnDevice,
     onResetDigitalSignature,
-    onGenerateIdfaceContract,
-    onSyncIdfaceSale,
     confirmModal,
     setConfirmModal,
     toast,
   } = props;
-  const [syncingContractIdfaceId, setSyncingContractIdfaceId] = useState<string | null>(null);
 
   const stripSignatureLocal = (sale: Sale): Sale => ({
     ...sale,
@@ -613,11 +595,6 @@ export function AppModals(props: AppModalsProps) {
                             Assinado
                           </span>
                         ) : null}
-                        {!isSaleReceipt && (activeContractSale.idfaceContratoId || activeContractSale.idfaceStatus) && (
-                          <span className="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-800 border border-zinc-300 text-[9px] font-black uppercase">
-                            IDface: {getIdfaceStatusMeta(activeContractSale.idfaceStatus, 'contrato').label}
-                          </span>
-                        )}
                       </div>
                       <p className="text-[10px] text-gray-500 font-bold uppercase">{activeContractSale.client}</p>
                     </div>
@@ -638,35 +615,10 @@ export function AppModals(props: AppModalsProps) {
                       <button
                         onClick={() => setShareSignModalSale(activeContractSale)}
                         className="h-9 px-3 rounded-xl bg-zinc-200 text-black hover:bg-zinc-300 border border-zinc-300 transition-all flex items-center gap-1.5 text-xs font-black uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer"
-                        title="Link de Assinatura Eletrônica e Contrato IDface"
+                        title="Link de Assinatura Eletrônica"
                       >
                         <Link2 size={14} />
                         <span className="hidden sm:inline">Assinatura</span>
-                      </button>
-                    )}
-
-                    {!isSaleReceipt && activeContractSale.idfaceContratoId && onSyncIdfaceSale && (
-                      <button
-                        onClick={async () => {
-                          setSyncingContractIdfaceId(activeContractSale.id);
-                          try {
-                            await onSyncIdfaceSale(activeContractSale.id, true);
-                            showToast('Status IDface sincronizado!');
-                          } catch (err: any) {
-                            showToast(err?.message || 'Erro ao sincronizar status IDface.', 'error');
-                          } finally {
-                            setSyncingContractIdfaceId(null);
-                          }
-                        }}
-                        disabled={syncingContractIdfaceId === activeContractSale.id}
-                        className="h-9 px-3 rounded-xl bg-zinc-100 border border-zinc-300 text-zinc-900 hover:bg-zinc-200 transition-all flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shadow-sm active:scale-95 cursor-pointer disabled:opacity-50"
-                        title="Atualizar status do contrato no IDface"
-                      >
-                        <RefreshCw
-                          size={14}
-                          className={syncingContractIdfaceId === activeContractSale.id ? 'animate-spin' : ''}
-                        />
-                        <span className="hidden sm:inline">Sincronizar IDface</span>
                       </button>
                     )}
 
@@ -2273,31 +2225,23 @@ export function AppModals(props: AppModalsProps) {
       )}
 
       {/* Modais de Assinatura Eletrônica & Auditoria */}
-      {shareSignModalSale && (() => {
-        const resolvedShareSale = sales.find((s) => s.id === shareSignModalSale.id) || shareSignModalSale;
-        const resolvedShareClient = findClientForSale(resolvedShareSale, clients);
-        return (
-          <ShareSigningLinkModal
-            key="modal-share-sign"
-            sale={resolvedShareSale}
-            settings={settings}
-            clientRecord={resolvedShareClient}
-            onClose={() => setShareSignModalSale(null)}
-            onSignOnDevice={(saleToSign) => {
-              setShareSignModalSale(null);
-              onSignOnDevice(saleToSign);
-            }}
-            onViewAudit={(saleForAudit) => {
-              setShareSignModalSale(null);
-              setAuditModalSale(saleForAudit);
-            }}
-            onResetSignature={(saleToReset) => handleRequestResetSignature(saleToReset)}
-            onGenerateIdfaceContract={onGenerateIdfaceContract}
-            onSyncIdfaceSale={onSyncIdfaceSale}
-            onShowToast={showToast}
-          />
-        );
-      })()}
+      {shareSignModalSale && (
+        <ShareSigningLinkModal
+          key="modal-share-sign"
+          sale={sales.find((s) => s.id === shareSignModalSale.id) || shareSignModalSale}
+          settings={settings}
+          onClose={() => setShareSignModalSale(null)}
+          onSignOnDevice={(saleToSign) => {
+            setShareSignModalSale(null);
+            onSignOnDevice(saleToSign);
+          }}
+          onViewAudit={(saleForAudit) => {
+            setShareSignModalSale(null);
+            setAuditModalSale(saleForAudit);
+          }}
+          onResetSignature={(saleToReset) => handleRequestResetSignature(saleToReset)}
+        />
+      )}
 
       {auditModalSale && (
         <SignatureAuditModal
