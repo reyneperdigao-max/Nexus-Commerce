@@ -18,6 +18,8 @@ import { StockView } from './components/views/StockView';
 import { SalesView } from './components/views/SalesView';
 import { TransactionsView } from './components/views/TransactionsView';
 import { ClientsView } from './components/views/ClientsView';
+import { IdfaceCadastroView } from './components/views/IdfaceCadastroView';
+import { IdfaceContratoView } from './components/views/IdfaceContratoView';
 import { SimulationView } from './components/views/SimulationView';
 import { SettingsView } from './components/views/SettingsView';
 
@@ -35,9 +37,11 @@ import { auth, signOut, resendVerificationEmail, linkAccountWithGoogle, translat
 import { Client, Installment, Product, Sale } from './types';
 
 const VIEW_TITLES: Record<string, string> = {
-  dashboard: 'Visão Geral',
+  dashboard: 'Dashboard',
   sales: 'Vendas & Recebíveis',
-  stock: 'Estoque de Produtos',
+  stock: 'Dispositivos & Estoque',
+  idface_cadastro: 'Cadastro · IDface',
+  idface_contrato: 'Contrato · IDface',
   clients: 'Carteira de Clientes',
   transactions: 'Transações & Recebimentos',
   reports: 'Relatório Mensal & Caixa',
@@ -1836,13 +1840,43 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   onGenerateIdfaceCadastro={generateIdfacePreRegistration}
-                  onSyncIdfaceClient={(clientId, forceRefresh = true) =>
+                  onSyncIdfaceClient={(clientId?: string, forceRefresh = true) =>
                     syncIdfaceRecords({ clientId, forceRefresh })
                   }
                   onGenerateIdfaceContract={generateIdfaceContract}
                   onSyncIdfaceSale={(saleId, forceRefresh = true) =>
                     syncIdfaceRecords({ saleId, forceRefresh })
                   }
+                  onShowToast={showToast}
+                />
+              )}
+
+              {activeView === 'idface_cadastro' && (
+                <IdfaceCadastroView
+                  clients={mergedClients}
+                  onAddClient={addClient}
+                  onGenerateIdfaceCadastro={generateIdfacePreRegistration}
+                  onSyncIdface={(clientId?: string, forceRefresh = true) =>
+                    syncIdfaceRecords({ clientId, forceRefresh })
+                  }
+                  onOpenClientProfile={(clientName) => {
+                    setSelectedClient(clientName);
+                    setActiveView('clients');
+                  }}
+                  onShowToast={showToast}
+                />
+              )}
+
+              {activeView === 'idface_contrato' && (
+                <IdfaceContratoView
+                  sales={sales}
+                  clients={mergedClients}
+                  money={money}
+                  onGenerateIdfaceContract={generateIdfaceContract}
+                  onSyncIdface={(saleId?: string, forceRefresh = true) =>
+                    syncIdfaceRecords({ saleId, forceRefresh })
+                  }
+                  onViewContract={handleViewContract}
                   onShowToast={showToast}
                 />
               )}

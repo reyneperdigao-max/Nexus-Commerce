@@ -131,10 +131,13 @@ async function startServer() {
               enforce: 'post',
               transform(code, id) {
                 const normalized = id.replace(/\\/g, '/');
-                if (normalized.endsWith('/vite/dist/client/client.mjs')) {
+                if (
+                  normalized.endsWith('/vite/dist/client/client.mjs') &&
+                  code.includes('const createWebSocketModuleRunnerTransport = (options) => {')
+                ) {
                   return code.replace(
-                    'transport.connect(createHMRHandler(handleMessage));',
-                    '/* HMR WebSocket disabled via DISABLE_HMR=true */'
+                    'const createWebSocketModuleRunnerTransport = (options) => {',
+                    'const createWebSocketModuleRunnerTransport = (_options) => ({ async connect() {}, disconnect() {}, send() {} });\nconst _unusedCreateWebSocketModuleRunnerTransport = (options) => {'
                   );
                 }
               },
