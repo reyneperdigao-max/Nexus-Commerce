@@ -42,11 +42,18 @@
         "cpf": { "type": "string", "maxLength": 40 },
         "rg": { "type": "string", "maxLength": 40 },
         "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 320 },
         "address": { "type": "string", "maxLength": 400 },
+        "income": { "type": "string", "maxLength": 120 },
         "notes": { "type": "string", "maxLength": 1000 },
         "documentFront": { "type": "string", "maxLength": 250000 },
         "documentBack": { "type": "string", "maxLength": 250000 },
         "deliveryProof": { "type": "string", "maxLength": 250000 },
+        "idfaceCadastroId": { "type": "string", "maxLength": 128 },
+        "idfaceCadastroLink": { "type": "string", "maxLength": 1024 },
+        "idfaceStatus": { "type": "string", "maxLength": 64 },
+        "idfaceFaceScore": { "type": "number" },
+        "idfaceUpdatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
         "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
       },
@@ -95,7 +102,11 @@
         "signerIp": { "type": "string", "maxLength": 128 },
         "signerUserAgent": { "type": "string", "maxLength": 1024 },
         "signatureHash": { "type": "string", "maxLength": 128 },
-        "signature": { "type": "object" }
+        "signature": { "type": "object" },
+        "idfaceContratoId": { "type": "string", "maxLength": 128 },
+        "idfaceContratoLink": { "type": "string", "maxLength": 1024 },
+        "idfaceStatus": { "type": "string", "maxLength": 64 },
+        "idfaceUpdatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
       },
       "required": ["productId", "productName", "client", "total", "installmentsCount", "installmentValue", "date", "status", "createdAt"]
     },
@@ -145,7 +156,8 @@
         "theme": { "type": "string", "enum": ["dark", "light"], "maxLength": 16 },
         "whatsappTemplate": { "type": "string", "maxLength": 4000 },
         "currentOperator": { "type": "string", "maxLength": 32 },
-        "capitalSyncV2": { "type": "boolean" }
+        "capitalSyncV2": { "type": "boolean" },
+        "idfaceStoreLink": { "type": "string", "maxLength": 1024 }
       }
     },
     "MigrationStatus": {

@@ -58,11 +58,18 @@ export interface Client {
   cpf?: string;
   rg?: string;
   phone: string;
+  email?: string;
   address?: string;
+  income?: string;
   notes?: string;
   documentFront?: string;
   documentBack?: string;
   deliveryProof?: string;
+  idfaceCadastroId?: string;
+  idfaceCadastroLink?: string;
+  idfaceStatus?: string;
+  idfaceFaceScore?: number;
+  idfaceUpdatedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -107,6 +114,10 @@ export interface Sale {
   signerIp?: string;
   signerUserAgent?: string;
   signatureHash?: string;
+  idfaceContratoId?: string;
+  idfaceContratoLink?: string;
+  idfaceStatus?: string;
+  idfaceUpdatedAt?: string;
 }
 
 export interface Settings {
@@ -129,6 +140,7 @@ export interface Settings {
   whatsappTemplate?: string;
   currentOperator?: 'operator1' | 'operator2';
   capitalSyncV2?: boolean;
+  idfaceStoreLink?: string;
   op1Name?: string;
   op1Role?: string;
   op1Function?: string;

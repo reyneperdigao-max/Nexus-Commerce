@@ -96,8 +96,9 @@ service cloud.firestore {
     function isValidClient(data) {
       return data.keys().hasAll(['name', 'createdAt'])
         && data.keys().hasOnly([
-          'id', 'name', 'cpf', 'rg', 'phone', 'address', 'notes',
+          'id', 'name', 'cpf', 'rg', 'phone', 'email', 'address', 'income', 'notes',
           'documentFront', 'documentBack', 'deliveryProof',
+          'idfaceCadastroId', 'idfaceCadastroLink', 'idfaceStatus', 'idfaceFaceScore', 'idfaceUpdatedAt',
           'createdAt', 'updatedAt'
         ])
         && optStr(data, 'id', 128)
@@ -105,11 +106,18 @@ service cloud.firestore {
         && optStr(data, 'cpf', 40)
         && optStr(data, 'rg', 40)
         && optStr(data, 'phone', 40)
+        && optStr(data, 'email', 320)
         && optStr(data, 'address', 400)
+        && optStr(data, 'income', 120)
         && optStr(data, 'notes', 1000)
         && optStr(data, 'documentFront', 250000)
         && optStr(data, 'documentBack', 250000)
         && optStr(data, 'deliveryProof', 250000)
+        && optStr(data, 'idfaceCadastroId', 128)
+        && optStr(data, 'idfaceCadastroLink', 1024)
+        && optStr(data, 'idfaceStatus', 64)
+        && optNum(data, 'idfaceFaceScore')
+        && optStr(data, 'idfaceUpdatedAt', 64)
         && data.createdAt is string && data.createdAt.size() <= 64
         && optStr(data, 'updatedAt', 64);
     }
@@ -128,7 +136,8 @@ service cloud.firestore {
           'deviceBasePrice', 'cardInstallments', 'cardInstallmentValue', 'cardTotalCharged',
           'cardDownPaymentMethod', 'cardFinancedAmount',
           'isSigned', 'signatureImage',
-          'signedAt', 'signerIp', 'signerUserAgent', 'signatureHash', 'signature'
+          'signedAt', 'signerIp', 'signerUserAgent', 'signatureHash', 'signature',
+          'idfaceContratoId', 'idfaceContratoLink', 'idfaceStatus', 'idfaceUpdatedAt'
         ])
         && optStr(data, 'id', 128)
         && data.productId is string && data.productId.size() <= 128
@@ -168,7 +177,11 @@ service cloud.firestore {
         && optStr(data, 'signerIp', 128)
         && optStr(data, 'signerUserAgent', 1024)
         && optStr(data, 'signatureHash', 128)
-        && (!('signature' in data) || isValidSignatureAudit(data.signature));
+        && (!('signature' in data) || isValidSignatureAudit(data.signature))
+        && optStr(data, 'idfaceContratoId', 128)
+        && optStr(data, 'idfaceContratoLink', 1024)
+        && optStr(data, 'idfaceStatus', 64)
+        && optStr(data, 'idfaceUpdatedAt', 64);
     }
 
     function isValidInstallment(data) {
@@ -226,7 +239,7 @@ service cloud.firestore {
           'userName', 'userRole', 'userFunction', 'userEmail', 'profilePhoto',
           'pixName', 'pixKey', 'pixType', 'companyName', 'companyDocument',
           'companyPhone', 'companyAddress', 'city', 'currency', 'language', 'theme',
-          'whatsappTemplate', 'currentOperator', 'capitalSyncV2',
+          'whatsappTemplate', 'currentOperator', 'capitalSyncV2', 'idfaceStoreLink',
           'op1Name', 'op1Role', 'op1Function', 'op1Email', 'op1Photo',
           'op1PixName', 'op1PixKey', 'op1PixType',
           'op2Name', 'op2Role', 'op2Function', 'op2Email', 'op2Photo',
@@ -251,6 +264,7 @@ service cloud.firestore {
         && optStr(data, 'whatsappTemplate', 4000)
         && optStr(data, 'currentOperator', 32)
         && optBool(data, 'capitalSyncV2')
+        && optStr(data, 'idfaceStoreLink', 1024)
         && optStr(data, 'op1Name', 200)
         && optStr(data, 'op1Role', 120)
         && optStr(data, 'op1Function', 120)

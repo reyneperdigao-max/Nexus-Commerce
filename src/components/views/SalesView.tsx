@@ -181,6 +181,7 @@ export function SalesView({
   const [newClientCpf, setNewClientCpf] = useState('');
   const [newClientRg, setNewClientRg] = useState('');
   const [newClientPhone, setNewClientPhone] = useState('');
+  const [newClientEmail, setNewClientEmail] = useState('');
   const [newClientAddress, setNewClientAddress] = useState('');
   const [newClientNotes, setNewClientNotes] = useState('');
   const [newClientAttachments, setNewClientAttachments] = useState<
@@ -289,6 +290,7 @@ export function SalesView({
     setNewClientCpf('');
     setNewClientRg('');
     setNewClientPhone('');
+    setNewClientEmail('');
     setNewClientAddress('');
     setNewClientNotes('');
     setNewClientAttachments({});
@@ -550,6 +552,7 @@ export function SalesView({
           cpf: newClientCpf.trim() || undefined,
           rg: newClientRg.trim() || undefined,
           phone: newClientPhone.trim(),
+          email: newClientEmail.trim() || undefined,
           address: newClientAddress.trim() || undefined,
           notes: newClientNotes.trim() || undefined,
           documentFront: newClientAttachments.documentFront || undefined,
@@ -562,6 +565,7 @@ export function SalesView({
           setNewClientCpf('');
           setNewClientRg('');
           setNewClientPhone('');
+          setNewClientEmail('');
           setNewClientAddress('');
           setNewClientNotes('');
           setNewClientAttachments({});
@@ -773,16 +777,29 @@ export function SalesView({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
-                <input
-                  type="text"
-                  maxLength={40}
-                  value={newClientPhone}
-                  onChange={(e) => setNewClientPhone(e.target.value)}
-                  placeholder="(00) 00000-0000"
-                  className="fintech-input"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    value={newClientPhone}
+                    onChange={(e) => setNewClientPhone(e.target.value)}
+                    placeholder="(00) 00000-0000"
+                    className="fintech-input"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-zinc-300">E-mail</label>
+                  <input
+                    type="email"
+                    maxLength={320}
+                    value={newClientEmail}
+                    onChange={(e) => setNewClientEmail(e.target.value)}
+                    placeholder="cliente@email.com (Opcional)"
+                    className="fintech-input"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-col gap-1.5">

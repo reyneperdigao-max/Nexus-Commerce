@@ -28,6 +28,12 @@ import {
   Upload,
   FileCheck2,
   Eye,
+  Mail,
+  Wallet,
+  RefreshCw,
+  Link2,
+  Copy,
+  ExternalLink,
 } from 'lucide-react';
 import { Client, Installment, Sale } from '../../types';
 import { formatLocalDateBR, parseDateToMidnight } from '../../lib/dateUtils';
@@ -38,6 +44,11 @@ import {
   compressDocumentImage,
   getClientAttachmentCount,
 } from '../../lib/attachmentUtils';
+import {
+  buildWhatsAppDirectUrl,
+  copyTextToClipboard,
+  getIdfaceStatusMeta,
+} from '../../lib/idfaceClient';
 
 interface ClientsViewProps {
   clients: Client[];
@@ -73,6 +84,29 @@ interface ClientsViewProps {
   onShareSaleTableWhatsApp: (sale: Sale) => void;
   onUpdateSaleCost: (saleId: string, costPrice: number) => Promise<boolean>;
   onStartNewSaleForClient?: (client: Client) => void;
+  onGenerateIdfaceCadastro: (client: Client) => Promise<{
+    client: Client;
+    cadastroId: string;
+    link: string;
+    status: string;
+  }>;
+  onSyncIdfaceClient: (
+    clientId?: string,
+    forceRefresh?: boolean
+  ) => Promise<{ updatedClientsCount: number; updatedSalesCount: number }>;
+  onGenerateIdfaceContract: (
+    sale: Sale,
+    clientRecord?: Client | null
+  ) => Promise<{
+    sale: Sale;
+    contratoId: string;
+    link: string;
+    status: string;
+  }>;
+  onSyncIdfaceSale: (
+    saleId: string,
+    forceRefresh?: boolean
+  ) => Promise<{ updatedClientsCount: number; updatedSalesCount: number }>;
   onShowToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
@@ -129,11 +163,38 @@ export function ClientsView({
   onShareSaleTableWhatsApp,
   onUpdateSaleCost,
   onStartNewSaleForClient,
+  onGenerateIdfaceCadastro,
+  onSyncIdfaceClient,
+  onGenerateIdfaceContract,
+  onSyncIdfaceSale,
   onShowToast,
 }: ClientsViewProps) {
   const [editingCostSaleId, setEditingCostSaleId] = useState<string | null>(null);
   const [editingCostValue, setEditingCostValue] = useState<string>('');
   const [savingCostSaleId, setSavingCostSaleId] = useState<string | null>(null);
+
+  const [idfaceCadastroBusy, setIdfaceCadastroBusy] = useState(false);
+  const [idfaceClientSyncBusy, setIdfaceClientSyncBusy] = useState(false);
+  const [idfaceGlobalSyncBusy, setIdfaceGlobalSyncBusy] = useState(false);
+  const [idfaceCopiedKey, setIdfaceCopiedKey] = useState<string | null>(null);
+  const [idfaceSaleBusyId, setIdfaceSaleBusyId] = useState<string | null>(null);
+  const [idfaceSaleSyncBusyId, setIdfaceSaleSyncBusyId] = useState<string | null>(null);
+
+  // Quick IDface Modal (top of Clients tab)
+  const [showQuickIdfaceModal, setShowQuickIdfaceModal] = useState(false);
+  const [quickIdfaceMode, setQuickIdfaceMode] = useState<'existing' | 'new'>('existing');
+  const [quickIdfaceSearch, setQuickIdfaceSearch] = useState('');
+  const [quickIdfaceSelectedClientId, setQuickIdfaceSelectedClientId] = useState<string>('');
+  const [quickIdfaceName, setQuickIdfaceName] = useState('');
+  const [quickIdfaceCpf, setQuickIdfaceCpf] = useState('');
+  const [quickIdfacePhone, setQuickIdfacePhone] = useState('');
+  const [quickIdfaceEmail, setQuickIdfaceEmail] = useState('');
+  const [quickIdfaceBusy, setQuickIdfaceBusy] = useState(false);
+  const [quickIdfaceResult, setQuickIdfaceResult] = useState<{
+    client: Client;
+    link: string;
+    status: string;
+  } | null>(null);
 
   const [showClientModal, setShowClientModal] = useState(false);
   const [editingClientRecord, setEditingClientRecord] = useState<Client | null>(null);
@@ -141,7 +202,9 @@ export function ClientsView({
   const [clientCpfInput, setClientCpfInput] = useState('');
   const [clientRgInput, setClientRgInput] = useState('');
   const [clientPhoneInput, setClientPhoneInput] = useState('');
+  const [clientEmailInput, setClientEmailInput] = useState('');
   const [clientAddressInput, setClientAddressInput] = useState('');
+  const [clientIncomeInput, setClientIncomeInput] = useState('');
   const [clientNotesInput, setClientNotesInput] = useState('');
   const [clientAttachments, setClientAttachments] = useState<
     Partial<Record<ClientAttachmentKey, string>>
@@ -158,7 +221,9 @@ export function ClientsView({
     setClientCpfInput(existing?.cpf || '');
     setClientRgInput(existing?.rg || '');
     setClientPhoneInput(existing?.phone || '');
+    setClientEmailInput(existing?.email || '');
     setClientAddressInput(existing?.address || '');
+    setClientIncomeInput(existing?.income || '');
     setClientNotesInput(existing?.notes || '');
     setClientAttachments({
       documentFront: existing?.documentFront,
@@ -214,7 +279,9 @@ export function ClientsView({
         cpf: clientCpfInput.trim() || undefined,
         rg: clientRgInput.trim() || undefined,
         phone: clientPhoneInput.trim(),
+        email: clientEmailInput.trim() || undefined,
         address: clientAddressInput.trim() || undefined,
+        income: clientIncomeInput.trim() || undefined,
         notes: clientNotesInput.trim() || undefined,
         documentFront: clientAttachments.documentFront || undefined,
         documentBack: clientAttachments.documentBack || undefined,
@@ -295,11 +362,92 @@ export function ClientsView({
     }
   };
 
+  const selectedClientRecord = selectedClient
+    ? clients.find((c) => c.name.trim().toLowerCase() === selectedClient.trim().toLowerCase())
+    : undefined;
+
+  const openQuickIdfaceGenerator = () => {
+    setQuickIdfaceMode(clients.length > 0 ? 'existing' : 'new');
+    setQuickIdfaceSearch('');
+    setQuickIdfaceSelectedClientId('');
+    setQuickIdfaceName('');
+    setQuickIdfaceCpf('');
+    setQuickIdfacePhone('');
+    setQuickIdfaceEmail('');
+    setQuickIdfaceResult(null);
+    setShowQuickIdfaceModal(true);
+  };
+
+  const handleGlobalIdfaceSync = async () => {
+    setIdfaceGlobalSyncBusy(true);
+    try {
+      const res = await onSyncIdfaceClient(undefined, true);
+      if (res.updatedClientsCount > 0 || res.updatedSalesCount > 0) {
+        onShowToast(
+          `IDface sincronizado: ${res.updatedClientsCount} cliente(s) atualizado(s)!`
+        );
+      } else {
+        onShowToast('IDface sincronizado! Nenhuma alteração pendente encontrada.');
+      }
+    } catch (err: any) {
+      onShowToast(err?.message || 'Erro ao sincronizar dados com o IDface.', 'error');
+    } finally {
+      setIdfaceGlobalSyncBusy(false);
+    }
+  };
+
+  const handleTopGenerateIdfaceForSelected = async () => {
+    if (!selectedClient) return;
+    const effectiveClient: Client = selectedClientRecord || {
+      id: `legacy::${selectedClient}`,
+      name: selectedClient,
+      phone: '',
+      createdAt: new Date().toISOString(),
+    };
+    setIdfaceCadastroBusy(true);
+    try {
+      const res = await onGenerateIdfaceCadastro(effectiveClient);
+      if (res.client.name !== selectedClient) {
+        setSelectedClient(res.client.name);
+      }
+      if (res.link) {
+        await copyTextToClipboard(res.link);
+        setIdfaceCopiedKey('client');
+        setTimeout(() => setIdfaceCopiedKey(null), 2500);
+      }
+      onShowToast('Link de pré-cadastro IDface gerado e copiado!');
+    } catch (err: any) {
+      onShowToast(err?.message || 'Não foi possível gerar o link IDface.', 'error');
+    } finally {
+      setIdfaceCadastroBusy(false);
+    }
+  };
+
+  const handleTopSyncIdfaceForSelected = async () => {
+    setIdfaceClientSyncBusy(true);
+    try {
+      const targetId =
+        selectedClientRecord && !selectedClientRecord.id.startsWith('legacy::')
+          ? selectedClientRecord.id
+          : undefined;
+      const res = await onSyncIdfaceClient(targetId, true);
+      onShowToast(
+        res.updatedClientsCount > 0
+          ? 'Dados do cliente atualizados com o IDface!'
+          : 'Cadastro já está sincronizado com o IDface.'
+      );
+    } catch (err: any) {
+      onShowToast(err?.message || 'Erro ao sincronizar dados com o IDface.', 'error');
+    } finally {
+      setIdfaceClientSyncBusy(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5 animate-view-enter">
       {/* Header */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {selectedClient && (
               <button
@@ -323,15 +471,58 @@ export function ClientsView({
             </div>
           </div>
 
-          {!selectedClient && (
-            <button
-              type="button"
-              onClick={() => openClientFormModal(null)}
-              className="h-10 sm:h-11 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 w-full sm:w-auto"
-            >
-              <UserPlus size={15} strokeWidth={2.4} />
-              <span>Cadastrar Cliente</span>
-            </button>
+          {selectedClient ? (
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+              <button
+                type="button"
+                disabled={idfaceCadastroBusy || idfaceClientSyncBusy}
+                onClick={handleTopGenerateIdfaceForSelected}
+                className="h-10 sm:h-11 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 flex-1 sm:flex-initial"
+              >
+                <Link2 size={15} strokeWidth={2.3} />
+                <span>{idfaceCadastroBusy ? 'Gerando...' : 'Gerar Link IDface'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={idfaceClientSyncBusy || idfaceCadastroBusy}
+                onClick={handleTopSyncIdfaceForSelected}
+                className="h-10 sm:h-11 px-4 rounded-xl bg-[#121215] hover:bg-white/[0.08] border border-white/[0.18] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 flex-1 sm:flex-initial"
+              >
+                <RefreshCw size={14} className={idfaceClientSyncBusy ? 'animate-spin' : ''} />
+                <span>{idfaceClientSyncBusy ? 'Sincronizando...' : 'Sincronizar IDface'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+              <button
+                type="button"
+                onClick={openQuickIdfaceGenerator}
+                className="h-10 sm:h-11 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer flex-1 sm:flex-initial"
+              >
+                <Link2 size={15} strokeWidth={2.3} />
+                <span>Gerar Link IDface</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={idfaceGlobalSyncBusy}
+                onClick={handleGlobalIdfaceSync}
+                className="h-10 sm:h-11 px-4 rounded-xl bg-[#121215] hover:bg-white/[0.08] border border-white/[0.18] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 flex-1 sm:flex-initial"
+              >
+                <RefreshCw size={14} className={idfaceGlobalSyncBusy ? 'animate-spin' : ''} />
+                <span>{idfaceGlobalSyncBusy ? 'Sincronizando...' : 'Sincronizar IDface'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openClientFormModal(null)}
+                className="h-10 sm:h-11 px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer w-full sm:w-auto"
+              >
+                <UserPlus size={15} strokeWidth={2.2} />
+                <span>Cadastrar Cliente</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -360,7 +551,11 @@ export function ClientsView({
             const clientRecord = clients.find(
               (c) => c.name.trim().toLowerCase() === selectedClient.trim().toLowerCase()
             );
-            const clientSales = sales.filter((s) => s.client === selectedClient);
+            const clientSales = sales.filter(
+              (s) =>
+                (clientRecord && !clientRecord.id.startsWith('legacy::') && s.clientId === clientRecord.id) ||
+                s.client === selectedClient
+            );
             const pend = installments
               .filter((i) => i.client === selectedClient && i.status === 'Pendente')
               .reduce((acc, i) => acc + (Number(i.value) || 0), 0);
@@ -486,6 +681,18 @@ export function ClientsView({
                         WhatsApp: <strong className="text-white">{clientRecord?.phone || 'Não informado'}</strong>
                       </span>
                     </div>
+                    <div className="flex items-center gap-2 text-zinc-300">
+                      <Mail size={13} className="text-zinc-400 shrink-0" />
+                      <span className="truncate">
+                        E-mail: <strong className="text-white">{clientRecord?.email || 'Não informado'}</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-zinc-300">
+                      <Wallet size={13} className="text-zinc-400 shrink-0" />
+                      <span className="truncate tabular-nums">
+                        Renda: <strong className="text-white">{clientRecord?.income || 'Não informada'}</strong>
+                      </span>
+                    </div>
                     <div className="flex items-start gap-2 text-zinc-300">
                       <MapPin size={13} className="text-zinc-400 shrink-0 mt-0.5" />
                       <span className="leading-relaxed break-words text-zinc-200">
@@ -499,6 +706,182 @@ export function ClientsView({
                     )}
                   </div>
                 </div>
+
+                {/* IDface · Pré-Cadastro & Verificação */}
+                {(() => {
+                  const idfaceMeta = getIdfaceStatusMeta(clientRecord?.idfaceStatus, 'cadastro');
+                  const cadastroBadgeClass =
+                    idfaceMeta.tone === 'success'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : idfaceMeta.tone === 'warning'
+                        ? 'bg-amber-500/15 text-amber-200 border-amber-500/30'
+                        : idfaceMeta.tone === 'danger'
+                          ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                          : 'bg-white/[0.05] text-zinc-300 border-white/[0.12]';
+                  const effectiveClientForIdface: Client = clientRecord || {
+                    id: `legacy::${selectedClient}`,
+                    name: selectedClient,
+                    phone: '',
+                    createdAt: new Date().toISOString(),
+                  };
+                  const cadastroLink = clientRecord?.idfaceCadastroLink;
+                  const whatsappPreCadUrl = cadastroLink
+                    ? buildWhatsAppDirectUrl(
+                        clientRecord?.phone,
+                        `Olá ${selectedClient}! Para concluirmos seu pré-cadastro com segurança e verificação de documentos, acesse o link abaixo:\n\n${cadastroLink}`
+                      )
+                    : '';
+
+                  return (
+                    <div className="w-full p-4 rounded-xl bg-[#09090B] border border-white/[0.10] text-left flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                        <div>
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300 block">
+                            IDface · Pré-Cadastro
+                          </span>
+                          <span className="text-[10px] text-zinc-400">
+                            Verificação cadastral (endereço e renda)
+                          </span>
+                        </div>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${cadastroBadgeClass}`}
+                        >
+                          {idfaceMeta.label}
+                        </span>
+                      </div>
+
+                      {cadastroLink && (
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              readOnly
+                              value={cadastroLink}
+                              className="w-full h-9 bg-[#121215] border border-white/[0.10] rounded-lg px-2.5 font-mono text-[11px] text-zinc-200 outline-none select-all"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await copyTextToClipboard(cadastroLink);
+                                setIdfaceCopiedKey('client');
+                                onShowToast('Link de pré-cadastro IDface copiado!');
+                                setTimeout(() => setIdfaceCopiedKey(null), 2000);
+                              }}
+                              className="h-9 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              {idfaceCopiedKey === 'client' ? (
+                                <Check size={12} className="text-emerald-400" />
+                              ) : (
+                                <Copy size={12} />
+                              )}
+                              <span>{idfaceCopiedKey === 'client' ? 'Copiado' : 'Copiar'}</span>
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <a
+                              href={whatsappPreCadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <MessageCircle size={13} />
+                              <span>WhatsApp</span>
+                            </a>
+                            <a
+                              href={cadastroLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-zinc-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <ExternalLink size={12} />
+                              <span>Abrir Link</span>
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={idfaceCadastroBusy || idfaceClientSyncBusy}
+                          onClick={async () => {
+                            setIdfaceCadastroBusy(true);
+                            try {
+                              const res = await onGenerateIdfaceCadastro(effectiveClientForIdface);
+                              if (res.client.name !== selectedClient) {
+                                setSelectedClient(res.client.name);
+                              }
+                              if (res.link) {
+                                await copyTextToClipboard(res.link);
+                                setIdfaceCopiedKey('client');
+                                setTimeout(() => setIdfaceCopiedKey(null), 2500);
+                              }
+                              onShowToast('Link de pré-cadastro IDface gerado e copiado!');
+                            } catch (err: any) {
+                              onShowToast(
+                                err?.message || 'Não foi possível gerar o pré-cadastro no IDface.',
+                                'error'
+                              );
+                            } finally {
+                              setIdfaceCadastroBusy(false);
+                            }
+                          }}
+                          className="flex-1 h-9 px-3 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Link2 size={12} />
+                          <span>
+                            {idfaceCadastroBusy
+                              ? 'Gerando...'
+                              : cadastroLink
+                                ? 'Novo Link Pré-Cadastro'
+                                : 'Gerar Link Pré-Cadastro'}
+                          </span>
+                        </button>
+
+                        {clientRecord && !clientRecord.id.startsWith('legacy::') && (
+                          <button
+                            type="button"
+                            disabled={idfaceClientSyncBusy || idfaceCadastroBusy}
+                            onClick={async () => {
+                              setIdfaceClientSyncBusy(true);
+                              try {
+                                const res = await onSyncIdfaceClient(clientRecord.id, true);
+                                onShowToast(
+                                  res.updatedClientsCount > 0
+                                    ? 'Ficha do cliente sincronizada com o IDface!'
+                                    : 'Nenhuma nova atualização do IDface para este cliente.'
+                                );
+                              } catch (err: any) {
+                                onShowToast(
+                                  err?.message || 'Erro ao sincronizar dados com o IDface.',
+                                  'error'
+                                );
+                              } finally {
+                                setIdfaceClientSyncBusy(false);
+                              }
+                            }}
+                            className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                            title="Sincronizar dados verificados do IDface"
+                          >
+                            <RefreshCw
+                              size={12}
+                              className={idfaceClientSyncBusy ? 'animate-spin' : ''}
+                            />
+                            <span>{idfaceClientSyncBusy ? 'Sincronizando...' : 'Sincronizar'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {clientRecord?.idfaceUpdatedAt && (
+                        <span className="text-[10px] text-zinc-500">
+                          Última atualização IDface:{' '}
+                          {new Date(clientRecord.idfaceUpdatedAt).toLocaleString('pt-BR')}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Documentação e Comprovantes (Anexo I dos Contratos) */}
                 {(() => {
@@ -676,14 +1059,26 @@ export function ClientsView({
               </div>
               <span className="text-xs font-medium text-zinc-300 tabular-figure tabular-nums">
                 {(() => {
-                  const count = sales.filter((s) => s.client === selectedClient).length;
+                  const count = sales.filter(
+                    (s) =>
+                      (selectedClientRecord &&
+                        !selectedClientRecord.id.startsWith('legacy::') &&
+                        s.clientId === selectedClientRecord.id) ||
+                      s.client === selectedClient
+                  ).length;
                   return `${count} ${count === 1 ? 'registro' : 'registros'}`;
                 })()}
               </span>
             </div>
 
             {sales
-              .filter((s) => s.client === selectedClient)
+              .filter(
+                (s) =>
+                  (selectedClientRecord &&
+                    !selectedClientRecord.id.startsWith('legacy::') &&
+                    s.clientId === selectedClientRecord.id) ||
+                  s.client === selectedClient
+              )
               .map((sale) => {
                 const isExpanded = expandedSaleId === sale.id;
                 const isReceiptSale = sale.saleType === 'pix' || sale.saleType === 'credit_card';
@@ -1029,6 +1424,155 @@ export function ClientsView({
                           </button>
                         </div>
 
+                        {/* IDface Contrato Digital */}
+                        {!isReceiptSale &&
+                          (() => {
+                            const contractMeta = getIdfaceStatusMeta(sale.idfaceStatus, 'contrato');
+                            const contractBadgeClass =
+                              contractMeta.tone === 'success'
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : contractMeta.tone === 'warning'
+                                  ? 'bg-amber-500/15 text-amber-200 border-amber-500/30'
+                                  : contractMeta.tone === 'danger'
+                                    ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                                    : 'bg-white/[0.05] text-zinc-300 border-white/[0.12]';
+                            const isBusyGen = idfaceSaleBusyId === sale.id;
+                            const isBusySync = idfaceSaleSyncBusyId === sale.id;
+                            const contractLink = sale.idfaceContratoLink;
+                            const whatsappContractUrl = contractLink
+                              ? buildWhatsAppDirectUrl(
+                                  sale.clientPhone || selectedClientRecord?.phone,
+                                  `Olá ${sale.client}! Seu contrato Nº CT-${sale.id.substring(0, 8).toUpperCase()} está pronto para assinatura eletrônica via IDface:\n\n${contractLink}`
+                                )
+                              : '';
+
+                            return (
+                              <div className="p-4 rounded-xl bg-[#121215] border border-white/[0.08] flex flex-col gap-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div>
+                                    <span className="text-xs font-semibold text-zinc-200 block">
+                                      Contrato Eletrônico IDface
+                                    </span>
+                                    <span className="text-[11px] text-zinc-400">
+                                      {sale.idfaceContratoId
+                                        ? `ID ${sale.idfaceContratoId}`
+                                        : 'Envie o HTML limpo do contrato para assinatura sem envio automático de WhatsApp pela API'}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${contractBadgeClass}`}
+                                  >
+                                    {contractMeta.label}
+                                  </span>
+                                </div>
+
+                                {contractLink && (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                      type="text"
+                                      readOnly
+                                      value={contractLink}
+                                      className="flex-1 min-w-[200px] h-9 bg-[#09090B] border border-white/[0.10] rounded-lg px-2.5 font-mono text-[11px] text-zinc-200 outline-none select-all"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await copyTextToClipboard(contractLink);
+                                        setIdfaceCopiedKey(sale.id);
+                                        onShowToast('Link do contrato IDface copiado!');
+                                        setTimeout(() => setIdfaceCopiedKey(null), 2000);
+                                      }}
+                                      className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      {idfaceCopiedKey === sale.id ? (
+                                        <Check size={12} className="text-emerald-400" />
+                                      ) : (
+                                        <Copy size={12} />
+                                      )}
+                                      <span>{idfaceCopiedKey === sale.id ? 'Copiado' : 'Copiar'}</span>
+                                    </button>
+                                    <a
+                                      href={whatsappContractUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <MessageCircle size={12} />
+                                      <span>WhatsApp</span>
+                                    </a>
+                                    <a
+                                      href={contractLink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.10] text-zinc-200 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <ExternalLink size={12} />
+                                      <span>Abrir</span>
+                                    </a>
+                                  </div>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isBusyGen || isBusySync}
+                                    onClick={async () => {
+                                      setIdfaceSaleBusyId(sale.id);
+                                      try {
+                                        await onGenerateIdfaceContract(sale, selectedClientRecord);
+                                        onShowToast('Contrato IDface gerado e salvo na venda!');
+                                      } catch (err: any) {
+                                        onShowToast(
+                                          err?.message || 'Erro ao gerar contrato no IDface.',
+                                          'error'
+                                        );
+                                      } finally {
+                                        setIdfaceSaleBusyId(null);
+                                      }
+                                    }}
+                                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Link2 size={12} />
+                                    <span>
+                                      {isBusyGen
+                                        ? 'Gerando...'
+                                        : contractLink
+                                          ? 'Gerar Novo Contrato IDface'
+                                          : 'Gerar Contrato IDface'}
+                                    </span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={isBusySync || isBusyGen}
+                                    onClick={async () => {
+                                      setIdfaceSaleSyncBusyId(sale.id);
+                                      try {
+                                        const res = await onSyncIdfaceSale(sale.id, true);
+                                        onShowToast(
+                                          res.updatedSalesCount > 0
+                                            ? 'Status do contrato sincronizado com o IDface!'
+                                            : 'Contrato já está atualizado com o IDface.'
+                                        );
+                                      } catch (err: any) {
+                                        onShowToast(
+                                          err?.message || 'Erro ao sincronizar contrato IDface.',
+                                          'error'
+                                        );
+                                      } finally {
+                                        setIdfaceSaleSyncBusyId(null);
+                                      }
+                                    }}
+                                    className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <RefreshCw size={12} className={isBusySync ? 'animate-spin' : ''} />
+                                    <span>{isBusySync ? 'Sincronizando...' : 'Sincronizar Status'}</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
                         {/* Parcelas (apenas para Crediário) */}
                         {!isReceiptSale && (
                           <div className="flex flex-col gap-3 pt-3 border-t border-white/[0.08]">
@@ -1167,6 +1711,19 @@ export function ClientsView({
             const clientRecord = clients.find(
               (c) => c.name.trim().toLowerCase() === clientName.trim().toLowerCase()
             );
+            const hasIdface = Boolean(clientRecord?.idfaceCadastroId || clientRecord?.idfaceStatus);
+            const idfaceMeta = hasIdface
+              ? getIdfaceStatusMeta(clientRecord?.idfaceStatus, 'cadastro')
+              : null;
+            const listBadgeClass = idfaceMeta
+              ? idfaceMeta.tone === 'success'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : idfaceMeta.tone === 'warning'
+                  ? 'bg-amber-500/15 text-amber-200 border-amber-500/30'
+                  : idfaceMeta.tone === 'danger'
+                    ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                    : 'bg-white/[0.06] text-zinc-300 border-white/[0.12]'
+              : '';
 
             return (
               <button
@@ -1179,14 +1736,30 @@ export function ClientsView({
                   <div className="w-9 h-9 rounded-lg bg-white/[0.06] border border-white/[0.12] text-zinc-100 flex items-center justify-center text-xs font-bold shrink-0">
                     {clientName.charAt(0).toUpperCase()}
                   </div>
-                  <strong className="text-sm sm:text-[15px] font-semibold text-white truncate block">
-                    {clientName}
-                  </strong>
+                  <div className="min-w-0">
+                    <strong className="text-sm sm:text-[15px] font-semibold text-white truncate block">
+                      {clientName}
+                    </strong>
+                    {clientRecord?.cpf && (
+                      <span className="text-[11px] text-zinc-400 tabular-nums truncate block">
+                        CPF: {clientRecord.cpf}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <ChevronRight
-                  size={16}
-                  className="text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
-                />
+                <div className="flex items-center gap-2 shrink-0">
+                  {idfaceMeta && (
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${listBadgeClass}`}
+                    >
+                      {idfaceMeta.label}
+                    </span>
+                  )}
+                  <ChevronRight
+                    size={16}
+                    className="text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
+                  />
+                </div>
               </button>
             );
           })}
@@ -1270,28 +1843,54 @@ export function ClientsView({
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
-                  <input
-                    type="text"
-                    maxLength={40}
-                    value={clientPhoneInput}
-                    onChange={(e) => setClientPhoneInput(e.target.value)}
-                    placeholder="(00) 00000-0000"
-                    className="fintech-input"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={clientPhoneInput}
+                      onChange={(e) => setClientPhoneInput(e.target.value)}
+                      placeholder="(00) 00000-0000"
+                      className="fintech-input"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">E-mail</label>
+                    <input
+                      type="email"
+                      maxLength={320}
+                      value={clientEmailInput}
+                      onChange={(e) => setClientEmailInput(e.target.value)}
+                      placeholder="cliente@email.com (Opcional)"
+                      className="fintech-input"
+                    />
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">Endereço Completo</label>
-                  <input
-                    type="text"
-                    maxLength={400}
-                    value={clientAddressInput}
-                    onChange={(e) => setClientAddressInput(e.target.value)}
-                    placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
-                    className="fintech-input"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">Endereço Completo</label>
+                    <input
+                      type="text"
+                      maxLength={400}
+                      value={clientAddressInput}
+                      onChange={(e) => setClientAddressInput(e.target.value)}
+                      placeholder="Ex: Av. Paulista, 1000, Apto 12 - São Paulo / SP"
+                      className="fintech-input"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-zinc-300">Renda Mensal (Opcional)</label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={clientIncomeInput}
+                      onChange={(e) => setClientIncomeInput(e.target.value)}
+                      placeholder="Ex: R$ 3.500,00"
+                      className="fintech-input"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -1460,6 +2059,372 @@ export function ClientsView({
                   className="max-h-[70dvh] w-auto object-contain rounded-lg"
                 />
               </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal Rápido: Gerar Link IDface (Pré-Cadastro) */}
+      {showQuickIdfaceModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-20 sm:p-6">
+            <div
+              onClick={() => {
+                if (!quickIdfaceBusy) {
+                  setShowQuickIdfaceModal(false);
+                }
+              }}
+              className="fixed inset-0 bg-black/80"
+            />
+            <div className="relative z-10 w-full max-w-lg rounded-2xl bg-[#121215] border border-white/[0.12] p-5 sm:p-6 max-h-[85dvh] overflow-y-auto overscroll-contain custom-scrollbar shadow-[0_24px_60px_rgba(0,0,0,0.9)]">
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.10]">
+                <div>
+                  <h3 className="text-lg font-bold text-white">Gerar Link IDface (Pré-Cadastro)</h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Crie e copie o link de verificação cadastral (endereço e renda) para enviar ao cliente
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={quickIdfaceBusy}
+                  onClick={() => setShowQuickIdfaceModal(false)}
+                  className="w-9 h-9 rounded-lg bg-white/[0.06] border border-white/[0.10] text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {quickIdfaceResult ? (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-[#09090B] border border-emerald-500/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-sm font-bold text-white truncate">
+                        {quickIdfaceResult.client.name}
+                      </strong>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        Link copiado
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400">
+                      O link já foi salvo na ficha do cliente e copiado para a área de transferência.
+                    </p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        readOnly
+                        value={quickIdfaceResult.link}
+                        className="w-full h-10 bg-[#121215] border border-white/[0.10] rounded-lg px-3 font-mono text-[11px] text-zinc-100 outline-none select-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await copyTextToClipboard(quickIdfaceResult.link);
+                          setIdfaceCopiedKey('quick');
+                          onShowToast('Link IDface copiado!');
+                          setTimeout(() => setIdfaceCopiedKey(null), 2000);
+                        }}
+                        className="h-10 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        {idfaceCopiedKey === 'quick' ? (
+                          <Check size={13} className="text-emerald-400" />
+                        ) : (
+                          <Copy size={13} />
+                        )}
+                        <span>{idfaceCopiedKey === 'quick' ? 'Copiado' : 'Copiar'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <a
+                      href={buildWhatsAppDirectUrl(
+                        quickIdfaceResult.client.phone,
+                        `Olá ${quickIdfaceResult.client.name}! Para concluirmos seu pré-cadastro com segurança e verificação de documentos, acesse o link abaixo:\n\n${quickIdfaceResult.link}`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <MessageCircle size={15} />
+                      <span>Enviar no WhatsApp</span>
+                    </a>
+                    <a
+                      href={quickIdfaceResult.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <ExternalLink size={14} />
+                      <span>Abrir Link</span>
+                    </a>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowQuickIdfaceModal(false);
+                        setSelectedClient(quickIdfaceResult.client.name);
+                      }}
+                      className="h-10 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-200 text-xs font-semibold cursor-pointer"
+                    >
+                      Abrir Ficha do Cliente
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickIdfaceModal(false)}
+                      className="h-10 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] text-xs font-bold cursor-pointer"
+                    >
+                      Concluir
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#09090B] border border-white/[0.10]">
+                    <button
+                      type="button"
+                      onClick={() => setQuickIdfaceMode('existing')}
+                      className={`h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        quickIdfaceMode === 'existing'
+                          ? 'bg-white text-[#09090B]'
+                          : 'text-zinc-300 hover:text-white'
+                      }`}
+                    >
+                      Cliente Cadastrado
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickIdfaceMode('new')}
+                      className={`h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        quickIdfaceMode === 'new'
+                          ? 'bg-white text-[#09090B]'
+                          : 'text-zinc-300 hover:text-white'
+                      }`}
+                    >
+                      Novo Cliente Rápido
+                    </button>
+                  </div>
+
+                  {quickIdfaceMode === 'existing' ? (
+                    <div className="space-y-3">
+                      <div className="relative">
+                        <Search
+                          size={14}
+                          className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none"
+                        />
+                        <input
+                          type="search"
+                          value={quickIdfaceSearch}
+                          onChange={(e) => setQuickIdfaceSearch(e.target.value)}
+                          placeholder="Filtrar cliente por nome ou CPF..."
+                          className="h-10 w-full bg-[#09090B] border border-white/[0.10] focus:border-white/30 rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 outline-none"
+                        />
+                      </div>
+
+                      <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+                        {clientsList
+                          .filter((name) => {
+                            if (!quickIdfaceSearch.trim()) return true;
+                            const q = quickIdfaceSearch.trim().toLowerCase();
+                            const rec = clients.find(
+                              (c) => c.name.trim().toLowerCase() === name.trim().toLowerCase()
+                            );
+                            return (
+                              name.toLowerCase().includes(q) ||
+                              Boolean(rec?.cpf && rec.cpf.toLowerCase().includes(q))
+                            );
+                          })
+                          .map((name) => {
+                            const rec = clients.find(
+                              (c) => c.name.trim().toLowerCase() === name.trim().toLowerCase()
+                            );
+                            const rowId = rec?.id || `legacy::${name}`;
+                            const isSelected = quickIdfaceSelectedClientId === rowId;
+                            return (
+                              <button
+                                key={rowId}
+                                type="button"
+                                onClick={() => setQuickIdfaceSelectedClientId(rowId)}
+                                className={`w-full p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-white/[0.12] border-white/40 text-white'
+                                    : 'bg-[#09090B] border-white/[0.08] text-zinc-200 hover:border-white/20'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <strong className="text-xs font-semibold block truncate">
+                                    {name}
+                                  </strong>
+                                  <span className="text-[11px] text-zinc-400 block truncate">
+                                    {rec?.cpf ? `CPF ${rec.cpf}` : 'Sem CPF'}{' '}
+                                    {rec?.phone ? `• ${rec.phone}` : ''}
+                                  </span>
+                                </div>
+                                {isSelected && <Check size={15} className="text-white shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        {clientsList.length === 0 && (
+                          <p className="text-xs text-zinc-400 text-center py-6">
+                            Nenhum cliente na carteira ainda. Use &quot;Novo Cliente Rápido&quot; acima.
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={quickIdfaceBusy || !quickIdfaceSelectedClientId}
+                        onClick={async () => {
+                          const selectedName = quickIdfaceSelectedClientId.startsWith('legacy::')
+                            ? quickIdfaceSelectedClientId.slice('legacy::'.length)
+                            : clients.find((c) => c.id === quickIdfaceSelectedClientId)?.name || '';
+                          const targetClient: Client = clients.find(
+                            (c) => c.id === quickIdfaceSelectedClientId
+                          ) || {
+                            id: quickIdfaceSelectedClientId,
+                            name: selectedName,
+                            phone: '',
+                            createdAt: new Date().toISOString(),
+                          };
+                          setQuickIdfaceBusy(true);
+                          try {
+                            const res = await onGenerateIdfaceCadastro(targetClient);
+                            if (res.link) {
+                              await copyTextToClipboard(res.link);
+                            }
+                            setQuickIdfaceResult({
+                              client: res.client,
+                              link: res.link,
+                              status: res.status,
+                            });
+                            onShowToast('Link de pré-cadastro IDface gerado e copiado!');
+                          } catch (err: any) {
+                            onShowToast(
+                              err?.message || 'Erro ao gerar link de pré-cadastro no IDface.',
+                              'error'
+                            );
+                          } finally {
+                            setQuickIdfaceBusy(false);
+                          }
+                        }}
+                        className="w-full h-11 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Link2 size={14} />
+                        <span>
+                          {quickIdfaceBusy ? 'Gerando e Copiando...' : 'Gerar e Copiar Link IDface'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const cleanName = quickIdfaceName.trim();
+                        if (!cleanName) {
+                          onShowToast('Informe o nome completo do cliente.', 'error');
+                          return;
+                        }
+                        setQuickIdfaceBusy(true);
+                        try {
+                          const existingByName = clients.find(
+                            (c) => c.name.trim().toLowerCase() === cleanName.toLowerCase()
+                          );
+                          let targetClient = existingByName;
+                          if (!targetClient) {
+                            const created = await onAddClient({
+                              name: cleanName,
+                              cpf: quickIdfaceCpf.trim() || undefined,
+                              phone: quickIdfacePhone.trim(),
+                              email: quickIdfaceEmail.trim() || undefined,
+                            });
+                            if (!created) {
+                              onShowToast('Não foi possível criar o cliente.', 'error');
+                              return;
+                            }
+                            targetClient = created;
+                          }
+                          const res = await onGenerateIdfaceCadastro(targetClient);
+                          if (res.link) {
+                            await copyTextToClipboard(res.link);
+                          }
+                          setQuickIdfaceResult({
+                            client: res.client,
+                            link: res.link,
+                            status: res.status,
+                          });
+                          onShowToast('Cliente salvo e link IDface gerado e copiado!');
+                        } catch (err: any) {
+                          onShowToast(
+                            err?.message || 'Erro ao gerar pré-cadastro IDface.',
+                            'error'
+                          );
+                        } finally {
+                          setQuickIdfaceBusy(false);
+                        }
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-medium text-zinc-300">Nome Completo *</label>
+                        <input
+                          type="text"
+                          required
+                          value={quickIdfaceName}
+                          onChange={(e) => setQuickIdfaceName(e.target.value)}
+                          placeholder="Ex: Maria Oliveira"
+                          className="fintech-input"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-zinc-300">CPF</label>
+                          <input
+                            type="text"
+                            value={quickIdfaceCpf}
+                            onChange={(e) => setQuickIdfaceCpf(e.target.value)}
+                            placeholder="000.000.000-00"
+                            className="fintech-input"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-zinc-300">WhatsApp / Telefone</label>
+                          <input
+                            type="text"
+                            value={quickIdfacePhone}
+                            onChange={(e) => setQuickIdfacePhone(e.target.value)}
+                            placeholder="(00) 00000-0000"
+                            className="fintech-input"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-medium text-zinc-300">E-mail</label>
+                        <input
+                          type="email"
+                          value={quickIdfaceEmail}
+                          onChange={(e) => setQuickIdfaceEmail(e.target.value)}
+                          placeholder="cliente@email.com"
+                          className="fintech-input"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={quickIdfaceBusy}
+                        className="w-full h-11 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 mt-1"
+                      >
+                        <Link2 size={14} />
+                        <span>
+                          {quickIdfaceBusy
+                            ? 'Salvando e Gerando...'
+                            : 'Cadastrar e Copiar Link IDface'}
+                        </span>
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
             </div>
           </div>,
           document.body
