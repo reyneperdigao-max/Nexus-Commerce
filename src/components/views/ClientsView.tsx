@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -36,7 +36,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Client, Installment, Sale } from '../../types';
-import { formatLocalDateBR, parseDateToMidnight } from '../../lib/dateUtils';
+import { formatLocalDateBR, parseDateSafe, parseDateToMidnight } from '../../lib/dateUtils';
 import { calculateSaleInvestment } from '../../lib/investmentUtils';
 import {
   CLIENT_ATTACHMENT_SLOTS,
@@ -79,6 +79,11 @@ interface ClientsViewProps {
   onDeleteSale: (sale: Sale) => void;
   onPayInstallment: (inst: Installment) => void;
   onEditDueDate: (inst: Installment) => void;
+  onUpdateInstallmentDueDate: (
+    installmentId: string,
+    newDueDateStr: string,
+    scope?: 'single' | 'following'
+  ) => Promise<{ success: boolean; updatedCount: number }>;
   onViewReceipt: (inst: Installment) => void;
   onShareInstallmentWhatsApp: (sale: Sale, inst: Installment) => void;
   onShareSaleTableWhatsApp: (sale: Sale) => void;
@@ -158,6 +163,7 @@ export function ClientsView({
   onDeleteSale,
   onPayInstallment,
   onEditDueDate,
+  onUpdateInstallmentDueDate,
   onViewReceipt,
   onShareInstallmentWhatsApp,
   onShareSaleTableWhatsApp,
@@ -215,6 +221,178 @@ export function ClientsView({
   );
   const [savingClient, setSavingClient] = useState(false);
 
+  // Vencimento das Parcelas (somente na edição de cliente com parcelas em aberto)
+  const [applyDueDateChange, setApplyDueDateChange] = useState(false);
+  const [dueDateSaleId, setDueDateSaleId] = useState('');
+  const [dueDayInput, setDueDayInput] = useState('');
+  const [dueMonthInput, setDueMonthInput] = useState('');
+  const [dueYearInput, setDueYearInput] = useState('');
+  const [dueDateScope, setDueDateScope] = useState<'single' | 'following'>('single');
+
+  const MONTH_NAMES_PT = [
+    { value: 1, label: 'Janeiro' },
+    { value: 2, label: 'Fevereiro' },
+    { value: 3, label: 'Março' },
+    { value: 4, label: 'Abril' },
+    { value: 5, label: 'Maio' },
+    { value: 6, label: 'Junho' },
+    { value: 7, label: 'Julho' },
+    { value: 8, label: 'Agosto' },
+    { value: 9, label: 'Setembro' },
+    { value: 10, label: 'Outubro' },
+    { value: 11, label: 'Novembro' },
+    { value: 12, label: 'Dezembro' },
+  ];
+
+  const getClientOpenContracts = (client: Client | null | undefined) => {
+    if (!client) return [];
+    const normName = client.name.trim().toLowerCase();
+    const matchedSales = sales.filter(
+      (s) =>
+        (!client.id.startsWith('legacy::') && s.clientId === client.id) ||
+        s.client.trim().toLowerCase() === normName
+    );
+    const matchedSaleIds = new Set(matchedSales.map((s) => s.id));
+    const saleById = new Map(matchedSales.map((s) => [s.id, s]));
+
+    const grouped = new Map<
+      string,
+      {
+        saleId: string;
+        productName: string;
+        pending: Installment[];
+        paidCount: number;
+      }
+    >();
+
+    installments.forEach((inst) => {
+      const belongs =
+        (inst.saleId && matchedSaleIds.has(inst.saleId)) ||
+        inst.client.trim().toLowerCase() === normName;
+      if (!belongs) return;
+      const key = inst.saleId || `inst::${inst.id}`;
+      const existingGroup = grouped.get(key) || {
+        saleId: inst.saleId,
+        productName: saleById.get(inst.saleId)?.productName || inst.productName || 'Contrato',
+        pending: [],
+        paidCount: 0,
+      };
+      if (inst.status === 'Pendente') {
+        existingGroup.pending.push(inst);
+      } else if (inst.status === 'Pago') {
+        existingGroup.paidCount += 1;
+      }
+      grouped.set(key, existingGroup);
+    });
+
+    return Array.from(grouped.values())
+      .filter((g) => g.pending.length > 0)
+      .map((g) => ({
+        ...g,
+        pending: [...g.pending].sort((a, b) => a.number - b.number),
+      }))
+      .sort((a, b) => {
+        const da = parseDateToMidnight(a.pending[0].dueDate).getTime();
+        const db = parseDateToMidnight(b.pending[0].dueDate).getTime();
+        return da - db;
+      });
+  };
+
+  const editingClientOpenContracts = useMemo(
+    () => getClientOpenContracts(editingClientRecord),
+    [editingClientRecord, sales, installments]
+  );
+
+  const activeDueDateContract = useMemo(() => {
+    if (editingClientOpenContracts.length === 0) return null;
+    return (
+      editingClientOpenContracts.find((c) => c.saleId === dueDateSaleId) ||
+      editingClientOpenContracts[0]
+    );
+  }, [editingClientOpenContracts, dueDateSaleId]);
+
+  const buildClampedDateStr = (year: number, month1Based: number, day: number) => {
+    const lastDay = new Date(year, month1Based, 0).getDate();
+    const safeDay = Math.min(Math.max(1, day), lastDay);
+    return {
+      isoDate: `${year}-${String(month1Based).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`,
+      brDate: `${String(safeDay).padStart(2, '0')}/${String(month1Based).padStart(2, '0')}/${year}`,
+      clamped: safeDay !== day,
+    };
+  };
+
+  const dueDatePreview = useMemo(() => {
+    if (!activeDueDateContract) return null;
+    const day = Number(dueDayInput);
+    const month = Number(dueMonthInput);
+    const year = Number(dueYearInput);
+    if (
+      !Number.isInteger(day) ||
+      day < 1 ||
+      day > 31 ||
+      !Number.isInteger(month) ||
+      month < 1 ||
+      month > 12 ||
+      !Number.isInteger(year) ||
+      year < 2020 ||
+      year > 2099
+    ) {
+      return null;
+    }
+
+    const targets =
+      dueDateScope === 'following'
+        ? activeDueDateContract.pending
+        : activeDueDateContract.pending.slice(0, 1);
+
+    const items = targets.map((inst, idx) => {
+      const monthCursor = new Date(year, month - 1 + idx, 1);
+      const formatted = buildClampedDateStr(
+        monthCursor.getFullYear(),
+        monthCursor.getMonth() + 1,
+        day
+      );
+      return {
+        id: inst.id,
+        number: inst.number,
+        total: inst.total,
+        brDate: formatted.brDate,
+        clamped: formatted.clamped,
+      };
+    });
+
+    const first = buildClampedDateStr(year, month, day);
+    return {
+      firstIsoDate: first.isoDate,
+      hasClampedDate: items.some((i) => i.clamped),
+      items,
+      totalCount: targets.length,
+    };
+  }, [activeDueDateContract, dueDayInput, dueMonthInput, dueYearInput, dueDateScope]);
+
+  const populateDueDateFromContract = (
+    contract: { saleId: string; pending: Installment[] } | null | undefined
+  ) => {
+    if (!contract || contract.pending.length === 0) {
+      setDueDateSaleId('');
+      setDueDayInput('');
+      setDueMonthInput('');
+      setDueYearInput('');
+      setDueDateScope('single');
+      setApplyDueDateChange(false);
+      return;
+    }
+    const nextPending = contract.pending[0];
+    const parsed = parseDateSafe(nextPending.dueDate);
+    const fallback = new Date();
+    setDueDateSaleId(contract.saleId);
+    setDueDayInput(String(parsed ? parsed.day : fallback.getDate()));
+    setDueMonthInput(String(parsed ? parsed.month : fallback.getMonth() + 1));
+    setDueYearInput(String(parsed ? parsed.year : fallback.getFullYear()));
+    setDueDateScope('single');
+    setApplyDueDateChange(false);
+  };
+
   const openClientFormModal = (existing?: Client | null) => {
     setEditingClientRecord(existing || null);
     setClientNameInput(existing?.name || '');
@@ -230,6 +408,8 @@ export function ClientsView({
       documentBack: existing?.documentBack,
       deliveryProof: existing?.deliveryProof,
     });
+    const openContracts = getClientOpenContracts(existing);
+    populateDueDateFromContract(openContracts[0]);
     setShowClientModal(true);
   };
 
@@ -272,6 +452,18 @@ export function ClientsView({
       return;
     }
 
+    const shouldUpdateDueDate = Boolean(
+      editingClientRecord && applyDueDateChange && activeDueDateContract?.pending[0]
+    );
+
+    if (shouldUpdateDueDate && !dueDatePreview) {
+      onShowToast(
+        'Informe um dia válido (1 a 31) e um mês/ano válido para atualizar os vencimentos.',
+        'error'
+      );
+      return;
+    }
+
     setSavingClient(true);
     try {
       const payload = {
@@ -288,13 +480,39 @@ export function ClientsView({
         deliveryProof: clientAttachments.deliveryProof || undefined,
       };
 
+      const applyPendingDueDateIfNeeded = async (baseSuccessMsg: string) => {
+        if (!shouldUpdateDueDate || !activeDueDateContract?.pending[0] || !dueDatePreview) {
+          onShowToast(baseSuccessMsg);
+          return;
+        }
+        const res = await onUpdateInstallmentDueDate(
+          activeDueDateContract.pending[0].id,
+          dueDatePreview.firstIsoDate,
+          dueDateScope
+        );
+        if (res.success) {
+          onShowToast(
+            `${baseSuccessMsg} ${
+              res.updatedCount === 1
+                ? '1 parcela pendente atualizada.'
+                : `${res.updatedCount} parcelas pendentes atualizadas.`
+            }`
+          );
+        } else {
+          onShowToast(
+            'Cadastro salvo, mas não foi possível atualizar o vencimento das parcelas.',
+            'error'
+          );
+        }
+      };
+
       if (editingClientRecord && !editingClientRecord.id.startsWith('legacy::')) {
         const ok = await onUpdateClient(editingClientRecord.id, payload);
         if (ok) {
           if (selectedClient === editingClientRecord.name) {
             setSelectedClient(cleanName);
           }
-          onShowToast('Cadastro do cliente atualizado!');
+          await applyPendingDueDateIfNeeded('Cadastro do cliente atualizado!');
           setShowClientModal(false);
           setEditingClientRecord(null);
         } else {
@@ -303,7 +521,7 @@ export function ClientsView({
       } else {
         const created = await onAddClient(payload);
         if (created) {
-          onShowToast(
+          await applyPendingDueDateIfNeeded(
             editingClientRecord
               ? 'Cadastro do cliente salvo na carteira!'
               : 'Cliente cadastrado com sucesso!'
@@ -1997,6 +2215,281 @@ export function ClientsView({
                     })}
                   </div>
                 </div>
+
+                {/* Seção: Vencimento das Parcelas (somente para clientes com parcelas em aberto) */}
+                {editingClientRecord && activeDueDateContract && (
+                  <div className="flex flex-col gap-3 pt-3 border-t border-white/[0.10]">
+                    <div className="rounded-xl bg-[#09090B] border border-white/[0.12] p-3.5 sm:p-4 flex flex-col gap-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.12] text-zinc-200 flex items-center justify-center shrink-0 mt-0.5">
+                            <Calendar size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold text-white block">
+                              Vencimento das Parcelas
+                            </span>
+                            <span className="text-[11px] text-zinc-400 leading-snug block mt-0.5">
+                              {activeDueDateContract.pending.length}{' '}
+                              {activeDueDateContract.pending.length === 1
+                                ? 'parcela em aberto'
+                                : 'parcelas em aberto'}
+                              {activeDueDateContract.paidCount > 0 && (
+                                <>
+                                  {' · '}
+                                  {activeDueDateContract.paidCount}{' '}
+                                  {activeDueDateContract.paidCount === 1
+                                    ? 'paga (protegida)'
+                                    : 'pagas (protegidas)'}
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+
+                        <label className="inline-flex items-center gap-2 shrink-0 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={applyDueDateChange}
+                            onChange={(e) => setApplyDueDateChange(e.target.checked)}
+                            className="w-4 h-4 rounded accent-white cursor-pointer"
+                          />
+                          <span className="text-[11px] font-medium text-zinc-200">
+                            Alterar
+                          </span>
+                        </label>
+                      </div>
+
+                      {editingClientOpenContracts.length > 1 && (
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-[11px] font-medium text-zinc-300">
+                            Contrato com parcelas em aberto
+                          </label>
+                          <select
+                            value={activeDueDateContract.saleId}
+                            onChange={(e) => {
+                              const next = editingClientOpenContracts.find(
+                                (c) => c.saleId === e.target.value
+                              );
+                              populateDueDateFromContract(next);
+                              setApplyDueDateChange(true);
+                            }}
+                            className="fintech-input text-xs"
+                          >
+                            {editingClientOpenContracts.map((contract) => (
+                              <option
+                                key={contract.saleId || contract.pending[0].id}
+                                value={contract.saleId}
+                                className="bg-[#121215] text-white"
+                              >
+                                {contract.productName} — {contract.pending.length} em aberto (Próx.:{' '}
+                                {formatLocalDateBR(contract.pending[0].dueDate)})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      <div className="rounded-lg bg-white/[0.03] border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-300 truncate">
+                          Próxima pendente:{' '}
+                          <strong className="text-white font-semibold">
+                            {activeDueDateContract.pending[0].number}/
+                            {activeDueDateContract.pending[0].total}
+                          </strong>{' '}
+                          · {money(activeDueDateContract.pending[0].value)}
+                        </span>
+                        <span className="text-zinc-200 font-medium shrink-0">
+                          Atual: {formatLocalDateBR(activeDueDateContract.pending[0].dueDate)}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-medium text-zinc-300">
+                            Dia (1–31)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={31}
+                            step={1}
+                            inputMode="numeric"
+                            value={dueDayInput}
+                            onChange={(e) => {
+                              setDueDayInput(e.target.value);
+                              setApplyDueDateChange(true);
+                            }}
+                            placeholder="10"
+                            className="fintech-input text-xs text-center font-semibold"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-medium text-zinc-300">
+                            Mês inicial
+                          </label>
+                          <select
+                            value={dueMonthInput}
+                            onChange={(e) => {
+                              setDueMonthInput(e.target.value);
+                              setApplyDueDateChange(true);
+                            }}
+                            className="fintech-input text-xs"
+                          >
+                            {MONTH_NAMES_PT.map((m) => (
+                              <option
+                                key={m.value}
+                                value={String(m.value)}
+                                className="bg-[#121215] text-white"
+                              >
+                                {m.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] font-medium text-zinc-300">
+                            Ano inicial
+                          </label>
+                          <input
+                            type="number"
+                            min={2020}
+                            max={2099}
+                            step={1}
+                            inputMode="numeric"
+                            value={dueYearInput}
+                            onChange={(e) => {
+                              setDueYearInput(e.target.value);
+                              setApplyDueDateChange(true);
+                            }}
+                            placeholder="2027"
+                            className="fintech-input text-xs text-center font-semibold"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Seletor com duas opções */}
+                      <div className="grid grid-cols-1 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDueDateScope('single');
+                            setApplyDueDateChange(true);
+                          }}
+                          className={`w-full text-left rounded-xl p-3 border transition-colors cursor-pointer flex items-start gap-2.5 ${
+                            dueDateScope === 'single'
+                              ? 'bg-white/[0.10] border-white/40 text-white'
+                              : 'bg-white/[0.02] border-white/[0.10] text-zinc-300 hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full border mt-0.5 shrink-0 flex items-center justify-center ${
+                              dueDateScope === 'single'
+                                ? 'border-white bg-white'
+                                : 'border-zinc-500 bg-transparent'
+                            }`}
+                          >
+                            {dueDateScope === 'single' && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#09090B]" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold block leading-snug">
+                              Alterar apenas a próxima parcela pendente
+                            </span>
+                            <span className="text-[11px] text-zinc-400 block mt-0.5">
+                              Atualiza somente a parcela{' '}
+                              {activeDueDateContract.pending[0].number}/
+                              {activeDueDateContract.pending[0].total}.
+                            </span>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDueDateScope('following');
+                            setApplyDueDateChange(true);
+                          }}
+                          className={`w-full text-left rounded-xl p-3 border transition-colors cursor-pointer flex items-start gap-2.5 ${
+                            dueDateScope === 'following'
+                              ? 'bg-white/[0.10] border-white/40 text-white'
+                              : 'bg-white/[0.02] border-white/[0.10] text-zinc-300 hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full border mt-0.5 shrink-0 flex items-center justify-center ${
+                              dueDateScope === 'following'
+                                ? 'border-white bg-white'
+                                : 'border-zinc-500 bg-transparent'
+                            }`}
+                          >
+                            {dueDateScope === 'following' && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#09090B]" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold block leading-snug">
+                              Recalcular esta e todas as próximas parcelas em aberto
+                            </span>
+                            <span className="text-[11px] text-zinc-400 block mt-0.5">
+                              Mantém o novo dia nos meses seguintes (
+                              {activeDueDateContract.pending.length}{' '}
+                              {activeDueDateContract.pending.length === 1
+                                ? 'parcela pendente'
+                                : 'parcelas pendentes'}
+                              ).
+                            </span>
+                          </div>
+                        </button>
+                      </div>
+
+                      {/* Prévia das novas datas */}
+                      {applyDueDateChange && dueDatePreview && (
+                        <div className="rounded-lg bg-white/[0.04] border border-white/[0.12] px-3 py-2.5 flex flex-col gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-white">
+                              Prévia ao salvar
+                            </span>
+                            <span className="text-[10px] text-zinc-300">
+                              {dueDatePreview.totalCount}{' '}
+                              {dueDatePreview.totalCount === 1 ? 'parcela' : 'parcelas'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {dueDatePreview.items.slice(0, 4).map((item) => (
+                              <span
+                                key={item.id}
+                                className="text-[10px] text-zinc-200 bg-[#121215] border border-white/[0.10] rounded-md px-2 py-0.5"
+                              >
+                                {item.number}/{item.total}: {item.brDate}
+                              </span>
+                            ))}
+                            {dueDatePreview.items.length > 4 && (
+                              <span className="text-[10px] text-zinc-400 px-1 py-0.5">
+                                +{dueDatePreview.items.length - 4} em aberto
+                              </span>
+                            )}
+                          </div>
+                          {dueDatePreview.hasClampedDate && (
+                            <span className="text-[10px] text-zinc-400">
+                              Meses mais curtos são ajustados automaticamente para o último dia do mês.
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                        <ShieldCheck size={13} className="text-zinc-300 shrink-0" />
+                        <span>
+                          Parcelas já marcadas como <strong className="text-zinc-200 font-medium">Pagas</strong> nunca são alteradas.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <button

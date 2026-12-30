@@ -122,6 +122,37 @@ service cloud.firestore {
         && optStr(data, 'updatedAt', 64);
     }
 
+    function isValidIdfaceRegistration(data) {
+      return data.keys().hasAll(['cadastroId', 'link', 'verificationStatus', 'approvalStatus', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'cadastroId', 'referencia', 'link', 'verificationStatus', 'approvalStatus',
+          'name', 'cpf', 'rg', 'phone', 'email', 'address', 'income',
+          'faceScore', 'alerts', 'expiresAt', 'approvedClientId', 'approvedAt', 'rejectedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && optStr(data, 'id', 128)
+        && data.cadastroId is string && data.cadastroId.size() > 0 && data.cadastroId.size() <= 128
+        && optStr(data, 'referencia', 128)
+        && data.link is string && data.link.size() > 0 && data.link.size() <= 1024
+        && data.verificationStatus is string && data.verificationStatus.size() > 0 && data.verificationStatus.size() <= 64
+        && data.approvalStatus in ['pendente', 'aprovado', 'recusado']
+        && optStr(data, 'name', 200)
+        && optStr(data, 'cpf', 40)
+        && optStr(data, 'rg', 40)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'email', 320)
+        && optStr(data, 'address', 400)
+        && optStr(data, 'income', 120)
+        && optNum(data, 'faceScore')
+        && (!('alerts' in data) || (data.alerts is list && data.alerts.size() <= 20))
+        && optStr(data, 'expiresAt', 64)
+        && optStr(data, 'approvedClientId', 128)
+        && optStr(data, 'approvedAt', 64)
+        && optStr(data, 'rejectedAt', 64)
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && optStr(data, 'updatedAt', 64);
+    }
+
     function isValidSale(data) {
       return data.keys().hasAll([
           'productId', 'productName', 'client', 'total',
@@ -399,6 +430,15 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidId(clientId) && isValidClient(incoming());
         allow update: if isOwner(userId) && isValidClient(incoming())
           && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /idfaceRegistrations/{registrationId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(registrationId) && isValidIdfaceRegistration(incoming());
+        allow update: if isOwner(userId) && isValidIdfaceRegistration(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().cadastroId == existing().cadastroId;
         allow delete: if isOwner(userId);
       }
 

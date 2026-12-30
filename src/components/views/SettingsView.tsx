@@ -1,15 +1,32 @@
+import { useEffect, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
+  KeyRound,
   MessageCircle,
+  RefreshCw,
   ShieldCheck,
+  Trash2,
   User,
   Wallet,
+  Webhook,
   Zap,
 } from 'lucide-react';
 import { Settings } from '../../types';
 import { PWAInstallButton } from '../PWAInstallButton';
+import {
+  copyTextToClipboard,
+  fetchIdfaceConfigStatus,
+  saveIdfaceConfig,
+  type IdfaceConfigStatus,
+} from '../../lib/idfaceClient';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -21,6 +38,8 @@ interface SettingsViewProps {
   onSyncAndReturn: () => void;
   openConfirm: (title: string, message: string, onConfirm: () => void) => void;
   onShowToast?: (msg: string, type?: 'success' | 'error') => void;
+  idfaceConfigStatus?: IdfaceConfigStatus | null;
+  onRefreshIdfaceConfig?: () => Promise<IdfaceConfigStatus | null>;
 }
 
 function compressProfilePhoto(file: File): Promise<string> {
@@ -63,7 +82,112 @@ export function SettingsView({
   onSyncAndReturn,
   openConfirm,
   onShowToast,
+  idfaceConfigStatus,
+  onRefreshIdfaceConfig,
 }: SettingsViewProps) {
+  const [localConfigStatus, setLocalConfigStatus] = useState<IdfaceConfigStatus | null>(
+    idfaceConfigStatus ?? null
+  );
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [webhookSecretInput, setWebhookSecretInput] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false);
+  const [isLoadingIdfaceCfg, setIsLoadingIdfaceCfg] = useState(false);
+  const [isSavingIdfaceCfg, setIsSavingIdfaceCfg] = useState(false);
+  const [idfaceCfgError, setIdfaceCfgError] = useState<string | null>(null);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+
+  const effectiveConfigStatus = localConfigStatus ?? idfaceConfigStatus ?? null;
+  const webhookUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/idface/webhook` : '/api/idface/webhook';
+
+  useEffect(() => {
+    if (idfaceConfigStatus) {
+      setLocalConfigStatus(idfaceConfigStatus);
+    }
+  }, [idfaceConfigStatus]);
+
+  useEffect(() => {
+    if (activeSettingsTab !== 'idface') return;
+    let active = true;
+    setIsLoadingIdfaceCfg(true);
+    setIdfaceCfgError(null);
+    const loadFn = onRefreshIdfaceConfig || fetchIdfaceConfigStatus;
+    void loadFn()
+      .then((res) => {
+        if (active && res) setLocalConfigStatus(res);
+      })
+      .catch((err: any) => {
+        if (active) setIdfaceCfgError(err?.message || 'Não foi possível verificar o status no servidor.');
+      })
+      .finally(() => {
+        if (active) setIsLoadingIdfaceCfg(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeSettingsTab, onRefreshIdfaceConfig]);
+
+  const handleSaveIdfaceCredentials = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmedKey = apiKeyInput.trim();
+    const trimmedSecret = webhookSecretInput.trim();
+    if (!trimmedKey && !trimmedSecret) {
+      onShowToast?.('Preencha a chave da API ou o segredo do Webhook para salvar.', 'error');
+      return;
+    }
+
+    setIsSavingIdfaceCfg(true);
+    setIdfaceCfgError(null);
+    try {
+      const updated = await saveIdfaceConfig({
+        ...(trimmedKey ? { apiKey: trimmedKey } : {}),
+        ...(trimmedSecret ? { webhookSecret: trimmedSecret } : {}),
+      });
+      setLocalConfigStatus(updated);
+      setApiKeyInput('');
+      setWebhookSecretInput('');
+      await onRefreshIdfaceConfig?.();
+      onShowToast?.('Credenciais IDface salvas no servidor com segurança!');
+    } catch (err: any) {
+      const msg = err?.message || 'Erro ao salvar credenciais IDface.';
+      setIdfaceCfgError(msg);
+      onShowToast?.(msg, 'error');
+    } finally {
+      setIsSavingIdfaceCfg(false);
+    }
+  };
+
+  const handleClearRuntimeSecret = async (target: 'apiKey' | 'webhookSecret') => {
+    setIsSavingIdfaceCfg(true);
+    setIdfaceCfgError(null);
+    try {
+      const updated = await saveIdfaceConfig(
+        target === 'apiKey' ? { clearApiKey: true } : { clearWebhookSecret: true }
+      );
+      setLocalConfigStatus(updated);
+      await onRefreshIdfaceConfig?.();
+      onShowToast?.(
+        target === 'apiKey'
+          ? 'Chave IDFACE_API_KEY salva em runtime removida.'
+          : 'Segredo IDFACE_WEBHOOK_SECRET salvo em runtime removido.'
+      );
+    } catch (err: any) {
+      const msg = err?.message || 'Erro ao limpar configuração.';
+      setIdfaceCfgError(msg);
+      onShowToast?.(msg, 'error');
+    } finally {
+      setIsSavingIdfaceCfg(false);
+    }
+  };
+
+  const handleCopyWebhookUrl = async () => {
+    await copyTextToClipboard(webhookUrl);
+    setCopiedWebhook(true);
+    onShowToast?.('URL do webhook copiada!');
+    setTimeout(() => setCopiedWebhook(false), 2000);
+  };
+
   const categories = [
     {
       id: 'profile',
@@ -85,6 +209,13 @@ export function SettingsView({
       icon: MessageCircle,
       desc: 'Personalize o template automático de mensagens de cobrança.',
       tag: 'Mensagens',
+    },
+    {
+      id: 'idface',
+      label: 'IDface (API & Webhook)',
+      icon: KeyRound,
+      desc: 'Configure a chave mva_..., segredo HMAC-SHA256 e copie a URL do webhook.',
+      tag: effectiveConfigStatus?.hasApiKey ? 'Conectado' : 'Configurar',
     },
     {
       id: 'system',
@@ -147,7 +278,7 @@ export function SettingsView({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {categories.map((option) => (
               <button
                 type="button"
@@ -169,7 +300,17 @@ export function SettingsView({
                       <option.icon size={20} />
                     </div>
                   )}
-                  <span className="text-[11px] font-medium text-[#D1D5DB]">{option.tag}</span>
+                  <span
+                    className={`text-[11px] font-medium ${
+                      option.id === 'idface' && !effectiveConfigStatus?.hasApiKey
+                        ? 'text-amber-400'
+                        : option.id === 'idface' && effectiveConfigStatus?.hasApiKey
+                          ? 'text-emerald-400'
+                          : 'text-[#D1D5DB]'
+                    }`}
+                  >
+                    {option.tag}
+                  </span>
                 </div>
 
                 <div className="mt-6 space-y-1.5">
@@ -202,7 +343,9 @@ export function SettingsView({
                   ? 'Financeiro'
                   : activeSettingsTab === 'templates'
                     ? 'WhatsApp'
-                    : 'Sistema'}
+                    : activeSettingsTab === 'idface'
+                      ? 'IDface (API & Webhook)'
+                      : 'Sistema'}
             </span>
           </div>
 
@@ -476,6 +619,249 @@ export function SettingsView({
                       </div>
                     </div>
                   </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeSettingsTab === 'idface' && (
+              <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-bold text-white">Integração IDface — API & Webhook</h2>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      Credenciais mantidas apenas nas rotas do servidor (<span className="font-mono text-zinc-300">https://api.useidface.com/v1</span>), nunca expostas no navegador.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isLoadingIdfaceCfg}
+                    onClick={async () => {
+                      setIsLoadingIdfaceCfg(true);
+                      try {
+                        const status = await (onRefreshIdfaceConfig || fetchIdfaceConfigStatus)();
+                        if (status) setLocalConfigStatus(status);
+                        onShowToast?.('Status do servidor IDface atualizado.');
+                      } catch (err: any) {
+                        onShowToast?.(err?.message || 'Erro ao verificar status.', 'error');
+                      } finally {
+                        setIsLoadingIdfaceCfg(false);
+                      }
+                    }}
+                    className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-semibold text-zinc-200 flex items-center gap-1.5 w-fit cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw size={13} className={isLoadingIdfaceCfg ? 'animate-spin' : ''} />
+                    Verificar Status
+                  </button>
+                </div>
+
+                {/* Status atuais */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="p-4 rounded-2xl bg-[#000000]/75 border border-[#23272F] flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-zinc-300 block">IDFACE_API_KEY</span>
+                      <span className="text-[11px] text-zinc-500 font-mono truncate block mt-0.5">
+                        {effectiveConfigStatus?.hasApiKey
+                          ? `${effectiveConfigStatus.apiKeyMasked || 'Configurada'} (${effectiveConfigStatus.apiKeySource === 'runtime' ? 'Configurações' : 'Variável ENV'})`
+                          : 'Não configurada'}
+                      </span>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border shrink-0 flex items-center gap-1 ${
+                        effectiveConfigStatus?.hasApiKey
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                      }`}
+                    >
+                      {effectiveConfigStatus?.hasApiKey ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                      {effectiveConfigStatus?.hasApiKey ? 'Configurada' : 'Pendente'}
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-[#000000]/75 border border-[#23272F] flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-zinc-300 block">IDFACE_WEBHOOK_SECRET</span>
+                      <span className="text-[11px] text-zinc-500 font-mono truncate block mt-0.5">
+                        {effectiveConfigStatus?.hasWebhookSecret
+                          ? `${effectiveConfigStatus.webhookSecretMasked || 'Configurado'} (${effectiveConfigStatus.webhookSecretSource === 'runtime' ? 'Configurações' : 'Variável ENV'})`
+                          : 'Não configurado'}
+                      </span>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border shrink-0 flex items-center gap-1 ${
+                        effectiveConfigStatus?.hasWebhookSecret
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-zinc-800 border-zinc-700 text-zinc-400'
+                      }`}
+                    >
+                      {effectiveConfigStatus?.hasWebhookSecret ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                      {effectiveConfigStatus?.hasWebhookSecret ? 'Ativo' : 'Opcional'}
+                    </span>
+                  </div>
+                </div>
+
+                {effectiveConfigStatus && !effectiveConfigStatus.hasApiKey && (
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-100">
+                    <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-amber-200">
+                        Chave da API do IDface (IDFACE_API_KEY) ainda não configurada
+                      </p>
+                      <p className="text-amber-200/80 leading-relaxed">
+                        Preencha sua chave real no formato <span className="font-mono">mva_...</span> abaixo e confirme no painel da IDface que a loja está verificada/ativa. Nenhum link simulado será gerado sem a chave real.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {idfaceCfgError && (
+                  <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200">
+                    {idfaceCfgError}
+                  </div>
+                )}
+
+                {/* Formulário de Chaves */}
+                <form onSubmit={handleSaveIdfaceCredentials} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-medium text-zinc-300">
+                          Chave da API IDface (IDFACE_API_KEY)
+                        </label>
+                        {effectiveConfigStatus?.apiKeySource === 'runtime' && (
+                          <button
+                            type="button"
+                            disabled={isSavingIdfaceCfg}
+                            onClick={() => handleClearRuntimeSecret('apiKey')}
+                            className="text-[11px] text-zinc-400 hover:text-red-400 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 size={11} />
+                            Limpar salva
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showApiKey ? 'text' : 'password'}
+                          value={apiKeyInput}
+                          onChange={(e) => setApiKeyInput(e.target.value)}
+                          placeholder={
+                            effectiveConfigStatus?.hasApiKey
+                              ? `Manter atual (${effectiveConfigStatus.apiKeyMasked || 'configurada'}) ou colar nova mva_...`
+                              : 'mva_...'
+                          }
+                          autoComplete="off"
+                          className="fintech-input pr-10 font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowApiKey((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
+                          aria-label="Mostrar ou ocultar chave da API"
+                        >
+                          {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-medium text-zinc-300">
+                          Segredo do Webhook (IDFACE_WEBHOOK_SECRET)
+                        </label>
+                        {effectiveConfigStatus?.webhookSecretSource === 'runtime' && (
+                          <button
+                            type="button"
+                            disabled={isSavingIdfaceCfg}
+                            onClick={() => handleClearRuntimeSecret('webhookSecret')}
+                            className="text-[11px] text-zinc-400 hover:text-red-400 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 size={11} />
+                            Limpar salvo
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showWebhookSecret ? 'text' : 'password'}
+                          value={webhookSecretInput}
+                          onChange={(e) => setWebhookSecretInput(e.target.value)}
+                          placeholder={
+                            effectiveConfigStatus?.hasWebhookSecret
+                              ? `Manter atual (${effectiveConfigStatus.webhookSecretMasked || 'configurado'}) ou colar novo segredo`
+                              : 'Cole o segredo HMAC-SHA256 do webhook IDface'
+                          }
+                          autoComplete="off"
+                          className="fintech-input pr-10 font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowWebhookSecret((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
+                          aria-label="Mostrar ou ocultar segredo do webhook"
+                        >
+                          {showWebhookSecret ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[11px] text-zinc-500">
+                      Deixe um campo em branco se não quiser alterá-lo agora.
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={isSavingIdfaceCfg || (!apiKeyInput.trim() && !webhookSecretInput.trim())}
+                      className="h-10 px-5 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold hover:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingIdfaceCfg ? 'Salvando no servidor...' : 'Salvar Credenciais no Servidor'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* URL do Webhook */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#000000]/75 border border-[#23272F] space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <Webhook size={17} className="text-zinc-300 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="text-xs font-semibold text-white block">
+                        URL do Receptor de Webhook (POST)
+                      </span>
+                      <p className="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">
+                        Cadastre esta URL exata no painel da IDface. O servidor valida o cabeçalho{' '}
+                        <span className="font-mono text-zinc-300">IDface-Assinatura</span> via HMAC-SHA256 (
+                        <span className="font-mono text-zinc-300">t=&lt;segundos&gt;,v1=&lt;hmac&gt;</span>) e consulta{' '}
+                        <span className="font-mono text-zinc-300">GET /v1/cadastros/&#123;id&#125;</span> ao receber{' '}
+                        <span className="font-mono text-zinc-300">cadastro.concluido</span>.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      readOnly
+                      value={webhookUrl}
+                      onClick={(e) => (e.target as HTMLInputElement).select()}
+                      className="fintech-input flex-1 font-mono text-xs text-zinc-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCopyWebhookUrl}
+                      className="h-11 px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.14] text-xs font-semibold text-white flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      {copiedWebhook ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                      <span>{copiedWebhook ? 'Copiado!' : 'Copiar URL'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08] text-[11px] text-zinc-400 leading-relaxed">
+                  <strong className="text-zinc-200 block mb-1">Dica para Deploy na Vercel (Produção):</strong>
+                  As chaves salvas acima funcionam imediatamente no servidor em execução. Para garantir persistência permanente após cold starts na Vercel, mantenha também{' '}
+                  <span className="font-mono text-zinc-300">IDFACE_API_KEY</span> e{' '}
+                  <span className="font-mono text-zinc-300">IDFACE_WEBHOOK_SECRET</span> cadastradas em{' '}
+                  <em>Project Settings &rarr; Environment Variables</em> na Vercel.
                 </div>
               </motion.div>
             )}

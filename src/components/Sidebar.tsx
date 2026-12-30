@@ -1,4 +1,4 @@
-import { LayoutDashboard, Boxes, ShoppingBag, User, Calculator, LogOut, Settings, X, Receipt, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Boxes, ShoppingBag, User, Calculator, LogOut, Settings, X, Receipt, BarChart3, ScanFace, FileSignature } from 'lucide-react';
 import { Settings as SettingsType } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { Logo } from './CommonUI';
@@ -34,6 +34,8 @@ export function Sidebar({
         { id: 'sales', label: 'Vendas & Recebíveis', icon: ShoppingBag },
         { id: 'stock', label: 'Estoque', icon: Boxes },
         { id: 'clients', label: 'Clientes', icon: User },
+        { id: 'idface_cadastro', label: 'Cadastro · IDface', icon: ScanFace },
+        { id: 'idface_contrato', label: 'Contrato · IDface', icon: FileSignature },
       ],
     },
     {

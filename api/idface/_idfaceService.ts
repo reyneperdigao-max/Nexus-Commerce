@@ -6,10 +6,19 @@ import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 
 const IDFACE_API_BASE = 'https://api.useidface.com/v1';
 const STORE_FILE_PATH = '/tmp/nexus-idface-store.json';
+const SECRETS_FILE_PATH = '/tmp/nexus-idface-secrets.json';
+
+const PLACEHOLDER_SECRETS = new Set([
+  'MY_IDFACE_API_KEY',
+  'MY_IDFACE_WEBHOOK_SECRET',
+  'SUA_CHAVE_API_IDFACE',
+  'SEU_SEGREDO_WEBHOOK_IDFACE',
+]);
 
 export interface IdfaceCadastroUpdate {
   cadastroId: string;
   clientId?: string;
+  referencia?: string;
   ownerUid?: string;
   status: string;
   name?: string;
@@ -21,6 +30,8 @@ export interface IdfaceCadastroUpdate {
   income?: string;
   link?: string;
   faceScore?: number;
+  expiresAt?: string;
+  alerts?: string[];
   updatedAt: string;
   event?: string;
 }
@@ -39,6 +50,18 @@ export interface IdfaceContratoUpdate {
 export interface IdfaceConfigStatus {
   hasApiKey: boolean;
   hasWebhookSecret: boolean;
+  apiKeySource: 'runtime' | 'env' | 'none';
+  webhookSecretSource: 'runtime' | 'env' | 'none';
+  apiKeyMasked?: string;
+  webhookSecretMasked?: string;
+  updatedAt?: string;
+}
+
+interface IdfaceRuntimeSecrets {
+  apiKey?: string;
+  webhookSecret?: string;
+  updatedAt?: string;
+  updatedByUid?: string;
 }
 
 interface IdfaceStoreState {
@@ -49,6 +72,75 @@ interface IdfaceStoreState {
 }
 
 let memoryStore: IdfaceStoreState | null = null;
+let memorySecrets: IdfaceRuntimeSecrets | null = null;
+
+function sanitizeSecretValue(raw: unknown): string {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed || PLACEHOLDER_SECRETS.has(trimmed)) return '';
+  return trimmed;
+}
+
+function maskSecret(secret: string): string | undefined {
+  if (!secret) return undefined;
+  if (secret.length <= 8) return '••••••••';
+  const prefix = secret.startsWith('mva_') ? secret.slice(0, 8) : secret.slice(0, 4);
+  const suffix = secret.slice(-4);
+  return `${prefix}••••${suffix}`;
+}
+
+function readRuntimeSecrets(): IdfaceRuntimeSecrets {
+  if (memorySecrets) return memorySecrets;
+  try {
+    if (fs.existsSync(SECRETS_FILE_PATH)) {
+      const raw = fs.readFileSync(SECRETS_FILE_PATH, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        memorySecrets = {
+          apiKey: sanitizeSecretValue(parsed.apiKey) || undefined,
+          webhookSecret: sanitizeSecretValue(parsed.webhookSecret) || undefined,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : undefined,
+          updatedByUid: typeof parsed.updatedByUid === 'string' ? parsed.updatedByUid : undefined,
+        };
+        return memorySecrets;
+      }
+    }
+  } catch {
+    // Ignore corrupt runtime secrets cache
+  }
+  memorySecrets = {};
+  return memorySecrets;
+}
+
+function writeRuntimeSecrets(next: IdfaceRuntimeSecrets) {
+  memorySecrets = next;
+  try {
+    fs.writeFileSync(SECRETS_FILE_PATH, JSON.stringify(next), { encoding: 'utf8', mode: 0o600 });
+  } catch {
+    // Non-fatal on read-only paths
+  }
+}
+
+function resolveApiKeyWithSource(): { value: string; source: 'runtime' | 'env' | 'none' } {
+  const runtime = readRuntimeSecrets();
+  const runtimeKey = sanitizeSecretValue(runtime.apiKey);
+  if (runtimeKey) return { value: runtimeKey, source: 'runtime' };
+
+  const envKey = sanitizeSecretValue(process.env.IDFACE_API_KEY);
+  if (envKey) return { value: envKey, source: 'env' };
+
+  return { value: '', source: 'none' };
+}
+
+function resolveWebhookSecretWithSource(): { value: string; source: 'runtime' | 'env' | 'none' } {
+  const runtime = readRuntimeSecrets();
+  const runtimeSecret = sanitizeSecretValue(runtime.webhookSecret);
+  if (runtimeSecret) return { value: runtimeSecret, source: 'runtime' };
+
+  const envSecret = sanitizeSecretValue(process.env.IDFACE_WEBHOOK_SECRET);
+  if (envSecret) return { value: envSecret, source: 'env' };
+
+  return { value: '', source: 'none' };
+}
 
 function readStore(): IdfaceStoreState {
   if (memoryStore) return memoryStore;
@@ -109,10 +201,70 @@ function getAdminApp(): App {
 }
 
 export function getIdfaceConfigStatus(): IdfaceConfigStatus {
+  const apiKey = resolveApiKeyWithSource();
+  const webhookSecret = resolveWebhookSecretWithSource();
+  const runtime = readRuntimeSecrets();
   return {
-    hasApiKey: Boolean((process.env.IDFACE_API_KEY || '').trim()),
-    hasWebhookSecret: Boolean((process.env.IDFACE_WEBHOOK_SECRET || '').trim()),
+    hasApiKey: Boolean(apiKey.value),
+    hasWebhookSecret: Boolean(webhookSecret.value),
+    apiKeySource: apiKey.source,
+    webhookSecretSource: webhookSecret.source,
+    ...(apiKey.value ? { apiKeyMasked: maskSecret(apiKey.value) } : {}),
+    ...(webhookSecret.value ? { webhookSecretMasked: maskSecret(webhookSecret.value) } : {}),
+    ...(runtime.updatedAt ? { updatedAt: runtime.updatedAt } : {}),
   };
+}
+
+export function saveRuntimeIdfaceConfig(
+  ownerUid: string,
+  body: Record<string, unknown>
+): IdfaceConfigStatus {
+  const current = readRuntimeSecrets();
+  const next: IdfaceRuntimeSecrets = { ...current };
+  let touched = false;
+
+  if (body.clearApiKey === true) {
+    delete next.apiKey;
+    touched = true;
+  } else if (typeof body.apiKey === 'string') {
+    const cleaned = sanitizeSecretValue(body.apiKey);
+    if (!cleaned && body.apiKey.trim().length > 0) {
+      throw new HttpError(400, 'Informe uma chave IDFACE_API_KEY real (não use valores de exemplo).');
+    }
+    if (cleaned) {
+      if (cleaned.length > 300) {
+        throw new HttpError(400, 'Chave IDFACE_API_KEY excede o tamanho máximo permitido.');
+      }
+      next.apiKey = cleaned;
+      touched = true;
+    }
+  }
+
+  if (body.clearWebhookSecret === true) {
+    delete next.webhookSecret;
+    touched = true;
+  } else if (typeof body.webhookSecret === 'string') {
+    const cleaned = sanitizeSecretValue(body.webhookSecret);
+    if (!cleaned && body.webhookSecret.trim().length > 0) {
+      throw new HttpError(400, 'Informe um segredo IDFACE_WEBHOOK_SECRET real.');
+    }
+    if (cleaned) {
+      if (cleaned.length > 300) {
+        throw new HttpError(400, 'Segredo IDFACE_WEBHOOK_SECRET excede o tamanho máximo permitido.');
+      }
+      next.webhookSecret = cleaned;
+      touched = true;
+    }
+  }
+
+  if (!touched) {
+    throw new HttpError(400, 'Informe a chave da API ou o segredo do Webhook para salvar.');
+  }
+
+  next.updatedAt = new Date().toISOString();
+  next.updatedByUid = ownerUid;
+  writeRuntimeSecrets(next);
+  return getIdfaceConfigStatus();
 }
 
 export async function verifyFirebaseBearerToken(authHeader?: string | string[]): Promise<DecodedIdToken> {
@@ -134,21 +286,23 @@ export async function verifyFirebaseBearerToken(authHeader?: string | string[]):
 
 export class HttpError extends Error {
   statusCode: number;
-  constructor(statusCode: number, message: string) {
+  details?: string;
+  constructor(statusCode: number, message: string, details?: string) {
     super(message);
     this.statusCode = statusCode;
+    this.details = details;
   }
 }
 
 function getIdfaceApiKey(): string {
-  const key = (process.env.IDFACE_API_KEY || '').trim();
-  if (!key) {
+  const resolved = resolveApiKeyWithSource();
+  if (!resolved.value) {
     throw new HttpError(
       503,
-      'Chave IDFACE_API_KEY não configurada no servidor. Configure-a nas variáveis de ambiente da Vercel.'
+      'Chave da API do IDface (IDFACE_API_KEY) não configurada. Configure a chave em Configurações > IDface (e confira a confirmação da loja no IDface).'
     );
   }
-  return key;
+  return resolved.value;
 }
 
 function cleanStr(val: unknown, maxLen: number): string | undefined {
@@ -171,18 +325,14 @@ function cleanFaceScore(rawVal: unknown): number | undefined {
 
 export function sanitizeIdfaceHtml(rawHtml: string): string {
   let html = String(rawHtml || '');
-  // Remove <script>, <style>, <iframe>, <object>, <embed>, <svg> blocks completely
   html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
   html = html.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, '');
   html = html.replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, '');
   html = html.replace(/<object\b[^>]*>[\s\S]*?<\/object\s*>/gi, '');
   html = html.replace(/<embed\b[^>]*\/?>/gi, '');
   html = html.replace(/<svg\b[^>]*>[\s\S]*?<\/svg\s*>/gi, '');
-  // Remove <img>, <link>, <meta>, <base> self-closing or open tags
   html = html.replace(/<(?:img|link|meta|base)\b[^>]*\/?>/gi, '');
-  // Remove inline event handlers (onclick=..., onload=..., etc.)
   html = html.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-  // Remove unsafe href/src schemes
   html = html.replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript|data):[\s\S]*?\2/gi, '$1="#"');
   return html.trim();
 }
@@ -232,6 +382,38 @@ function formatIncomeField(rawIncome: unknown): string | undefined {
   return str.slice(0, 120);
 }
 
+function extractAlertsList(raw: any): string[] | undefined {
+  const candidates: unknown[] = [];
+  const collect = (val: unknown) => {
+    if (!val) return;
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        if (typeof item === 'string') {
+          const t = item.trim();
+          if (t) candidates.push(t);
+        } else if (item && typeof item === 'object') {
+          const obj = item as Record<string, unknown>;
+          const text = cleanStr(obj.mensagem || obj.message || obj.titulo || obj.tipo || obj.descricao || obj.code, 200);
+          if (text) candidates.push(text);
+        }
+      }
+    } else if (typeof val === 'string' && val.trim()) {
+      candidates.push(val.trim());
+    }
+  };
+
+  collect(raw?.alertas);
+  collect(raw?.alerts);
+  collect(raw?.data?.alertas);
+  collect(raw?.data?.alerts);
+  collect(raw?.dados?.alertas);
+  collect(raw?.verificacao?.alertas);
+  collect(raw?.analise?.alertas);
+
+  const deduped = Array.from(new Set(candidates.map((c) => String(c).slice(0, 200)))).slice(0, 12);
+  return deduped.length > 0 ? deduped : undefined;
+}
+
 function normalizeIdfaceStatus(rawStatus: unknown, fallback = 'pendente'): string {
   const s = String(rawStatus || '').trim().toLowerCase();
   if (!s) return fallback;
@@ -255,11 +437,8 @@ function extractCadastroNormalized(
       128
     ) || '';
 
-  const clientId =
-    cleanStr(
-      root?.referencia || rawData?.referencia || fallbackIds.clientId,
-      128
-    );
+  const referencia = cleanStr(root?.referencia || rawData?.referencia || fallbackIds.clientId, 128);
+  const clientId = referencia;
 
   const name = cleanStr(
     root?.nome || dados?.nome || pessoa?.nome || root?.nome_completo || dados?.nome_completo,
@@ -299,6 +478,10 @@ function extractCadastroNormalized(
     root?.renda ?? root?.renda_mensal ?? dados?.renda ?? dados?.renda_mensal ?? pessoa?.renda
   );
   const link = cleanStr(root?.link || root?.url || rawData?.link || rawData?.url, 1024);
+  const expiresAt = cleanStr(
+    root?.expira_em || root?.expires_at || rawData?.expira_em || rawData?.expires_at,
+    64
+  );
   const faceScore = cleanFaceScore(
     root?.nota_rosto ??
       root?.face_score ??
@@ -309,6 +492,7 @@ function extractCadastroNormalized(
       livenessObj?.score ??
       dados?.nota_rosto
   );
+  const alerts = extractAlertsList(rawData);
 
   const statusFallback = fallbackIds.event === 'cadastro.concluido' ? 'concluido' : 'pendente';
   const status = normalizeIdfaceStatus(
@@ -319,6 +503,7 @@ function extractCadastroNormalized(
   return {
     cadastroId,
     ...(clientId ? { clientId } : {}),
+    ...(referencia ? { referencia } : {}),
     ...(fallbackIds.ownerUid ? { ownerUid: fallbackIds.ownerUid } : {}),
     status,
     ...(name ? { name } : {}),
@@ -329,7 +514,9 @@ function extractCadastroNormalized(
     ...(address ? { address } : {}),
     ...(income ? { income } : {}),
     ...(link ? { link } : {}),
+    ...(expiresAt ? { expiresAt } : {}),
     ...(faceScore !== undefined ? { faceScore } : {}),
+    ...(alerts ? { alerts } : {}),
     updatedAt: new Date().toISOString(),
     ...(fallbackIds.event ? { event: fallbackIds.event } : {}),
   };
@@ -384,7 +571,9 @@ function saveCadastroUpdateToStore(update: IdfaceCadastroUpdate) {
     ...update,
     ownerUid: update.ownerUid || prevById?.ownerUid || prevByClient?.ownerUid,
     clientId: update.clientId || prevById?.clientId || prevByClient?.clientId,
+    referencia: update.referencia || prevById?.referencia || prevByClient?.referencia,
     cadastroId: update.cadastroId || prevById?.cadastroId || prevByClient?.cadastroId || '',
+    alerts: update.alerts || prevById?.alerts || prevByClient?.alerts,
   };
   if (merged.cadastroId) {
     store.cadastrosById[merged.cadastroId] = merged;
@@ -420,14 +609,22 @@ function saveContratoUpdateToStore(update: IdfaceContratoUpdate) {
 
 async function idfaceFetch(endpoint: string, init: RequestInit): Promise<any> {
   const apiKey = getIdfaceApiKey();
-  const response = await fetch(`${IDFACE_API_BASE}${endpoint}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      Accept: 'application/json',
-      ...(init.headers || {}),
-    },
-  });
+  let response: globalThis.Response;
+  try {
+    response = await fetch(`${IDFACE_API_BASE}${endpoint}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+        ...(init.headers || {}),
+      },
+    });
+  } catch (networkErr: any) {
+    throw new HttpError(
+      502,
+      `Falha de conexão com a API do IDface: ${networkErr?.message || 'Erro de rede'}`
+    );
+  }
 
   const text = await response.text();
   let json: any = null;
@@ -438,9 +635,21 @@ async function idfaceFetch(endpoint: string, init: RequestInit): Promise<any> {
   }
 
   if (!response.ok) {
-    const errMsg =
-      json?.message || json?.error || json?.detalhes || `Erro na API IDface (${response.status}).`;
-    throw new HttpError(response.status >= 400 && response.status < 600 ? response.status : 502, String(errMsg));
+    const rawMsg =
+      json?.message ||
+      json?.error ||
+      json?.erro ||
+      json?.detalhes ||
+      json?.detail ||
+      (typeof text === 'string' && text.trim() ? text.trim() : '');
+    const errMsg = rawMsg
+      ? `HTTP ${response.status} — ${String(rawMsg)}`
+      : `HTTP ${response.status} — A API do IDface recusou a requisição.`;
+    throw new HttpError(
+      response.status >= 400 && response.status < 600 ? response.status : 502,
+      errMsg,
+      typeof text === 'string' && text.trim() ? text.trim().slice(0, 600) : undefined
+    );
   }
 
   return json;
@@ -454,23 +663,26 @@ export async function criarCadastroIdface(
   cadastro_id: string;
   link: string;
   status: string;
+  referencia: string;
+  validade_horas: number;
+  expires_at?: string;
 }> {
-  const referencia = cleanStr(body.id || body.referencia, 128);
+  const referencia =
+    cleanStr(body.id || body.referencia, 128) ||
+    `nx_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
   const nome = cleanStr(body.nome, 200);
   const cpf = cleanStr(body.cpf, 40);
   const telefone = cleanStr(body.telefone, 40);
   const email = cleanStr(body.email, 320);
 
-  if (!referencia) {
-    throw new HttpError(400, 'ID interno do cliente (referencia) é obrigatório.');
-  }
-  if (!nome) {
-    throw new HttpError(400, 'Nome do cliente é obrigatório para gerar o pré-cadastro no IDface.');
-  }
+  const rawHours = Number(body.validade_horas ?? body.validadeHoras ?? 72);
+  const validadeHoras =
+    Number.isFinite(rawHours) && rawHours >= 1 && rawHours <= 720 ? Math.round(rawHours) : 72;
 
   const payload: Record<string, unknown> = {
     referencia,
-    nome,
+    validade_horas: validadeHoras,
+    ...(nome ? { nome } : {}),
     ...(cpf ? { cpf } : {}),
     ...(telefone ? { telefone } : {}),
     ...(email ? { email } : {}),
@@ -490,21 +702,29 @@ export async function criarCadastroIdface(
   const cadastroId = cleanStr(root?.cadastro_id || root?.id || apiData?.cadastro_id, 128) || '';
   const link = cleanStr(root?.link || root?.url || apiData?.link || apiData?.url, 1024) || '';
   const status = normalizeIdfaceStatus(root?.status || apiData?.status, 'pendente');
+  const expiresAt =
+    cleanStr(root?.expira_em || root?.expires_at || apiData?.expira_em || apiData?.expires_at, 64) ||
+    new Date(Date.now() + validadeHoras * 60 * 60 * 1000).toISOString();
 
   if (!cadastroId || !link) {
-    throw new HttpError(502, 'A API do IDface não retornou cadastro_id ou link válido.');
+    throw new HttpError(
+      502,
+      'A API do IDface não retornou cadastro_id ou link válido na resposta.'
+    );
   }
 
   saveCadastroUpdateToStore({
     cadastroId,
     clientId: referencia,
+    referencia,
     ownerUid,
     status,
-    name: nome,
-    cpf,
-    phone: telefone,
-    email,
+    ...(nome ? { name: nome } : {}),
+    ...(cpf ? { cpf } : {}),
+    ...(telefone ? { phone: telefone } : {}),
+    ...(email ? { email } : {}),
     link,
+    expiresAt,
     updatedAt: new Date().toISOString(),
   });
 
@@ -513,6 +733,9 @@ export async function criarCadastroIdface(
     cadastro_id: cadastroId,
     link,
     status,
+    referencia,
+    validade_horas: validadeHoras,
+    expires_at: expiresAt,
   };
 }
 
@@ -609,7 +832,7 @@ export function verifyIdfaceWebhookSignature(
   signatureHeader: string | string[] | undefined,
   rawBody: string
 ): boolean {
-  const secret = (process.env.IDFACE_WEBHOOK_SECRET || '').trim();
+  const { value: secret } = resolveWebhookSecretWithSource();
   if (!secret) {
     return false;
   }
@@ -653,7 +876,7 @@ export async function processIdfaceWebhookEvent(payload: any): Promise<void> {
     );
     const referencia = cleanStr(root?.referencia || payload?.referencia, 128);
 
-    if (eventName === 'cadastro.concluido' && cadastroId) {
+    if (eventName === 'cadastro.concluido' && cadastroId && resolveApiKeyWithSource().value) {
       try {
         const fullCadastro = await idfaceFetch(`/cadastros/${encodeURIComponent(cadastroId)}`, {
           method: 'GET',
@@ -697,7 +920,7 @@ export async function processIdfaceWebhookEvent(payload: any): Promise<void> {
         event: eventName,
       });
 
-      if (contratoId && process.env.IDFACE_API_KEY) {
+      if (contratoId && resolveApiKeyWithSource().value) {
         try {
           const fullContrato = await idfaceFetch(`/contratos/${encodeURIComponent(contratoId)}`, {
             method: 'GET',
@@ -733,6 +956,7 @@ export async function syncIdfaceForUser(
   cadastros: IdfaceCadastroUpdate[];
   contratos: IdfaceContratoUpdate[];
   configStatus: IdfaceConfigStatus;
+  syncError?: { statusCode: number; message: string };
 }> {
   const reqCadastros = Array.isArray(body?.cadastros) ? body.cadastros : [];
   const reqContratos = Array.isArray(body?.contratos) ? body.contratos : [];
@@ -747,9 +971,19 @@ export async function syncIdfaceForUser(
     reqContratos.map((s) => cleanStr(s.contratoId, 128)).filter(Boolean) as string[]
   );
 
-  // When manually syncing (forceRefresh), query live data from IDface API for linked IDs
-  if (forceRefresh && process.env.IDFACE_API_KEY) {
-    for (const item of reqCadastros.slice(0, 20)) {
+  let syncError: { statusCode: number; message: string } | undefined;
+  const hasApiKey = Boolean(resolveApiKeyWithSource().value);
+
+  if (forceRefresh && !hasApiKey) {
+    syncError = {
+      statusCode: 503,
+      message:
+        'Chave IDFACE_API_KEY não configurada. Configure-a em Configurações > IDface para sincronizar com a API.',
+    };
+  }
+
+  if (forceRefresh && hasApiKey) {
+    for (const item of reqCadastros.slice(0, 30)) {
       const cadId = cleanStr(item.cadastroId, 128);
       const cliId = cleanStr(item.clientId, 128);
       if (!cadId) continue;
@@ -761,8 +995,13 @@ export async function syncIdfaceForUser(
           ownerUid,
         });
         saveCadastroUpdateToStore(normalized);
-      } catch (err) {
-        console.warn(`Falha ao atualizar cadastro IDface ${cadId}:`, err);
+      } catch (err: any) {
+        if (!syncError) {
+          syncError = {
+            statusCode: err instanceof HttpError ? err.statusCode : 502,
+            message: err?.message || `Erro ao consultar cadastro ${cadId} no IDface.`,
+          };
+        }
       }
     }
 
@@ -778,8 +1017,13 @@ export async function syncIdfaceForUser(
           ownerUid,
         });
         saveContratoUpdateToStore(normalized);
-      } catch (err) {
-        console.warn(`Falha ao atualizar contrato IDface ${contId}:`, err);
+      } catch (err: any) {
+        if (!syncError) {
+          syncError = {
+            statusCode: err instanceof HttpError ? err.statusCode : 502,
+            message: err?.message || `Erro ao consultar contrato ${contId} no IDface.`,
+          };
+        }
       }
     }
   }
@@ -826,5 +1070,6 @@ export async function syncIdfaceForUser(
     cadastros: Array.from(matchedCadastrosMap.values()),
     contratos: Array.from(matchedContratosMap.values()),
     configStatus: getIdfaceConfigStatus(),
+    ...(syncError ? { syncError } : {}),
   };
 }

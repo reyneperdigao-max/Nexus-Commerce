@@ -1,133 +1,135 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   Link2,
+  Loader2,
   MessageCircle,
   Plus,
-  QrCode,
   RefreshCw,
   Search,
   Settings as SettingsIcon,
+  ShieldAlert,
   UserCheck,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
-import { Client, Settings } from '../../types';
+import { Client, IdfaceRegistration, Settings } from '../../types';
 import {
   buildWhatsAppDirectUrl,
   copyTextToClipboard,
-  createIdfaceCadastro,
   getIdfaceStatusMeta,
+  IdfaceHttpError,
   isIdfaceCadastroConcluded,
-  syncIdfaceUpdates,
   type IdfaceConfigStatus,
 } from '../../lib/idfaceClient';
 
 interface IdfaceCadastroViewProps {
+  registrations: IdfaceRegistration[];
   clients: Client[];
   settings: Settings;
-  onUpdateSettings: (next: Settings) => Promise<void> | void;
-  onAddClient: (c: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Client | null>;
-  onGenerateIdfaceCadastro: (client: Client) => Promise<{
-    client: Client;
-    cadastroId: string;
-    link: string;
-    status: string;
-  }>;
+  configStatus: IdfaceConfigStatus | null;
+  onGenerateNewQueueLink: () => Promise<IdfaceRegistration>;
+  onApproveRegistration: (regId: string) => Promise<Client>;
+  onRejectRegistration: (regId: string) => Promise<void>;
   onSyncIdface: (
     clientId?: string,
     forceRefresh?: boolean
-  ) => Promise<{ updatedClientsCount: number; updatedSalesCount: number }>;
+  ) => Promise<{
+    updatedClientsCount: number;
+    updatedRegistrationsCount?: number;
+    updatedSalesCount: number;
+  }>;
+  onOpenIdfaceSettings: () => void;
   onOpenClientProfile: (clientName: string) => void;
   onShowToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
-type CadastroFilter = 'all' | 'verified' | 'pending' | 'unsent';
+type QueueFilter = 'pendente' | 'aprovado' | 'recusado' | 'all';
 type AnalyticsPeriod = 7 | 30 | 90;
 
+function formatExpiresText(iso?: string): string {
+  if (!iso) return 'Validade padrão de 72 horas';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Validade padrão de 72 horas';
+  return `Válido até ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })} (72h)`;
+}
+
+function formatDateTimeBR(iso?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
+}
+
 export function IdfaceCadastroView({
+  registrations,
   clients,
   settings,
-  onUpdateSettings,
-  onAddClient,
-  onGenerateIdfaceCadastro,
+  configStatus,
+  onGenerateNewQueueLink,
+  onApproveRegistration,
+  onRejectRegistration,
   onSyncIdface,
+  onOpenIdfaceSettings,
   onOpenClientProfile,
   onShowToast,
 }: IdfaceCadastroViewProps) {
-  const listSectionRef = useRef<HTMLElement | null>(null);
+  const queueSectionRef = useRef<HTMLElement | null>(null);
 
   const [periodDays, setPeriodDays] = useState<AnalyticsPeriod>(30);
-  const [showNewLinkModal, setShowNewLinkModal] = useState(false);
-  const [showStoreLinkModal, setShowStoreLinkModal] = useState(false);
-  const [showConfigModal, setShowConfigModal] = useState(false);
-
-  const [mode, setMode] = useState<'existing' | 'new'>(clients.length > 0 ? 'existing' : 'new');
-  const [selectedClientId, setSelectedClientId] = useState<string>('');
-  const [newName, setNewName] = useState('');
-  const [newCpf, setNewCpf] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
-
-  const [isSyncingAll, setIsSyncingAll] = useState(false);
-  const [syncingClientId, setSyncingClientId] = useState<string | null>(null);
-  const [generatingRowId, setGeneratingRowId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>('pendente');
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<CadastroFilter>('all');
 
-  const [latestGenerated, setLatestGenerated] = useState<{
-    client: Client;
-    link: string;
-    status: string;
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+  const [generatedReg, setGeneratedReg] = useState<IdfaceRegistration | null>(null);
+  const [generateError, setGenerateError] = useState<{
+    statusCode?: number;
+    message: string;
+    details?: string;
   } | null>(null);
 
-  const [storeLinkInput, setStoreLinkInput] = useState(settings.idfaceStoreLink || '');
-  const [isGeneratingStoreLink, setIsGeneratingStoreLink] = useState(false);
-  const [isSavingStoreLink, setIsSavingStoreLink] = useState(false);
+  const [isSyncingAll, setIsSyncingAll] = useState(false);
+  const [syncError, setSyncError] = useState<{ statusCode?: number; message: string } | null>(null);
+  const [busyApproveId, setBusyApproveId] = useState<string | null>(null);
+  const [busyRejectId, setBusyRejectId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const [configStatus, setConfigStatus] = useState<IdfaceConfigStatus | null>(null);
-  const [isCheckingConfig, setIsCheckingConfig] = useState(false);
-
-  const webhookUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/api/idface/webhook` : '/api/idface/webhook';
-
-  const realClients = useMemo(
-    () =>
-      [...clients]
-        .filter((c) => c.name && c.name.trim())
-        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
-    [clients]
-  );
+  const apiKeyMissing = configStatus !== null && !configStatus.hasApiKey;
 
   const analytics = useMemo(() => {
     const cutoffMs = Date.now() - periodDays * 24 * 60 * 60 * 1000;
-    const linkedInPeriod = realClients.filter((c) => {
-      if (!c.idfaceCadastroId && !c.idfaceCadastroLink) return false;
-      const rawDate = c.idfaceUpdatedAt || c.updatedAt || c.createdAt;
-      const ts = rawDate ? Date.parse(rawDate) : NaN;
+    const inPeriod = registrations.filter((r) => {
+      const ts = Date.parse(r.updatedAt || r.createdAt);
       return !Number.isFinite(ts) || ts >= cutoffMs;
     });
 
-    const linksCreated = linkedInPeriod.length;
-    const concludedList = linkedInPeriod.filter((c) => isIdfaceCadastroConcluded(c.idfaceStatus));
+    const linksCreated = inPeriod.length;
+    const concludedList = inPeriod.filter((r) => isIdfaceCadastroConcluded(r.verificationStatus));
     const concludedCount = concludedList.length;
     const completionPct = linksCreated > 0 ? Math.round((concludedCount / linksCreated) * 100) : 0;
 
-    const inProgressCount = linkedInPeriod.filter((c) => {
-      if (isIdfaceCadastroConcluded(c.idfaceStatus)) return false;
-      const s = String(c.idfaceStatus || '').toLowerCase();
-      return s !== 'recusado' && s !== 'rejeitado' && s !== 'cancelado';
+    const inProgressCount = inPeriod.filter((r) => {
+      if (isIdfaceCadastroConcluded(r.verificationStatus)) return false;
+      const s = String(r.verificationStatus || '').toLowerCase();
+      return s !== 'recusado' && s !== 'rejeitado' && s !== 'cancelado' && r.approvalStatus !== 'recusado';
     }).length;
 
     const scores = concludedList
-      .map((c) => c.idfaceFaceScore)
+      .map((r) => r.faceScore)
       .filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
     const avgFaceScore =
       scores.length > 0 ? `${Math.round(scores.reduce((acc, v) => acc + v, 0) / scores.length)}%` : '—';
@@ -140,226 +142,194 @@ export function IdfaceCadastroView({
       avgFaceScore,
       hasScores: scores.length > 0,
     };
-  }, [realClients, periodDays]);
+  }, [registrations, periodDays]);
 
-  const filteredClients = useMemo(() => {
+  const queueCounts = useMemo(() => {
+    let pendente = 0;
+    let aprovado = 0;
+    let recusado = 0;
+    for (const r of registrations) {
+      if (r.approvalStatus === 'aprovado') aprovado += 1;
+      else if (r.approvalStatus === 'recusado') recusado += 1;
+      else pendente += 1;
+    }
+    return {
+      pendente,
+      aprovado,
+      recusado,
+      all: registrations.length,
+    };
+  }, [registrations]);
+
+  const filteredRegistrations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return realClients.filter((c) => {
-      const isVerified = isIdfaceCadastroConcluded(c.idfaceStatus);
-      const hasSent = Boolean(c.idfaceCadastroId || c.idfaceCadastroLink);
-      if (statusFilter === 'verified' && !isVerified) return false;
-      if (statusFilter === 'pending' && (isVerified || !hasSent)) return false;
-      if (statusFilter === 'unsent' && hasSent) return false;
-
+    return registrations.filter((reg) => {
+      if (queueFilter !== 'all' && reg.approvalStatus !== queueFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
-        c.name.toLowerCase().includes(q) ||
-        Boolean(c.cpf && c.cpf.toLowerCase().includes(q)) ||
-        Boolean(c.phone && c.phone.toLowerCase().includes(q))
+        Boolean(reg.name && reg.name.toLowerCase().includes(q)) ||
+        Boolean(reg.cpf && reg.cpf.toLowerCase().includes(q)) ||
+        Boolean(reg.phone && reg.phone.toLowerCase().includes(q)) ||
+        Boolean(reg.email && reg.email.toLowerCase().includes(q)) ||
+        reg.cadastroId.toLowerCase().includes(q) ||
+        Boolean(reg.referencia && reg.referencia.toLowerCase().includes(q))
       );
     });
-  }, [realClients, searchTerm, statusFilter]);
+  }, [registrations, queueFilter, searchTerm]);
+
+  const triggerGenerateLink = async () => {
+    setShowLinkModal(true);
+    setIsGeneratingLink(true);
+    setGenerateError(null);
+    setGeneratedReg(null);
+
+    try {
+      const created = await onGenerateNewQueueLink();
+      setGeneratedReg(created);
+      onShowToast('Link real de cadastro IDface gerado!');
+    } catch (err: any) {
+      const statusCode = err instanceof IdfaceHttpError ? err.statusCode : undefined;
+      const details = err instanceof IdfaceHttpError ? err.details : undefined;
+      const message = err?.message || 'Erro ao gerar link na API do IDface.';
+      setGenerateError({ statusCode, message, details });
+      onShowToast(statusCode ? `Erro HTTP ${statusCode}: ${message}` : message, 'error');
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  };
 
   const handleSyncAll = async () => {
     setIsSyncingAll(true);
+    setSyncError(null);
     try {
       const res = await onSyncIdface(undefined, true);
+      const totalUpdated = (res.updatedRegistrationsCount || 0) + (res.updatedClientsCount || 0);
       onShowToast(
-        res.updatedClientsCount > 0
-          ? `${res.updatedClientsCount} cadastro(s) atualizado(s) com o IDface!`
-          : 'Cadastros sincronizados com o IDface.'
+        totalUpdated > 0
+          ? `${totalUpdated} registro(s) atualizado(s) com a API do IDface!`
+          : 'Fila sincronizada com o IDface.'
       );
     } catch (err: any) {
-      onShowToast(err?.message || 'Erro ao sincronizar cadastros no IDface.', 'error');
+      const statusCode = err instanceof IdfaceHttpError ? err.statusCode : undefined;
+      const message = err?.message || 'Erro ao sincronizar cadastros no IDface.';
+      setSyncError({ statusCode, message });
+      onShowToast(message, 'error');
     } finally {
       setIsSyncingAll(false);
     }
   };
 
-  const handleOpenConfigModal = async () => {
-    setStoreLinkInput(settings.idfaceStoreLink || '');
-    setShowConfigModal(true);
-    setIsCheckingConfig(true);
+  const handleApprove = async (reg: IdfaceRegistration) => {
+    setBusyApproveId(reg.id);
     try {
-      const res = await syncIdfaceUpdates({ forceRefresh: false });
-      if (res.configStatus) {
-        setConfigStatus(res.configStatus);
-      }
-    } catch {
-      // Non-fatal while checking status
-    } finally {
-      setIsCheckingConfig(false);
-    }
-  };
-
-  const handleOpenStoreLinkModal = () => {
-    setStoreLinkInput(settings.idfaceStoreLink || '');
-    setShowStoreLinkModal(true);
-  };
-
-  const handleGenerateExisting = async (client: Client) => {
-    setGeneratingRowId(client.id);
-    setIsGenerating(true);
-    try {
-      const res = await onGenerateIdfaceCadastro(client);
-      if (res.link) {
-        await copyTextToClipboard(res.link);
-        setCopiedId(res.client.id);
-        setTimeout(() => setCopiedId(null), 2500);
-      }
-      setLatestGenerated({ client: res.client, link: res.link, status: res.status });
-      onShowToast('Link de pré-cadastro IDface gerado e copiado!');
+      const savedClient = await onApproveRegistration(reg.id);
+      onShowToast(`Cliente "${savedClient.name}" aprovado e adicionado à aba Clientes!`);
     } catch (err: any) {
-      onShowToast(err?.message || 'Não foi possível gerar o link IDface.', 'error');
+      onShowToast(err?.message || 'Não foi possível aprovar este cadastro.', 'error');
     } finally {
-      setGeneratingRowId(null);
-      setIsGenerating(false);
+      setBusyApproveId(null);
     }
   };
 
-  const handleGenerateNew = async (e: FormEvent) => {
-    e.preventDefault();
-    const cleanName = newName.trim();
-    if (!cleanName) {
-      onShowToast('Informe o nome completo do cliente.', 'error');
-      return;
-    }
-    setIsGenerating(true);
+  const handleReject = async (reg: IdfaceRegistration) => {
+    setBusyRejectId(reg.id);
     try {
-      const existingByName = realClients.find(
-        (c) => c.name.trim().toLowerCase() === cleanName.toLowerCase()
-      );
-      let target = existingByName;
-      if (!target) {
-        const created = await onAddClient({
-          name: cleanName,
-          cpf: newCpf.trim() || undefined,
-          phone: newPhone.trim(),
-          email: newEmail.trim() || undefined,
-        });
-        if (!created) {
-          onShowToast('Não foi possível cadastrar o cliente.', 'error');
-          return;
-        }
-        target = created;
-      }
-      const res = await onGenerateIdfaceCadastro(target);
-      if (res.link) {
-        await copyTextToClipboard(res.link);
-        setCopiedId(res.client.id);
-        setTimeout(() => setCopiedId(null), 2500);
-      }
-      setLatestGenerated({ client: res.client, link: res.link, status: res.status });
-      setNewName('');
-      setNewCpf('');
-      setNewPhone('');
-      setNewEmail('');
-      onShowToast('Cliente salvo e link IDface gerado e copiado!');
+      await onRejectRegistration(reg.id);
+      onShowToast('Cadastro marcado como recusado e mantido fora da aba Clientes.');
     } catch (err: any) {
-      onShowToast(err?.message || 'Erro ao criar pré-cadastro no IDface.', 'error');
+      onShowToast(err?.message || 'Não foi possível recusar este cadastro.', 'error');
     } finally {
-      setIsGenerating(false);
+      setBusyRejectId(null);
     }
   };
 
-  const handleSaveStoreLink = async (linkToSave: string) => {
-    const trimmed = linkToSave.trim();
-    setIsSavingStoreLink(true);
-    try {
-      await onUpdateSettings({
-        ...settings,
-        idfaceStoreLink: trimmed || undefined,
-      });
-      setStoreLinkInput(trimmed);
-      onShowToast(trimmed ? 'Link fixo da loja salvo!' : 'Link fixo removido.');
-    } catch (err: any) {
-      onShowToast(err?.message || 'Erro ao salvar link fixo da loja.', 'error');
-    } finally {
-      setIsSavingStoreLink(false);
-    }
+  const handleCopyLink = async (link: string, key: string) => {
+    await copyTextToClipboard(link);
+    setCopiedKey(key);
+    onShowToast('Link copiado para a área de transferência!');
+    setTimeout(() => setCopiedKey(null), 2200);
   };
 
-  const handleGenerateStoreFixedLink = async () => {
-    setIsGeneratingStoreLink(true);
-    try {
-      const storeName = (settings.companyName || 'Nexus Commerce').trim();
-      const apiRes = await createIdfaceCadastro({
-        id: `loja_${Date.now()}`,
-        nome: `Pré-Cadastro ${storeName}`,
-      });
-      if (apiRes.link) {
-        setStoreLinkInput(apiRes.link);
-        await onUpdateSettings({
-          ...settings,
-          idfaceStoreLink: apiRes.link,
-        });
-        await copyTextToClipboard(apiRes.link);
-        onShowToast('Link da loja gerado no IDface e copiado!');
-      }
-    } catch (err: any) {
-      onShowToast(err?.message || 'Erro ao gerar link da loja no IDface.', 'error');
-    } finally {
-      setIsGeneratingStoreLink(false);
-    }
-  };
+  const storeDisplayName = (settings.companyName || 'Nexus Commerce').trim();
 
-  const scrollToPreviousList = () => {
-    listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const buildShareMessage = (link: string, name?: string) =>
+    `Olá${name ? ` ${name}` : ''}! Para concluirmos seu cadastro na ${storeDisplayName} com verificação facial e envio de documentos, acesse o link abaixo (válido por 72 horas):\n\n${link}`;
 
   return (
     <div className="flex flex-col gap-5 animate-view-enter">
-      {/* Barra Superior de Ações — igual ao layout de referência */}
-      <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-2.5">
-          <div className="col-span-2 grid grid-cols-2 sm:flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={scrollToPreviousList}
-              className="h-10 px-3.5 rounded-xl bg-transparent hover:bg-white/[0.04] text-zinc-200 text-xs sm:text-[13px] font-medium flex items-center justify-center sm:justify-start gap-2 transition-colors cursor-pointer"
-            >
-              <Users size={15} className="text-zinc-400 shrink-0" />
-              <span className="truncate">Cadastros anteriores</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleOpenConfigModal()}
-              className="h-10 px-3.5 rounded-xl bg-transparent hover:bg-white/[0.04] text-zinc-200 text-xs sm:text-[13px] font-medium flex items-center justify-center sm:justify-start gap-2 transition-colors cursor-pointer"
-            >
-              <SettingsIcon size={15} className="text-zinc-400 shrink-0" />
-              <span>Configurar</span>
-            </button>
+      {/* Aviso claro quando IDFACE_API_KEY não está configurada */}
+      {apiKeyMissing && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-100">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold text-amber-200">
+                Chave da API IDface (IDFACE_API_KEY) ainda não configurada no servidor
+              </p>
+              <p className="text-amber-200/80 leading-relaxed">
+                Configure sua chave <span className="font-mono">mva_...</span> em Configurações &gt; IDface e confirme a ativação da loja no painel IDface antes de gerar links reais.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={onOpenIdfaceSettings}
+            className="h-9 px-4 rounded-xl bg-amber-400 text-black font-bold text-xs hover:brightness-95 transition-all shrink-0 cursor-pointer"
+          >
+            Configurar em Ajustes
+          </button>
+        </div>
+      )}
 
-          <div className="col-span-2 grid grid-cols-2 sm:flex items-center gap-2.5 sm:ml-auto">
-            <button
-              type="button"
-              onClick={handleOpenStoreLinkModal}
-              className="h-11 px-3.5 rounded-xl bg-transparent hover:bg-white/[0.05] text-zinc-200 text-xs sm:text-[13px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <QrCode size={15} className="text-zinc-400 shrink-0" />
-              <span className="truncate">Link fixo da loja</span>
-            </button>
+      {/* Barra Superior de Ações (estilo MVloc) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => queueSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-xs sm:text-[13px] font-medium flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Users size={15} className="text-zinc-400 shrink-0" />
+            <span>Fila de aprovação ({queueCounts.pendente})</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setMode(realClients.length > 0 ? 'existing' : 'new');
-                setShowNewLinkModal(true);
-              }}
-              className="h-11 px-4 rounded-xl bg-[#12161F] hover:bg-[#19202D] border border-white/[0.12] text-white text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
-            >
-              <Plus size={15} className="text-zinc-300 shrink-0" />
-              <span className="truncate">Novo link de cadastro</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenIdfaceSettings}
+            className="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-200 text-xs sm:text-[13px] font-medium flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <SettingsIcon size={15} className="text-zinc-400 shrink-0" />
+            <span>Configurar API & Webhook</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+          <button
+            type="button"
+            disabled={isSyncingAll}
+            onClick={handleSyncAll}
+            className="h-11 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-zinc-100 text-xs sm:text-[13px] font-semibold flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={isSyncingAll ? 'animate-spin' : ''} />
+            <span>{isSyncingAll ? 'Sincronizando...' : 'Sincronizar / Atualizar'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isGeneratingLink}
+            onClick={() => void triggerGenerateLink()}
+            className="h-11 px-4 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs sm:text-[13px] font-bold flex items-center gap-2 hover:brightness-95 transition-all cursor-pointer shadow-sm disabled:opacity-60"
+          >
+            <Plus size={16} className="shrink-0" />
+            <span>Novo link de cadastro</span>
+          </button>
         </div>
       </div>
 
-      {/* Cartão Principal Branco IDface | Analytics (Visão geral) */}
+      {/* Cartão Principal Branco IDface | Analytics */}
       <section className="rounded-3xl bg-white text-zinc-950 border border-zinc-200/90 shadow-2xl overflow-hidden">
-        {/* Cabeçalho do Cartão IDface | Analytics */}
         <div className="px-5 sm:px-6 py-3.5 border-b border-zinc-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
@@ -384,17 +354,14 @@ export function IdfaceCadastroView({
           </button>
         </div>
 
-        {/* Conteúdo Visão Geral */}
         <div className="p-5 sm:p-6 space-y-5">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Visão geral</h1>
             <p className="text-[13px] sm:text-sm text-zinc-500 mt-1.5 leading-relaxed max-w-2xl">
-              Como andam os pré-cadastros dos seus clientes: quantos chegam ao fim, onde param e o
-              que mais pede atenção.
+              Gere links individuais com coleta obrigatória de endereço e renda, acompanhe alertas de verificação e aprove manualmente quem entra na aba Clientes.
             </p>
           </div>
 
-          {/* Seletor de Período 7 dias | 30 dias | 90 dias */}
           <div className="inline-flex items-center p-1 rounded-xl border border-zinc-200 bg-white shadow-xs">
             {([7, 30, 90] as const).map((days) => {
               const active = periodDays === days;
@@ -404,9 +371,7 @@ export function IdfaceCadastroView({
                   type="button"
                   onClick={() => setPeriodDays(days)}
                   className={`h-9 px-3.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#2563EB] text-white shadow-xs'
-                      : 'text-zinc-700 hover:bg-zinc-100'
+                    active ? 'bg-[#2563EB] text-white shadow-xs' : 'text-zinc-700 hover:bg-zinc-100'
                   }`}
                 >
                   {days} dias
@@ -415,263 +380,334 @@ export function IdfaceCadastroView({
             })}
           </div>
 
-          {/* Grade 2x2 de KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex flex-col justify-between min-h-[126px]">
-              <span className="text-xs sm:text-[13px] font-medium text-zinc-600">
-                Links criados
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                LINKS GERADOS
               </span>
-              <strong className="text-3xl font-extrabold text-zinc-950 tabular-nums my-1.5">
-                {analytics.linksCreated}
-              </strong>
-              <span className="text-xs text-zinc-500">nos últimos {periodDays} dias</span>
+              <div>
+                <div className="text-3xl font-bold tracking-tight text-zinc-950">{analytics.linksCreated}</div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  {analytics.linksCreated > 0
+                    ? `nos últimos ${periodDays} dias`
+                    : 'Nenhum link gerado neste período'}
+                </p>
+              </div>
             </div>
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex flex-col justify-between min-h-[126px]">
-              <span className="text-xs sm:text-[13px] font-medium text-zinc-600 leading-snug">
-                Cadastros concluídos
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                CONCLUÍDOS NO IDFACE
               </span>
-              <strong className="text-3xl font-extrabold text-zinc-950 tabular-nums my-1.5">
-                {analytics.concludedCount}
-              </strong>
-              <span className="text-xs text-zinc-500 tabular-nums">
-                {analytics.completionPct}% dos links criados
-              </span>
+              <div>
+                <div className="text-3xl font-bold tracking-tight text-zinc-950">{analytics.concludedCount}</div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  {analytics.linksCreated > 0 ? `${analytics.completionPct}% de conclusão` : '—'}
+                </p>
+              </div>
             </div>
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex flex-col justify-between min-h-[126px]">
-              <span className="text-xs sm:text-[13px] font-medium text-zinc-600">
-                Em andamento
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                AGUARDANDO APROVAÇÃO
               </span>
-              <strong className="text-3xl font-extrabold text-zinc-950 tabular-nums my-1.5">
-                {analytics.inProgressCount}
-              </strong>
-              <span className="text-xs text-zinc-500">links abertos, ainda no prazo</span>
+              <div>
+                <div className="text-3xl font-bold tracking-tight text-zinc-950">{queueCounts.pendente}</div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  {analytics.inProgressCount > 0
+                    ? `${analytics.inProgressCount} em preenchimento`
+                    : 'Fila pronta para revisão'}
+                </p>
+              </div>
             </div>
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 flex flex-col justify-between min-h-[126px]">
-              <span className="text-xs sm:text-[13px] font-medium text-zinc-600 leading-snug">
-                Nota média do rosto
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                NOTA DO ROSTO
               </span>
-              <strong className="text-3xl font-extrabold text-zinc-950 tabular-nums my-1.5">
-                {analytics.avgFaceScore}
-              </strong>
-              <span className="text-xs text-zinc-500 leading-snug">
-                {analytics.concludedCount === 0
-                  ? 'sem cadastros concluídos'
-                  : analytics.hasScores
-                    ? 'média biométrica IDface'
-                    : 'sem nota biométrica'}
-              </span>
+              <div>
+                <div className="text-3xl font-bold tracking-tight text-zinc-950">{analytics.avgFaceScore}</div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  {analytics.hasScores ? 'Média de similaridade facial' : 'Sem dados suficientes'}
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Seção: Cadastros anteriores (Lista pesquisável & Ações rápidas) */}
-      <section
-        ref={listSectionRef}
-        className="bg-[#121215] border border-white/[0.08] rounded-2xl overflow-hidden flex flex-col"
-      >
-        <div className="p-4 sm:p-5 border-b border-white/[0.08] flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Cadastros anteriores</h2>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                Acompanhe o status, envie o link pelo WhatsApp ou puxe os dados atualizados.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1 p-1 bg-[#09090B] rounded-xl border border-white/[0.08] overflow-x-auto">
-              {(
-                [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'verified', label: 'Verificados' },
-                  { id: 'pending', label: 'Pendentes' },
-                  { id: 'unsent', label: 'Não Enviados' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                    statusFilter === tab.id
-                      ? 'bg-white text-[#09090B]'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+      {/* Fila de Cadastros Recebidos / Pendentes de Aprovação */}
+      <section ref={queueSectionRef} className="glass-card p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <UserCheck size={18} className="text-zinc-300" />
+              Cadastros Recebidos / Pendentes de Aprovação
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Um cliente só é gravado na aba Clientes quando você clicar em <strong>Aprovar</strong>. Cadastros recusados nunca vão para Clientes.
+            </p>
           </div>
 
-          <div className="relative">
-            <Search
-              size={14}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none"
-            />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar cliente por nome, CPF ou telefone..."
-              className="h-10 w-full bg-[#09090B] border border-white/[0.08] focus:border-white/25 rounded-xl pl-9 pr-3 text-xs text-white placeholder:text-zinc-500 outline-none"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'pendente', label: `Pendentes (${queueCounts.pendente})` },
+                { id: 'aprovado', label: `Aprovados (${queueCounts.aprovado})` },
+                { id: 'recusado', label: `Recusados (${queueCounts.recusado})` },
+                { id: 'all', label: `Todos (${queueCounts.all})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setQueueFilter(tab.id)}
+                className={`h-8 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  queueFilter === tab.id
+                    ? 'bg-white text-black border-white'
+                    : 'bg-white/[0.04] text-zinc-300 border-[#23272F] hover:bg-white/[0.08]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {filteredClients.length === 0 ? (
-          <div className="p-10 text-center flex flex-col items-center gap-2">
-            <UserCheck size={28} className="text-zinc-500" />
-            <p className="text-sm font-medium text-zinc-200">Nenhum cliente encontrado</p>
-            <p className="text-xs text-zinc-500">
-              Ajuste o filtro ou clique em “Novo link de cadastro” acima.
+        {syncError && (
+          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-red-200">
+            <span>
+              {syncError.statusCode ? <strong>HTTP {syncError.statusCode} — </strong> : null}
+              {syncError.message}
+            </span>
+            {(syncError.statusCode === 503 || syncError.statusCode === 401) && (
+              <button
+                type="button"
+                onClick={onOpenIdfaceSettings}
+                className="h-7 px-3 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-white font-semibold shrink-0 cursor-pointer"
+              >
+                Ajustar Chave API
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="relative">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <input
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Buscar por nome, CPF, telefone, referência ou ID do cadastro..."
+            className="fintech-input pl-10"
+          />
+        </div>
+
+        {filteredRegistrations.length === 0 ? (
+          <div className="p-8 rounded-2xl bg-[#000000]/50 border border-[#23272F] text-center space-y-2.5">
+            <p className="text-sm font-semibold text-zinc-200">
+              {registrations.length === 0
+                ? 'Nenhum link de cadastro IDface gerado ainda.'
+                : 'Nenhum registro nesta categoria ou filtro.'}
+            </p>
+            <p className="text-xs text-zinc-500 max-w-md mx-auto">
+              Clique em <strong>+ Novo link de cadastro</strong> acima para gerar um link real na API do IDface e acompanhar aqui quando o cliente concluir o envio.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-white/[0.06]">
-            {filteredClients.map((client) => {
-              const meta = getIdfaceStatusMeta(client.idfaceStatus, 'cadastro');
-              const statusColorClass =
-                meta.tone === 'success'
-                  ? 'text-emerald-400'
-                  : meta.tone === 'warning'
-                    ? 'text-amber-300'
-                    : meta.tone === 'danger'
-                      ? 'text-red-400'
-                      : 'text-zinc-400';
-              const isBusyGen = generatingRowId === client.id;
-              const isBusySync = syncingClientId === client.id;
-              const hasLink = Boolean(client.idfaceCadastroLink);
-              const whatsappUrl = hasLink
-                ? buildWhatsAppDirectUrl(
-                    client.phone,
-                    `Olá ${client.name}! Segue o link para finalizar seu pré-cadastro com segurança:\n\n${client.idfaceCadastroLink}`
-                  )
-                : '';
+          <div className="space-y-3">
+            {filteredRegistrations.map((reg) => {
+              const verMeta = getIdfaceStatusMeta(reg.verificationStatus, 'cadastro');
+              const verBadgeClass =
+                verMeta.tone === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : verMeta.tone === 'warning'
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    : verMeta.tone === 'danger'
+                      ? 'bg-red-500/10 border-red-500/30 text-red-300'
+                      : 'bg-white/[0.04] border-white/[0.12] text-zinc-300';
+
+              const approvalBadgeClass =
+                reg.approvalStatus === 'aprovado'
+                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                  : reg.approvalStatus === 'recusado'
+                    ? 'bg-red-500/15 border-red-500/35 text-red-300'
+                    : 'bg-blue-500/15 border-blue-500/35 text-blue-300';
+
+              const approvalLabel =
+                reg.approvalStatus === 'aprovado'
+                  ? 'Aprovado em Clientes'
+                  : reg.approvalStatus === 'recusado'
+                    ? 'Recusado'
+                    : 'Pendente de Aprovação';
+
+              const approvedClient = reg.approvedClientId
+                ? clients.find((c) => c.id === reg.approvedClientId)
+                : undefined;
 
               return (
                 <div
-                  key={client.id}
-                  className="p-4 hover:bg-white/[0.02] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  key={reg.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-[#000000]/75 border border-[#23272F] flex flex-col gap-4"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => onOpenClientProfile(client.name)}
-                        className="text-sm font-semibold text-white hover:underline text-left truncate cursor-pointer flex items-center gap-1"
-                      >
-                        <span className="truncate">{client.name}</span>
-                        <ArrowUpRight size={13} className="text-zinc-500 shrink-0" />
-                      </button>
-                      <span aria-hidden="true" className="text-zinc-600">
-                        ·
-                      </span>
-                      <span className={`text-xs font-medium ${statusColorClass}`}>
-                        {meta.label}
-                      </span>
+                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                          {reg.name || 'Aguardando preenchimento pelo cliente'}
+                        </h3>
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${verBadgeClass}`}>
+                          IDface: {verMeta.label}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${approvalBadgeClass}`}>
+                          {approvalLabel}
+                        </span>
+                        {reg.faceScore !== undefined && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white/[0.06] border border-white/[0.12] text-zinc-200">
+                            Rosto: {reg.faceScore}%
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-[11px] text-zinc-500 font-mono break-all">
+                        cadastro_id: {reg.cadastroId}
+                        {reg.referencia ? ` · ref: ${reg.referencia}` : ''}
+                        {` · criado em ${formatDateTimeBR(reg.createdAt)}`}
+                      </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400 mt-1 tabular-nums">
-                      <span>{client.cpf ? `CPF ${client.cpf}` : 'CPF pendente'}</span>
-                      {client.phone && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>{client.phone}</span>
-                        </>
-                      )}
-                      {client.income && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-zinc-300">Renda: {client.income}</span>
-                        </>
-                      )}
-                      {typeof client.idfaceFaceScore === 'number' && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-emerald-400">Rosto: {client.idfaceFaceScore}%</span>
-                        </>
-                      )}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyLink(reg.link, `row_${reg.id}`)}
+                        className="h-9 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-semibold text-zinc-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copiedKey === `row_${reg.id}` ? (
+                          <Check size={13} className="text-emerald-400" />
+                        ) : (
+                          <Copy size={13} />
+                        )}
+                        <span>{copiedKey === `row_${reg.id}` ? 'Copiado' : 'Copiar link'}</span>
+                      </button>
+
+                      <a
+                        href={buildWhatsAppDirectUrl(reg.phone, buildShareMessage(reg.link, reg.name))}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-3 rounded-xl bg-[#005c4b]/70 hover:bg-[#005c4b] border border-emerald-500/30 text-xs font-semibold text-emerald-100 flex items-center gap-1.5"
+                      >
+                        <MessageCircle size={13} />
+                        <span>WhatsApp</span>
+                      </a>
+
+                      <a
+                        href={reg.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-9 px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-zinc-300 flex items-center justify-center"
+                        title="Abrir link IDface"
+                      >
+                        <ExternalLink size={13} />
+                      </a>
                     </div>
-                    {client.address && (
-                      <p className="text-xs text-zinc-500 mt-0.5 truncate">{client.address}</p>
-                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isBusyGen}
-                      onClick={() => void handleGenerateExisting(client)}
-                      className="h-9 px-3 rounded-lg bg-white hover:bg-zinc-200 text-[#09090B] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Link2 size={12} />
-                      <span>{isBusyGen ? 'Gerando...' : hasLink ? 'Novo Link' : 'Gerar Link'}</span>
-                    </button>
+                  {/* Dados Recebidos */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                    <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">CPF / RG</span>
+                      <span className="text-zinc-200 font-medium mt-0.5 block">
+                        {reg.cpf || '—'}
+                        {reg.rg ? ` · RG ${reg.rg}` : ''}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Telefone / E-mail</span>
+                      <span className="text-zinc-200 font-medium mt-0.5 block truncate">
+                        {reg.phone || '—'}
+                        {reg.email ? ` · ${reg.email}` : ''}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Endereço</span>
+                      <span className="text-zinc-200 font-medium mt-0.5 block truncate" title={reg.address || ''}>
+                        {reg.address || '—'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                      <span className="text-[10px] uppercase tracking-wider text-zinc-500 block">Renda Declarada</span>
+                      <span className="text-zinc-200 font-medium mt-0.5 block">{reg.income || '—'}</span>
+                    </div>
+                  </div>
 
-                    {hasLink && (
-                      <>
+                  {/* Alertas do IDface */}
+                  {reg.alerts && reg.alerts.length > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold text-amber-300 flex items-center gap-1 mr-1">
+                        <ShieldAlert size={13} />
+                        Alertas IDface:
+                      </span>
+                      {reg.alerts.map((alertText, idx) => (
+                        <span
+                          key={`${reg.id}_alert_${idx}`}
+                          className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[11px] text-amber-100"
+                        >
+                          {alertText}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Barra de Ação: Aprovar / Recusar / Ver em Clientes */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+                    <span className="text-[11px] text-zinc-500 flex items-center gap-1.5">
+                      <Clock size={12} />
+                      {formatExpiresText(reg.expiresAt)}
+                    </span>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {reg.approvalStatus === 'pendente' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyApproveId === reg.id || busyRejectId === reg.id}
+                            onClick={() => void handleReject(reg)}
+                            className="h-9 px-3.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <XCircle size={14} />
+                            <span>{busyRejectId === reg.id ? 'Recusando...' : 'Recusar'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busyApproveId === reg.id || busyRejectId === reg.id}
+                            onClick={() => void handleApprove(reg)}
+                            className="h-9 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm"
+                          >
+                            <CheckCircle2 size={14} />
+                            <span>{busyApproveId === reg.id ? 'Aprovando...' : 'Aprovar e Salvar em Clientes'}</span>
+                          </button>
+                        </>
+                      )}
+
+                      {reg.approvalStatus === 'aprovado' && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            await copyTextToClipboard(client.idfaceCadastroLink!);
-                            setCopiedId(client.id);
-                            onShowToast('Link copiado!');
-                            setTimeout(() => setCopiedId(null), 2000);
-                          }}
-                          className="h-9 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-100 text-xs font-medium flex items-center gap-1 cursor-pointer"
-                          title="Copiar link IDface"
-                        >
-                          {copiedId === client.id ? (
-                            <Check size={12} className="text-emerald-400" />
-                          ) : (
-                            <Copy size={12} />
-                          )}
-                          <span>Copiar</span>
-                        </button>
-
-                        <a
-                          href={whatsappUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="h-9 px-2.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                          title="Enviar pelo WhatsApp"
-                        >
-                          <MessageCircle size={12} />
-                          <span>WhatsApp</span>
-                        </a>
-                      </>
-                    )}
-
-                    {!client.id.startsWith('legacy::') && (
-                      <button
-                        type="button"
-                        disabled={isBusySync}
-                        onClick={async () => {
-                          setSyncingClientId(client.id);
-                          try {
-                            const res = await onSyncIdface(client.id, true);
-                            onShowToast(
-                              res.updatedClientsCount > 0
-                                ? 'Dados do cliente atualizados!'
-                                : 'Cadastro sincronizado.'
-                            );
-                          } catch (err: any) {
-                            onShowToast(err?.message || 'Erro ao sincronizar.', 'error');
-                          } finally {
-                            setSyncingClientId(null);
+                          onClick={() =>
+                            onOpenClientProfile(approvedClient?.name || reg.name || '')
                           }
-                        }}
-                        className="h-9 w-9 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.10] text-zinc-200 flex items-center justify-center cursor-pointer disabled:opacity-50"
-                        title="Sincronizar este cliente no IDface"
-                        aria-label="Sincronizar cliente"
-                      >
-                        <RefreshCw size={13} className={isBusySync ? 'animate-spin' : ''} />
-                      </button>
-                    )}
+                          className="h-9 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Abrir ficha em Clientes</span>
+                          <ArrowUpRight size={13} />
+                        </button>
+                      )}
+
+                      {reg.approvalStatus === 'recusado' && (
+                        <span className="text-[11px] text-red-400/90 font-medium">
+                          Recusado — não adicionado à aba Clientes
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -680,413 +716,161 @@ export function IdfaceCadastroView({
         )}
       </section>
 
-      {/* Modal: + Novo link de cadastro */}
-      {showNewLinkModal && (
+      {/* Modal MVloc — Link Real Gerado via POST /api/idface/criar-cadastro */}
+      {showLinkModal && (
         <div
-          className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowNewLinkModal(false)}
+          className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !isGeneratingLink && setShowLinkModal(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-[#121215] border border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-lg rounded-3xl bg-[#0E1014] border border-[#23272F] shadow-2xl p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div>
-                <h2 className="text-base font-bold text-white">Novo link de cadastro</h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Exige comprovante de endereço e renda automaticamente no IDface.
-                </p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/[0.14] flex items-center justify-center text-white shrink-0">
+                  <Link2 size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">Novo link de cadastro IDface</h3>
+                  <p className="text-xs text-zinc-400">
+                    Coleta automática com exigência de endereço e renda (validade 72h).
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowNewLinkModal(false)}
-                className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] text-zinc-300 flex items-center justify-center cursor-pointer"
-                aria-label="Fechar"
+                disabled={isGeneratingLink}
+                onClick={() => setShowLinkModal(false)}
+                className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
+                aria-label="Fechar modal"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#09090B] rounded-xl border border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => setMode('existing')}
-                className={`h-9 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  mode === 'existing' ? 'bg-white text-[#09090B]' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Cliente Cadastrado
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('new')}
-                className={`h-9 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  mode === 'new' ? 'bg-white text-[#09090B]' : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Novo Cliente
-              </button>
-            </div>
-
-            {mode === 'existing' ? (
-              <div className="space-y-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">Selecionar Cliente</label>
-                  <select
-                    value={selectedClientId}
-                    onChange={(e) => setSelectedClientId(e.target.value)}
-                    className="fintech-input bg-[#09090B]"
-                  >
-                    <option value="">Escolha um cliente da carteira...</option>
-                    {realClients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} {c.cpf ? `(${c.cpf})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isGenerating || !selectedClientId}
-                  onClick={() => {
-                    const target = realClients.find((c) => c.id === selectedClientId);
-                    if (target) void handleGenerateExisting(target);
-                  }}
-                  className="w-full h-11 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <Link2 size={14} />
-                  <span>{isGenerating ? 'Gerando Link...' : 'Gerar e Copiar Link IDface'}</span>
-                </button>
+            {isGeneratingLink ? (
+              <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
+                <Loader2 size={28} className="text-white animate-spin" />
+                <p className="text-sm font-semibold text-zinc-200">
+                  Gerando link real na API do IDface...
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Enviando POST /v1/cadastros com validade de 72 horas.
+                </p>
               </div>
-            ) : (
-              <form onSubmit={handleGenerateNew} className="space-y-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">Nome Completo *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Ex: João da Silva"
-                    className="fintech-input"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-medium text-zinc-300">CPF</label>
-                    <input
-                      type="text"
-                      value={newCpf}
-                      onChange={(e) => setNewCpf(e.target.value)}
-                      placeholder="000.000.000-00"
-                      className="fintech-input"
-                    />
+            ) : generateError ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/35 space-y-2">
+                  <div className="flex items-center gap-2 text-red-300 font-bold text-xs uppercase tracking-wider">
+                    <AlertTriangle size={15} />
+                    <span>
+                      Falha na API do IDface
+                      {generateError.statusCode ? ` (HTTP ${generateError.statusCode})` : ''}
+                    </span>
                   </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-medium text-zinc-300">WhatsApp</label>
-                    <input
-                      type="text"
-                      value={newPhone}
-                      onChange={(e) => setNewPhone(e.target.value)}
-                      placeholder="(00) 00000-0000"
-                      className="fintech-input"
-                    />
-                  </div>
+                  <p className="text-xs text-red-100 leading-relaxed">{generateError.message}</p>
+                  {generateError.details && (
+                    <pre className="p-2.5 rounded-lg bg-black/50 border border-red-500/20 text-[11px] text-red-200/90 font-mono whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
+                      {generateError.details}
+                    </pre>
+                  )}
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-zinc-300">E-mail</label>
-                  <input
-                    type="email"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    placeholder="cliente@email.com"
-                    className="fintech-input"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isGenerating}
-                  className="w-full h-11 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <Plus size={14} />
-                  <span>
-                    {isGenerating ? 'Salvando e Gerando...' : 'Cadastrar e Copiar Link IDface'}
-                  </span>
-                </button>
-              </form>
-            )}
 
-            {latestGenerated && latestGenerated.link && (
-              <div className="pt-4 border-t border-white/[0.08] space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-white truncate">
-                    {latestGenerated.client.name}
-                  </span>
-                  <span className="text-emerald-400 font-medium shrink-0">Link pronto</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={latestGenerated.link}
-                    className="w-full h-10 bg-[#09090B] border border-white/[0.10] rounded-lg px-3 font-mono text-[11px] text-zinc-200 outline-none select-all"
-                  />
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={async () => {
-                      await copyTextToClipboard(latestGenerated.link);
-                      setCopiedId('latest');
-                      onShowToast('Link IDface copiado!');
-                      setTimeout(() => setCopiedId(null), 2000);
+                    onClick={() => {
+                      setShowLinkModal(false);
+                      onOpenIdfaceSettings();
                     }}
-                    className="h-10 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="h-10 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer"
                   >
-                    {copiedId === 'latest' ? (
-                      <Check size={13} className="text-emerald-400" />
-                    ) : (
-                      <Copy size={13} />
-                    )}
-                    <span>Copiar</span>
+                    Configurações IDface
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void triggerGenerateLink()}
+                    className="h-10 px-4 rounded-xl bg-white text-black text-xs font-bold hover:brightness-95 cursor-pointer"
+                  >
+                    Tentar novamente
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <a
-                    href={buildWhatsAppDirectUrl(
-                      latestGenerated.client.phone,
-                      `Olá ${latestGenerated.client.name}! Para concluir seu pré-cadastro com segurança, acesse o link abaixo:\n\n${latestGenerated.link}`
+              </div>
+            ) : generatedReg ? (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-emerald-200 font-semibold flex items-center gap-1.5">
+                    <CheckCircle2 size={15} className="text-emerald-400" />
+                    Link gerado com sucesso
+                  </span>
+                  <span className="text-emerald-300/80 font-mono text-[11px]">
+                    ID: {generatedReg.cadastroId}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-zinc-300 block">
+                    Link real retornado pelo IDface
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      readOnly
+                      value={generatedReg.link}
+                      onClick={(e) => (e.target as HTMLInputElement).select()}
+                      className="fintech-input flex-1 font-mono text-xs text-white"
+                    />
+                    <a
+                      href={generatedReg.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-11 w-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] flex items-center justify-center text-zinc-200 shrink-0"
+                      title="Abrir link"
+                    >
+                      <ExternalLink size={15} />
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 flex items-center gap-1.5 pt-0.5">
+                    <Clock size={12} />
+                    {formatExpiresText(generatedReg.expiresAt)}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyLink(generatedReg.link, 'modal_copy')}
+                    className="h-11 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.14] text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedKey === 'modal_copy' ? (
+                      <Check size={14} className="text-emerald-400" />
+                    ) : (
+                      <Copy size={14} />
                     )}
+                    <span>{copiedKey === 'modal_copy' ? 'Copiado!' : 'Copiar link'}</span>
+                  </button>
+
+                  <a
+                    href={buildWhatsAppDirectUrl(undefined, buildShareMessage(generatedReg.link))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-11 px-3 rounded-xl bg-[#005c4b] hover:bg-[#006d59] border border-emerald-400/30 text-xs font-bold text-white flex items-center justify-center gap-1.5"
                   >
                     <MessageCircle size={14} />
-                    <span>WhatsApp</span>
+                    <span>Enviar pelo WhatsApp</span>
                   </a>
-                  <a
-                    href={latestGenerated.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <ExternalLink size={13} />
-                    <span>Abrir Link</span>
-                  </a>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* Modal: Link fixo da loja */}
-      {showStoreLinkModal && (
-        <div
-          className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowStoreLinkModal(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-[#121215] border border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div>
-                <h2 className="text-base font-bold text-white">Link fixo da loja</h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Compartilhe na bio ou WhatsApp para clientes enviarem seus documentos.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowStoreLinkModal(false)}
-                className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] text-zinc-300 flex items-center justify-center cursor-pointer"
-                aria-label="Fechar"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-zinc-300">URL do Link Fixo IDface</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="url"
-                  value={storeLinkInput}
-                  onChange={(e) => setStoreLinkInput(e.target.value)}
-                  placeholder="https://app.useidface.com/..."
-                  className="fintech-input flex-1 text-xs"
-                />
-                {storeLinkInput.trim() && (
                   <button
                     type="button"
-                    onClick={async () => {
-                      await copyTextToClipboard(storeLinkInput.trim());
-                      onShowToast('Link fixo da loja copiado!');
-                    }}
-                    className="h-10 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                    onClick={() => void triggerGenerateLink()}
+                    className="h-11 px-3 rounded-xl bg-gradient-to-br from-[#FFFFFF] to-[#D1D5DB] text-[#000000] text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 cursor-pointer"
                   >
-                    <Copy size={13} />
-                    <span>Copiar</span>
+                    <RefreshCw size={14} />
+                    <span>Gerar outro</span>
                   </button>
-                )}
+                </div>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={isSavingStoreLink}
-                onClick={() => void handleSaveStoreLink(storeLinkInput)}
-                className="h-11 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <CheckCircle2 size={14} />
-                <span>{isSavingStoreLink ? 'Salvando...' : 'Salvar Link'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isGeneratingStoreLink}
-                onClick={() => void handleGenerateStoreFixedLink()}
-                className="h-11 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Link2 size={14} />
-                <span>{isGeneratingStoreLink ? 'Gerando...' : 'Gerar via IDface'}</span>
-              </button>
-            </div>
-
-            {storeLinkInput.trim() && (
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.08]">
-                <a
-                  href={buildWhatsAppDirectUrl(
-                    undefined,
-                    `Olá! Faça seu pré-cadastro com segurança na ${settings.companyName || 'Nexus Commerce'} pelo link:\n\n${storeLinkInput.trim()}`
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <MessageCircle size={14} />
-                  <span>Enviar WhatsApp</span>
-                </a>
-                <a
-                  href={storeLinkInput.trim()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-zinc-100 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <ExternalLink size={13} />
-                  <span>Abrir Link</span>
-                </a>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Configurar IDface */}
-      {showConfigModal && (
-        <div
-          className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowConfigModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-[#121215] border border-white/[0.12] p-5 sm:p-6 space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div>
-                <h2 className="text-base font-bold text-white">Configurar IDface</h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Status das variáveis do servidor, Webhook automático e exigências do pré-cadastro.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(false)}
-                className="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] text-zinc-300 flex items-center justify-center cursor-pointer"
-                aria-label="Fechar"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="rounded-xl bg-[#09090B] border border-white/[0.08] p-3.5 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-300">Chave API (IDFACE_API_KEY)</span>
-                <span
-                  className={
-                    isCheckingConfig
-                      ? 'text-zinc-400'
-                      : configStatus?.hasApiKey
-                        ? 'text-emerald-400 font-semibold'
-                        : 'text-amber-300 font-semibold'
-                  }
-                >
-                  {isCheckingConfig
-                    ? 'Verificando...'
-                    : configStatus?.hasApiKey
-                      ? 'Configurada'
-                      : 'Pendente na Vercel'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-300">Segredo Webhook (IDFACE_WEBHOOK_SECRET)</span>
-                <span
-                  className={
-                    isCheckingConfig
-                      ? 'text-zinc-400'
-                      : configStatus?.hasWebhookSecret
-                        ? 'text-emerald-400 font-semibold'
-                        : 'text-amber-300 font-semibold'
-                  }
-                >
-                  {isCheckingConfig
-                    ? 'Verificando...'
-                    : configStatus?.hasWebhookSecret
-                      ? 'Configurado'
-                      : 'Pendente na Vercel'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
-                <span className="text-zinc-400">Exigências automáticas</span>
-                <span className="text-zinc-200 font-medium">Endereço + Renda</span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300">
-                URL do Webhook para cadastrar no painel IDface
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={webhookUrl}
-                  className="w-full h-10 bg-[#09090B] border border-white/[0.10] rounded-lg px-3 font-mono text-[11px] text-zinc-200 outline-none select-all"
-                />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await copyTextToClipboard(webhookUrl);
-                    onShowToast('URL do Webhook copiada!');
-                  }}
-                  className="h-10 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Copy size={13} />
-                  <span>Copiar</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-1">
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(false)}
-                className="h-10 px-4 rounded-xl bg-white hover:bg-zinc-200 text-[#09090B] font-bold text-xs cursor-pointer"
-              >
-                Concluir
-              </button>
-            </div>
+            ) : null}
           </div>
         </div>
       )}

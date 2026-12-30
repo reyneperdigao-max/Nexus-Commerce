@@ -74,6 +74,32 @@ export interface Client {
   updatedAt?: string;
 }
 
+export type IdfaceApprovalStatus = 'pendente' | 'aprovado' | 'recusado';
+
+export interface IdfaceRegistration {
+  id: string;
+  cadastroId: string;
+  referencia?: string;
+  link: string;
+  verificationStatus: string;
+  approvalStatus: IdfaceApprovalStatus;
+  name?: string;
+  cpf?: string;
+  rg?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  income?: string;
+  faceScore?: number;
+  alerts?: string[];
+  expiresAt?: string;
+  approvedClientId?: string;
+  approvedAt?: string;
+  rejectedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface Sale {
   id: string;
   productId: string;

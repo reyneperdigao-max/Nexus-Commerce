@@ -59,6 +59,35 @@
       },
       "required": ["name", "createdAt"]
     },
+    "IdfaceRegistration": {
+      "title": "IdfaceRegistration",
+      "description": "User-scoped IDface registration links and approval queue records before adding to Clients",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "cadastroId": { "type": "string", "maxLength": 128 },
+        "referencia": { "type": "string", "maxLength": 128 },
+        "link": { "type": "string", "maxLength": 1024 },
+        "verificationStatus": { "type": "string", "maxLength": 64 },
+        "approvalStatus": { "type": "string", "enum": ["pendente", "aprovado", "recusado"], "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 200 },
+        "cpf": { "type": "string", "maxLength": 40 },
+        "rg": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 320 },
+        "address": { "type": "string", "maxLength": 400 },
+        "income": { "type": "string", "maxLength": 120 },
+        "faceScore": { "type": "number" },
+        "alerts": { "type": "array", "items": { "type": "string", "maxLength": 200 } },
+        "expiresAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "approvedClientId": { "type": "string", "maxLength": 128 },
+        "approvedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "rejectedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["cadastroId", "link", "verificationStatus", "approvalStatus", "createdAt"]
+    },
     "Sale": {
       "title": "Sale",
       "description": "User-scoped commercial contract or receipt record",
@@ -245,6 +274,10 @@
     "/users/{userId}/clients/{clientId}": {
       "schema": "Client",
       "description": "User-isolated registered customers collection"
+    },
+    "/users/{userId}/idfaceRegistrations/{registrationId}": {
+      "schema": "IdfaceRegistration",
+      "description": "User-isolated IDface pre-registration queue pending manual approval"
     },
     "/users/{userId}/products/{productId}": {
       "schema": "Product",

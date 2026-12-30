@@ -1,6 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { type User, sendEmailVerification } from 'firebase/auth';
-import { Client, Product, Sale, SaleType, CardDownPaymentMethod, Installment, Settings, Closing, SignatureAudit } from './types';
+import {
+  Client,
+  Product,
+  Sale,
+  SaleType,
+  CardDownPaymentMethod,
+  Installment,
+  Settings,
+  Closing,
+  SignatureAudit,
+  IdfaceRegistration,
+} from './types';
 import {
   db,
   auth,
@@ -15,6 +26,9 @@ import {
   buildCleanContractHtmlForIdface,
   createIdfaceCadastro,
   createIdfaceContrato,
+  fetchIdfaceConfigStatus,
+  IdfaceConfigStatus,
+  IdfaceHttpError,
   isIdfaceCadastroConcluded,
   syncIdfaceUpdates,
 } from './lib/idfaceClient';
@@ -195,6 +209,51 @@ function sanitizeClientForFirestore(raw: any, id: string): Client {
     createdAt: String(raw?.createdAt || new Date().toISOString()).slice(0, 64),
     updatedAt: cleanStr(raw?.updatedAt, 64),
   }) as Client;
+}
+
+function sanitizeIdfaceRegistrationForFirestore(raw: any, id: string): IdfaceRegistration {
+  const cleanStr = (val: any, max: number) =>
+    val !== undefined && val !== null && String(val).trim()
+      ? String(val).trim().slice(0, max)
+      : undefined;
+
+  const rawApproval = raw?.approvalStatus;
+  const approvalStatus: 'pendente' | 'aprovado' | 'recusado' =
+    rawApproval === 'aprovado' || rawApproval === 'recusado' ? rawApproval : 'pendente';
+
+  const alerts = Array.isArray(raw?.alerts)
+    ? raw.alerts
+        .map((a: unknown) => cleanStr(a, 200))
+        .filter((a: string | undefined): a is string => Boolean(a))
+        .slice(0, 20)
+    : undefined;
+
+  return cleanData({
+    id,
+    cadastroId: String(raw?.cadastroId || id).trim().slice(0, 128),
+    referencia: cleanStr(raw?.referencia, 128),
+    link: String(raw?.link || '').trim().slice(0, 1024),
+    verificationStatus: String(raw?.verificationStatus || 'pendente').trim().slice(0, 64),
+    approvalStatus,
+    name: cleanStr(raw?.name, 200),
+    cpf: cleanStr(raw?.cpf, 40),
+    rg: cleanStr(raw?.rg, 40),
+    phone: cleanStr(raw?.phone, 40),
+    email: cleanStr(raw?.email, 320),
+    address: cleanStr(raw?.address, 400),
+    income: cleanStr(raw?.income, 120),
+    faceScore:
+      raw?.faceScore !== undefined && Number.isFinite(Number(raw?.faceScore))
+        ? Number(raw.faceScore)
+        : undefined,
+    alerts: alerts && alerts.length > 0 ? alerts : undefined,
+    expiresAt: cleanStr(raw?.expiresAt, 64),
+    approvedClientId: cleanStr(raw?.approvedClientId, 128),
+    approvedAt: cleanStr(raw?.approvedAt, 64),
+    rejectedAt: cleanStr(raw?.rejectedAt, 64),
+    createdAt: String(raw?.createdAt || new Date().toISOString()).slice(0, 64),
+    updatedAt: cleanStr(raw?.updatedAt, 64),
+  }) as IdfaceRegistration;
 }
 
 function sanitizeSaleForFirestore(raw: any, id: string): Sale {
@@ -519,6 +578,8 @@ export function useNexusState(user: User | null) {
 
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(false);
   const [clients, setClients] = useState<Client[]>([]);
+  const [idfaceRegistrations, setIdfaceRegistrations] = useState<IdfaceRegistration[]>([]);
+  const [idfaceConfigStatus, setIdfaceConfigStatus] = useState<IdfaceConfigStatus | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [installments, setInstallments] = useState<Installment[]>([]);
@@ -531,6 +592,7 @@ export function useNexusState(user: User | null) {
   const checkedPublicSigIdsRef = useRef<Set<string>>(new Set());
   const publicSignaturesRef = useRef<Map<string, Partial<Sale>>>(new Map());
   const clientsRef = useRef<Client[]>(clients);
+  const idfaceRegistrationsRef = useRef<IdfaceRegistration[]>(idfaceRegistrations);
   const salesRef = useRef<Sale[]>(sales);
   const installmentsRef = useRef<Installment[]>(installments);
   const settingsRef = useRef<Settings>(settings);
@@ -540,6 +602,10 @@ export function useNexusState(user: User | null) {
   useEffect(() => {
     clientsRef.current = clients;
   }, [clients]);
+
+  useEffect(() => {
+    idfaceRegistrationsRef.current = idfaceRegistrations;
+  }, [idfaceRegistrations]);
 
   useEffect(() => {
     salesRef.current = sales;
@@ -853,6 +919,8 @@ export function useNexusState(user: User | null) {
   useEffect(() => {
     if (!user || !uid) {
       setClients([]);
+      setIdfaceRegistrations([]);
+      setIdfaceConfigStatus(null);
       setProducts([]);
       setSales([]);
       setInstallments([]);
@@ -868,6 +936,7 @@ export function useNexusState(user: User | null) {
 
     // Load only THIS user's isolated local cache (never shared across users)
     const cachedClients = loadUserCached<Client[]>(uid, 'clients', []);
+    const cachedIdfaceRegs = loadUserCached<IdfaceRegistration[]>(uid, 'idfaceRegistrations', []);
     const cachedProducts = loadUserCached<Product[]>(uid, 'products', []);
     const cachedSales = loadUserCached<Sale[]>(uid, 'sales', []);
     const cachedInstallments = loadUserCached<Installment[]>(uid, 'installments', []);
@@ -875,6 +944,7 @@ export function useNexusState(user: User | null) {
     const cachedSettings = loadUserCached<Settings | null>(uid, 'settings', null);
 
     setClients(cachedClients);
+    setIdfaceRegistrations(cachedIdfaceRegs);
     setProducts(cachedProducts);
     setSales(cachedSales);
     setInstallments(cachedInstallments);
@@ -980,6 +1050,22 @@ export function useNexusState(user: User | null) {
         console.warn('Snapshot notice [user clients]:', err?.code || err);
         if (err?.code !== 'permission-denied' && err?.code !== 'unavailable') {
           handleFirestoreError(err, OperationType.LIST, `users/${uid}/clients`);
+        }
+      }
+    );
+
+    const unsubIdfaceRegs = onSnapshot(
+      collection(db, 'users', uid, 'idfaceRegistrations'),
+      (snapshot) => {
+        const data = snapshot.docs.map((d) => ({ ...d.data(), id: d.id } as IdfaceRegistration));
+        data.sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
+        setIdfaceRegistrations(data);
+        saveUserCached(uid, 'idfaceRegistrations', data);
+      },
+      (err) => {
+        console.warn('Snapshot notice [user idfaceRegistrations]:', err?.code || err);
+        if (err?.code !== 'permission-denied' && err?.code !== 'unavailable') {
+          handleFirestoreError(err, OperationType.LIST, `users/${uid}/idfaceRegistrations`);
         }
       }
     );
@@ -1185,6 +1271,7 @@ export function useNexusState(user: User | null) {
     return () => {
       clearTimeout(safetyTimer);
       unsubClients();
+      unsubIdfaceRegs();
       unsubProducts();
       unsubSales();
       unsubInstallments();
@@ -3045,6 +3132,219 @@ export function useNexusState(user: User | null) {
   };
 
 
+  const refreshIdfaceConfigStatus = useCallback(async (): Promise<IdfaceConfigStatus | null> => {
+    if (!uid) return null;
+    try {
+      const status = await fetchIdfaceConfigStatus();
+      setIdfaceConfigStatus(status);
+      return status;
+    } catch {
+      return null;
+    }
+  }, [uid]);
+
+  useEffect(() => {
+    if (!uid || isInitialLoading) return;
+    void refreshIdfaceConfigStatus();
+  }, [uid, isInitialLoading, refreshIdfaceConfigStatus]);
+
+  const generateIdfaceQueueLink = useCallback(
+    async (payload?: {
+      nome?: string;
+      cpf?: string;
+      telefone?: string;
+      email?: string;
+      validadeHoras?: number;
+    }): Promise<IdfaceRegistration> => {
+      if (!uid) {
+        throw new IdfaceHttpError(401, 'Usuário não autenticado.');
+      }
+
+      const apiRes = await createIdfaceCadastro({
+        ...(payload?.nome ? { nome: payload.nome } : {}),
+        ...(payload?.cpf ? { cpf: payload.cpf } : {}),
+        ...(payload?.telefone ? { telefone: payload.telefone } : {}),
+        ...(payload?.email ? { email: payload.email } : {}),
+        validade_horas: payload?.validadeHoras || 72,
+      });
+
+      const nowIso = new Date().toISOString();
+      const regId = apiRes.cadastro_id.trim();
+      const regDoc = sanitizeIdfaceRegistrationForFirestore(
+        {
+          id: regId,
+          cadastroId: regId,
+          referencia: apiRes.referencia,
+          link: apiRes.link,
+          verificationStatus: apiRes.status || 'pendente',
+          approvalStatus: 'pendente',
+          name: payload?.nome,
+          cpf: payload?.cpf,
+          phone: payload?.telefone,
+          email: payload?.email,
+          expiresAt: apiRes.expires_at,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        regId
+      );
+
+      setIdfaceRegistrations((prev) => {
+        const next = [regDoc, ...prev.filter((item) => item.id !== regId)];
+        saveUserCached(uid, 'idfaceRegistrations', next);
+        return next;
+      });
+
+      try {
+        await setDoc(doc(db, 'users', uid, 'idfaceRegistrations', regId), regDoc);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `users/${uid}/idfaceRegistrations/${regId}`);
+      }
+
+      return regDoc;
+    },
+    [uid]
+  );
+
+  const approveIdfaceRegistration = useCallback(
+    async (regId: string): Promise<Client> => {
+      if (!uid) {
+        throw new IdfaceHttpError(401, 'Usuário não autenticado.');
+      }
+
+      const reg = idfaceRegistrationsRef.current.find(
+        (r) => r.id === regId || r.cadastroId === regId
+      );
+      if (!reg) {
+        throw new Error('Cadastro IDface não encontrado na fila.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const normalizedCpf = (reg.cpf || '').replace(/\D/g, '');
+      const existingClient = clientsRef.current.find(
+        (c) =>
+          !c.id.startsWith('legacy::') &&
+          ((reg.approvedClientId && c.id === reg.approvedClientId) ||
+            (reg.cadastroId && c.idfaceCadastroId === reg.cadastroId) ||
+            (normalizedCpf.length === 11 && (c.cpf || '').replace(/\D/g, '') === normalizedCpf))
+      );
+
+      let savedClient: Client | null = null;
+
+      if (existingClient) {
+        const clientPatch: Partial<Client> = {
+          ...(reg.name && reg.name.trim() ? { name: reg.name.trim() } : {}),
+          ...(reg.cpf && reg.cpf.trim() ? { cpf: reg.cpf.trim() } : {}),
+          ...(reg.rg && reg.rg.trim() ? { rg: reg.rg.trim() } : {}),
+          ...(reg.phone && reg.phone.trim() ? { phone: reg.phone.trim() } : {}),
+          ...(reg.email && reg.email.trim() ? { email: reg.email.trim() } : {}),
+          ...(reg.address && reg.address.trim() ? { address: reg.address.trim() } : {}),
+          ...(reg.income && reg.income.trim() ? { income: reg.income.trim() } : {}),
+          idfaceCadastroId: reg.cadastroId,
+          idfaceCadastroLink: reg.link,
+          idfaceStatus: reg.verificationStatus || 'concluido',
+          ...(reg.faceScore !== undefined ? { idfaceFaceScore: reg.faceScore } : {}),
+          idfaceUpdatedAt: nowIso,
+        };
+        await updateClient(existingClient.id, clientPatch);
+        savedClient = {
+          ...existingClient,
+          ...clientPatch,
+          updatedAt: nowIso,
+        };
+      } else {
+        savedClient = await addClient({
+          name: (reg.name && reg.name.trim()) || `Cliente IDface ${reg.cadastroId.slice(0, 6)}`,
+          cpf: reg.cpf,
+          rg: reg.rg,
+          phone: reg.phone || '',
+          email: reg.email,
+          address: reg.address,
+          income: reg.income,
+          idfaceCadastroId: reg.cadastroId,
+          idfaceCadastroLink: reg.link,
+          idfaceStatus: reg.verificationStatus || 'concluido',
+          idfaceFaceScore: reg.faceScore,
+          idfaceUpdatedAt: nowIso,
+        });
+      }
+
+      if (!savedClient) {
+        throw new Error('Não foi possível salvar o cliente aprovado na base.');
+      }
+
+      const regPatch = cleanData({
+        approvalStatus: 'aprovado' as const,
+        approvedClientId: savedClient.id,
+        approvedAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      const updatedReg = sanitizeIdfaceRegistrationForFirestore(
+        {
+          ...reg,
+          ...regPatch,
+        },
+        reg.id
+      );
+
+      setIdfaceRegistrations((prev) => {
+        const next = prev.map((item) => (item.id === reg.id ? updatedReg : item));
+        saveUserCached(uid, 'idfaceRegistrations', next);
+        return next;
+      });
+
+      try {
+        await updateDoc(doc(db, 'users', uid, 'idfaceRegistrations', reg.id), regPatch);
+      } catch {
+        await setDoc(doc(db, 'users', uid, 'idfaceRegistrations', reg.id), updatedReg);
+      }
+
+      return savedClient;
+    },
+    [uid, addClient, updateClient]
+  );
+
+  const rejectIdfaceRegistration = useCallback(
+    async (regId: string): Promise<void> => {
+      if (!uid) {
+        throw new IdfaceHttpError(401, 'Usuário não autenticado.');
+      }
+      const reg = idfaceRegistrationsRef.current.find(
+        (r) => r.id === regId || r.cadastroId === regId
+      );
+      if (!reg) return;
+
+      const nowIso = new Date().toISOString();
+      const regPatch = cleanData({
+        approvalStatus: 'recusado' as const,
+        rejectedAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      const updatedReg = sanitizeIdfaceRegistrationForFirestore(
+        {
+          ...reg,
+          ...regPatch,
+        },
+        reg.id
+      );
+
+      setIdfaceRegistrations((prev) => {
+        const next = prev.map((item) => (item.id === reg.id ? updatedReg : item));
+        saveUserCached(uid, 'idfaceRegistrations', next);
+        return next;
+      });
+
+      try {
+        await updateDoc(doc(db, 'users', uid, 'idfaceRegistrations', reg.id), regPatch);
+      } catch {
+        await setDoc(doc(db, 'users', uid, 'idfaceRegistrations', reg.id), updatedReg);
+      }
+    },
+    [uid]
+  );
+
   const generateIdfacePreRegistration = useCallback(
     async (clientInput: Client): Promise<{
       client: Client;
@@ -3053,7 +3353,7 @@ export function useNexusState(user: User | null) {
       status: string;
     }> => {
       if (!uid) {
-        throw new Error('Usuário não autenticado.');
+        throw new IdfaceHttpError(401, 'Usuário não autenticado.');
       }
 
       let targetClient = clientInput;
@@ -3122,7 +3422,7 @@ export function useNexusState(user: User | null) {
       status: string;
     }> => {
       if (!uid) {
-        throw new Error('Usuário não autenticado.');
+        throw new IdfaceHttpError(401, 'Usuário não autenticado.');
       }
 
       const matchedClient =
@@ -3211,20 +3511,46 @@ export function useNexusState(user: User | null) {
       forceRefresh?: boolean;
     }): Promise<{
       updatedClientsCount: number;
+      updatedRegistrationsCount: number;
       updatedSalesCount: number;
     }> => {
       if (!uid) {
-        return { updatedClientsCount: 0, updatedSalesCount: 0 };
+        return { updatedClientsCount: 0, updatedRegistrationsCount: 0, updatedSalesCount: 0 };
       }
 
       const currentClients = clientsRef.current.filter((c) => !c.id.startsWith('legacy::'));
+      const currentRegs = idfaceRegistrationsRef.current;
       const currentSales = salesRef.current;
 
-      const cadastrosQuery = options?.clientId
-        ? currentClients
-            .filter((c) => c.id === options.clientId)
-            .map((c) => ({ clientId: c.id, cadastroId: c.idfaceCadastroId }))
-        : currentClients.map((c) => ({ clientId: c.id, cadastroId: c.idfaceCadastroId }));
+      const cadastrosQueryMap = new Map<string, { clientId?: string; cadastroId?: string }>();
+      if (options?.clientId) {
+        currentClients
+          .filter((c) => c.id === options.clientId)
+          .forEach((c) => {
+            cadastrosQueryMap.set(c.idfaceCadastroId || c.id, {
+              clientId: c.id,
+              cadastroId: c.idfaceCadastroId,
+            });
+          });
+      } else {
+        currentRegs.forEach((r) => {
+          cadastrosQueryMap.set(r.cadastroId, {
+            clientId: r.referencia,
+            cadastroId: r.cadastroId,
+          });
+        });
+        currentClients.forEach((c) => {
+          const key = c.idfaceCadastroId || c.id;
+          if (!cadastrosQueryMap.has(key)) {
+            cadastrosQueryMap.set(key, {
+              clientId: c.id,
+              cadastroId: c.idfaceCadastroId,
+            });
+          }
+        });
+      }
+
+      const cadastrosQuery = Array.from(cadastrosQueryMap.values());
 
       const contratosQuery = options?.saleId
         ? currentSales
@@ -3239,6 +3565,77 @@ export function useNexusState(user: User | null) {
         contratos: contratosQuery,
         forceRefresh: Boolean(options?.forceRefresh),
       });
+
+      if (syncRes.configStatus) {
+        setIdfaceConfigStatus(syncRes.configStatus);
+      }
+
+      let updatedRegistrationsCount = 0;
+      const regsUpdatesToApply: IdfaceRegistration[] = [];
+
+      for (const item of syncRes.cadastros || []) {
+        if (!item.cadastroId) continue;
+        const matchedReg = idfaceRegistrationsRef.current.find(
+          (r) => r.cadastroId === item.cadastroId || r.id === item.cadastroId
+        );
+        if (!matchedReg) continue;
+
+        const alertsChanged =
+          JSON.stringify(item.alerts || []) !== JSON.stringify(matchedReg.alerts || []);
+        const changed =
+          (item.status && item.status !== matchedReg.verificationStatus) ||
+          (item.name && item.name.trim() !== (matchedReg.name || '')) ||
+          (item.cpf && item.cpf.trim() !== (matchedReg.cpf || '')) ||
+          (item.rg && item.rg.trim() !== (matchedReg.rg || '')) ||
+          (item.phone && item.phone.trim() !== (matchedReg.phone || '')) ||
+          (item.email && item.email.trim() !== (matchedReg.email || '')) ||
+          (item.address && item.address.trim() !== (matchedReg.address || '')) ||
+          (item.income && item.income.trim() !== (matchedReg.income || '')) ||
+          (item.link && item.link.trim() !== matchedReg.link) ||
+          (item.expiresAt && item.expiresAt !== matchedReg.expiresAt) ||
+          (item.faceScore !== undefined && item.faceScore !== matchedReg.faceScore) ||
+          alertsChanged;
+
+        if (!changed) continue;
+
+        const nextReg = sanitizeIdfaceRegistrationForFirestore(
+          {
+            ...matchedReg,
+            verificationStatus: item.status || matchedReg.verificationStatus,
+            name: item.name?.trim() || matchedReg.name,
+            cpf: item.cpf?.trim() || matchedReg.cpf,
+            rg: item.rg?.trim() || matchedReg.rg,
+            phone: item.phone?.trim() || matchedReg.phone,
+            email: item.email?.trim() || matchedReg.email,
+            address: item.address?.trim() || matchedReg.address,
+            income: item.income?.trim() || matchedReg.income,
+            link: item.link?.trim() || matchedReg.link,
+            expiresAt: item.expiresAt || matchedReg.expiresAt,
+            faceScore: item.faceScore !== undefined ? item.faceScore : matchedReg.faceScore,
+            alerts: item.alerts && item.alerts.length > 0 ? item.alerts : matchedReg.alerts,
+            updatedAt: item.updatedAt || new Date().toISOString(),
+          },
+          matchedReg.id
+        );
+        regsUpdatesToApply.push(nextReg);
+      }
+
+      if (regsUpdatesToApply.length > 0) {
+        const updatedMap = new Map(regsUpdatesToApply.map((r) => [r.id, r]));
+        setIdfaceRegistrations((prev) => {
+          const next = prev.map((item) => updatedMap.get(item.id) || item);
+          saveUserCached(uid, 'idfaceRegistrations', next);
+          return next;
+        });
+        for (const regDoc of regsUpdatesToApply) {
+          try {
+            await setDoc(doc(db, 'users', uid, 'idfaceRegistrations', regDoc.id), regDoc);
+          } catch (err) {
+            console.warn(`Falha ao persistir fila IDface ${regDoc.id}:`, err);
+          }
+        }
+        updatedRegistrationsCount = regsUpdatesToApply.length;
+      }
 
       let updatedClientsCount = 0;
       for (const item of syncRes.cadastros || []) {
@@ -3344,7 +3741,11 @@ export function useNexusState(user: User | null) {
         }
       }
 
-      return { updatedClientsCount, updatedSalesCount };
+      if (options?.forceRefresh && syncRes.syncError) {
+        throw new IdfaceHttpError(syncRes.syncError.statusCode, syncRes.syncError.message);
+      }
+
+      return { updatedClientsCount, updatedRegistrationsCount, updatedSalesCount };
     },
     [uid, updateClient]
   );
@@ -3387,6 +3788,8 @@ export function useNexusState(user: User | null) {
 
   return {
     clients,
+    idfaceRegistrations,
+    idfaceConfigStatus,
     products,
     sales,
     installments,
@@ -3416,6 +3819,10 @@ export function useNexusState(user: User | null) {
     resetDigitalSignature,
     syncPublicContract,
     syncSaleSignatureFromPublic,
+    refreshIdfaceConfigStatus,
+    generateIdfaceQueueLink,
+    approveIdfaceRegistration,
+    rejectIdfaceRegistration,
     generateIdfacePreRegistration,
     generateIdfaceContract,
     syncIdfaceRecords,

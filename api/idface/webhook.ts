@@ -11,18 +11,20 @@ export const config = {
 };
 
 async function readRawBody(req: IncomingMessage & { body?: any }): Promise<string> {
+  if (!req.readableEnded) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    if (chunks.length > 0) {
+      return Buffer.concat(chunks).toString('utf8');
+    }
+  }
   if (Buffer.isBuffer(req.body)) {
     return req.body.toString('utf8');
   }
   if (typeof req.body === 'string') {
     return req.body;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  if (chunks.length > 0) {
-    return Buffer.concat(chunks).toString('utf8');
   }
   if (req.body && typeof req.body === 'object') {
     return JSON.stringify(req.body);
@@ -62,9 +64,12 @@ export default async function handler(
       return;
     }
 
-    // Respond 200 OK immediately, then finish fetching full data if cadastro.concluido
     sendJson(res, 200, { received: true });
-    await processIdfaceWebhookEvent(payload);
+    try {
+      await processIdfaceWebhookEvent(payload);
+    } catch (procErr) {
+      console.error('Erro assíncrono em /api/idface/webhook:', procErr);
+    }
   } catch (err) {
     if (!res.headersSent) {
       console.error('Erro em /api/idface/webhook:', err);

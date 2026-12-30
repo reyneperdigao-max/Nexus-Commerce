@@ -6,6 +6,7 @@ import { getSystemSellerName } from './pdfGenerator';
 export interface IdfaceCadastroUpdate {
   cadastroId: string;
   clientId?: string;
+  referencia?: string;
   ownerUid?: string;
   status: string;
   name?: string;
@@ -17,6 +18,8 @@ export interface IdfaceCadastroUpdate {
   income?: string;
   link?: string;
   faceScore?: number;
+  expiresAt?: string;
+  alerts?: string[];
   updatedAt: string;
   event?: string;
 }
@@ -33,11 +36,13 @@ export interface IdfaceContratoUpdate {
 }
 
 export interface CreateIdfaceCadastroPayload {
-  id: string;
-  nome: string;
+  id?: string;
+  referencia?: string;
+  nome?: string;
   cpf?: string;
   telefone?: string;
   email?: string;
+  validade_horas?: number;
 }
 
 export interface CreateIdfaceCadastroResult {
@@ -45,6 +50,9 @@ export interface CreateIdfaceCadastroResult {
   cadastro_id: string;
   link: string;
   status: string;
+  referencia?: string;
+  validade_horas?: number;
+  expires_at?: string;
 }
 
 export interface CreateIdfaceContratoPayload {
@@ -76,6 +84,11 @@ export interface SyncIdfacePayload {
 export interface IdfaceConfigStatus {
   hasApiKey: boolean;
   hasWebhookSecret: boolean;
+  apiKeySource?: 'runtime' | 'env' | 'none';
+  webhookSecretSource?: 'runtime' | 'env' | 'none';
+  apiKeyMasked?: string;
+  webhookSecretMasked?: string;
+  updatedAt?: string;
 }
 
 export interface SyncIdfaceResult {
@@ -83,12 +96,23 @@ export interface SyncIdfaceResult {
   cadastros: IdfaceCadastroUpdate[];
   contratos: IdfaceContratoUpdate[];
   configStatus?: IdfaceConfigStatus;
+  syncError?: { statusCode: number; message: string };
+}
+
+export class IdfaceHttpError extends Error {
+  statusCode: number;
+  details?: string;
+  constructor(statusCode: number, message: string, details?: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.details = details;
+  }
 }
 
 async function getBearerAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('Faça login para utilizar os recursos do IDface.');
+    throw new IdfaceHttpError(401, 'Faça login para utilizar os recursos do IDface.');
   }
   const token = await user.getIdToken();
   return {
@@ -97,12 +121,12 @@ async function getBearerAuthHeaders(): Promise<Record<string, string>> {
   };
 }
 
-async function postAuthorizedJson<T>(url: string, body: unknown): Promise<T> {
+async function requestAuthorizedJson<T>(url: string, method: 'GET' | 'POST', body?: unknown): Promise<T> {
   const headers = await getBearerAuthHeaders();
   const res = await fetch(url, {
-    method: 'POST',
+    method,
     headers,
-    body: JSON.stringify(body),
+    ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
   });
   const text = await res.text();
   let json: any = null;
@@ -112,27 +136,52 @@ async function postAuthorizedJson<T>(url: string, body: unknown): Promise<T> {
     json = { error: text };
   }
   if (!res.ok) {
-    throw new Error(json?.error || json?.message || `Erro na comunicação com o servidor (${res.status}).`);
+    const statusCode = Number(json?.statusCode || res.status || 500);
+    const message = json?.error || json?.message || `Erro na comunicação com o servidor (${statusCode}).`;
+    const details = typeof json?.details === 'string' ? json.details : undefined;
+    throw new IdfaceHttpError(statusCode, message, details);
   }
   return json as T;
+}
+
+export async function fetchIdfaceConfigStatus(): Promise<IdfaceConfigStatus> {
+  const res = await requestAuthorizedJson<{ ok: true; status: IdfaceConfigStatus }>(
+    '/api/idface/config',
+    'GET'
+  );
+  return res.status;
+}
+
+export async function saveIdfaceConfig(payload: {
+  apiKey?: string;
+  webhookSecret?: string;
+  clearApiKey?: boolean;
+  clearWebhookSecret?: boolean;
+}): Promise<IdfaceConfigStatus> {
+  const res = await requestAuthorizedJson<{ ok: true; status: IdfaceConfigStatus }>(
+    '/api/idface/config',
+    'POST',
+    payload
+  );
+  return res.status;
 }
 
 export async function createIdfaceCadastro(
   payload: CreateIdfaceCadastroPayload
 ): Promise<CreateIdfaceCadastroResult> {
-  return postAuthorizedJson<CreateIdfaceCadastroResult>('/api/idface/criar-cadastro', payload);
+  return requestAuthorizedJson<CreateIdfaceCadastroResult>('/api/idface/criar-cadastro', 'POST', payload);
 }
 
 export async function createIdfaceContrato(
   payload: CreateIdfaceContratoPayload
 ): Promise<CreateIdfaceContratoResult> {
-  return postAuthorizedJson<CreateIdfaceContratoResult>('/api/idface/criar-contrato', payload);
+  return requestAuthorizedJson<CreateIdfaceContratoResult>('/api/idface/criar-contrato', 'POST', payload);
 }
 
 export async function syncIdfaceUpdates(
   payload: SyncIdfacePayload
 ): Promise<SyncIdfaceResult> {
-  return postAuthorizedJson<SyncIdfaceResult>('/api/idface/sync', payload);
+  return requestAuthorizedJson<SyncIdfaceResult>('/api/idface/sync', 'POST', payload);
 }
 
 export function isIdfaceCadastroConcluded(status?: string): boolean {

@@ -7,7 +7,9 @@ import {
   HttpError,
   criarCadastroIdface,
   criarContratoIdface,
+  getIdfaceConfigStatus,
   processIdfaceWebhookEvent,
+  saveRuntimeIdfaceConfig,
   syncIdfaceForUser,
   verifyFirebaseBearerToken,
   verifyIdfaceWebhookSignature,
@@ -18,11 +20,16 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 function sendApiError(res: Response, err: unknown) {
   if (err instanceof HttpError) {
-    res.status(err.statusCode).json({ ok: false, error: err.message });
+    res.status(err.statusCode).json({
+      ok: false,
+      statusCode: err.statusCode,
+      error: err.message,
+      ...(err.details ? { details: err.details } : {}),
+    });
     return;
   }
   console.error('Erro interno na API IDface:', err);
-  res.status(500).json({ ok: false, error: 'Erro interno no servidor ao processar requisição.' });
+  res.status(500).json({ ok: false, statusCode: 500, error: 'Erro interno no servidor ao processar requisição.' });
 }
 
 async function startServer() {
@@ -73,6 +80,25 @@ async function startServer() {
   );
 
   app.use(express.json({ limit: '1mb' }));
+
+  app.get('/api/idface/config', async (req: Request, res: Response) => {
+    try {
+      await verifyFirebaseBearerToken(req.headers.authorization);
+      res.status(200).json({ ok: true, status: getIdfaceConfigStatus() });
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+
+  app.post('/api/idface/config', async (req: Request, res: Response) => {
+    try {
+      const decoded = await verifyFirebaseBearerToken(req.headers.authorization);
+      const status = saveRuntimeIdfaceConfig(decoded.uid, req.body || {});
+      res.status(200).json({ ok: true, status });
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
 
   app.post('/api/idface/criar-cadastro', async (req: Request, res: Response) => {
     try {

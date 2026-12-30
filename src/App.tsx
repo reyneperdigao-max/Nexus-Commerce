@@ -57,6 +57,8 @@ export default function App() {
 
   const {
     clients,
+    idfaceRegistrations,
+    idfaceConfigStatus,
     products,
     sales,
     installments,
@@ -84,6 +86,10 @@ export default function App() {
     resetDigitalSignature,
     syncPublicContract,
     syncSaleSignatureFromPublic,
+    refreshIdfaceConfigStatus,
+    generateIdfaceQueueLink,
+    approveIdfaceRegistration,
+    rejectIdfaceRegistration,
     generateIdfacePreRegistration,
     generateIdfaceContract,
     syncIdfaceRecords,
@@ -1825,6 +1831,7 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                     setSelectedInstallmentForPayment(inst);
                   }}
                   onEditDueDate={(inst) => setSelectedInstallmentForDueDate(inst)}
+                  onUpdateInstallmentDueDate={updateInstallmentDueDate}
                   onViewReceipt={(inst) => setSelectedInstallmentForReceipt(inst)}
                   onShareInstallmentWhatsApp={shareInstallmentWhatsApp}
                   onShareSaleTableWhatsApp={shareSaleTableWhatsApp}
@@ -1853,14 +1860,20 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
 
               {activeView === 'idface_cadastro' && (
                 <IdfaceCadastroView
+                  registrations={idfaceRegistrations}
                   clients={mergedClients}
                   settings={settings}
-                  onUpdateSettings={setSettings}
-                  onAddClient={addClient}
-                  onGenerateIdfaceCadastro={generateIdfacePreRegistration}
+                  configStatus={idfaceConfigStatus}
+                  onGenerateNewQueueLink={generateIdfaceQueueLink}
+                  onApproveRegistration={approveIdfaceRegistration}
+                  onRejectRegistration={rejectIdfaceRegistration}
                   onSyncIdface={(clientId?: string, forceRefresh = true) =>
                     syncIdfaceRecords({ clientId, forceRefresh })
                   }
+                  onOpenIdfaceSettings={() => {
+                    setActiveSettingsTab('idface');
+                    setActiveView('settings');
+                  }}
                   onOpenClientProfile={(clientName) => {
                     setSelectedClient(clientName);
                     setActiveView('clients');
@@ -1920,6 +1933,8 @@ Autenticação: ${targetSale.id.toUpperCase()}`;
                   setActiveSettingsTab={setActiveSettingsTab}
                   switchOperator={switchOperator}
                   currentUserUid={currentUser?.uid}
+                  idfaceConfigStatus={idfaceConfigStatus}
+                  onRefreshIdfaceConfig={refreshIdfaceConfigStatus}
                   onSyncAndReturn={() => {
                     setActiveView('dashboard');
                     showToast('Nexus sincronizado com sucesso.');

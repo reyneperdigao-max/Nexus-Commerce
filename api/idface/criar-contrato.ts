@@ -53,10 +53,19 @@ export default async function handler(
     sendJson(res, 200, result);
   } catch (err) {
     if (err instanceof HttpError) {
-      sendJson(res, err.statusCode, { ok: false, error: err.message });
+      sendJson(res, err.statusCode, {
+        ok: false,
+        statusCode: err.statusCode,
+        error: err.message,
+        ...(err.details ? { details: err.details } : {}),
+      });
       return;
     }
     console.error('Erro em /api/idface/criar-contrato:', err);
-    sendJson(res, 500, { ok: false, error: 'Erro interno ao criar contrato IDface.' });
+    sendJson(res, 500, {
+      ok: false,
+      statusCode: 500,
+      error: 'Erro interno ao criar contrato IDface.',
+    });
   }
 }
